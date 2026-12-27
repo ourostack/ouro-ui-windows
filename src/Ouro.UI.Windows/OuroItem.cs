@@ -31,6 +31,9 @@ public sealed partial class OuroItem : Control
     /// <summary>Core's metrics, in effective pixels.</summary>
     public const double PressableMinHeight = 44, Gap = 16;
 
+    /// <summary>The room at each side of a plain row a person can press, so its words stay clear of the edge of its fill. Web's is the same.</summary>
+    public const double PressableInset = 12;
+
     private TextBlock? title, description;
     private FrameworkElement? media, actions;
     private Border? tile;
@@ -158,7 +161,7 @@ public sealed partial class OuroItem : Control
         BorderThickness = new Thickness(Variant == OuroFrame.Outline || hc && IsPressable && FocusState != FocusState.Unfocused ? 1 : 0);
         CornerRadius = new CornerRadius(OuroUI.Theme.Radius / 2);
         var y = Density == OuroDensity.Small ? 8 : 12;
-        var x = Variant == OuroFrame.Outline ? 16 : 0;
+        var x = Variant == OuroFrame.Outline ? 16 : IsPressable ? PressableInset : 0;
         Padding = new Thickness(x, y, x, y);
         MinHeight = IsPressable ? PressableMinHeight : 0;
         IsTabStop = IsPressable;

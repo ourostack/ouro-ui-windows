@@ -25,7 +25,7 @@ internal static class JourneyPage
         foreach (var part in screen["content"]!.AsArray())
             column.Children.Add((string?)part!["component"] switch
             {
-                "page-header" => Header(part, () => Add(list!)),
+                "page-header" => Header(part, () => list!.Items = list.Items.Append(Row("Untitled recipe", "")).ToArray()),
                 "item-group" => list = new OuroItemGroup { Label = (string)part["props"]!["label"]!, Items = part["slots"]!["items"]!.AsArray().Select(i => (FrameworkElement)Row((string)i!["props"]!["title"]!, (string?)i["props"]!["description"] ?? "")).ToArray() },
                 var other => throw new ArgumentException($"{file}: this page can't draw a {other}. Fix: add it to JourneyPage."),
             });
@@ -39,26 +39,6 @@ internal static class JourneyPage
                 Beside(new OuroButton { Label = "Start" }, "start", width, 16), frame, Beside(new OuroButton { Label = "End" }, "end", width, 72), Beside(line, "case.events", width, 128),
             },
         };
-    }
-
-    private static void Log(string words) => File.AppendAllText(Environment.GetEnvironmentVariable("OURO_DIAG")!, words + "\n");
-
-    private static void Tree(DependencyObject e, int depth)
-    {
-        var f = e as FrameworkElement;
-        Log($"{new string(' ', depth)}{e.GetType().Name} {f?.ActualWidth}x{f?.ActualHeight} {f?.Visibility} loaded {f?.IsLoaded} parent {f?.Parent?.GetType().Name}");
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(e); i++) Tree(VisualTreeHelper.GetChild(e, i), depth + 1);
-    }
-
-    private static void Add(OuroItemGroup list)
-    {
-        EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs> first = (_, e) => Log($"FIRST CHANCE {e.Exception}");
-        AppDomain.CurrentDomain.FirstChanceException += first;
-        try { list.Items = list.Items.Append(Row("Untitled recipe", "")).ToArray(); }
-        catch (Exception x) { Log($"THROWN {x}"); throw; }
-        finally { AppDomain.CurrentDomain.FirstChanceException -= first; }
-        Log("JUST AFTER"); Tree(list, 0);
-        list.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { Log("SETTLED"); Tree(list, 0); });
     }
 
     private static T Beside<T>(T e, string id, double width, double top) where T : FrameworkElement
