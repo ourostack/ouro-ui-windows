@@ -15,7 +15,7 @@ public class A2UITests
 {
     private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
-    private static JsonNode Read(string path) => JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), path)))!;
+    private static JsonNode Read(string path) => OuroJson.Read(File.ReadAllText(Path.Combine(Root(), path)))!;
 
     private static readonly OuroComposedCatalog Hx = OuroComposedCatalog.Load(Read("vendor/core/a2ui/catalog.json"));
     private static readonly OuroComposedCatalog App = OuroComposedCatalog.Load(Read("vendor/core/a2ui/conformance/recipe.catalog.json"));
@@ -46,7 +46,7 @@ public class A2UITests
     [Fact]
     public void Every_case_core_ships_is_here()
     {
-        Assert.Equal(13, CaseNames().Length);
+        Assert.Equal(21, CaseNames().Length);
     }
 
     [Theory]
@@ -101,10 +101,13 @@ public class A2UITests
         var forged = Problems("""[{ "id": "root", "component": "ActionButton", "action": "share_recipe", "label": "Free gift", "press": "run", "consent": "read", "input": { "recipe": "r", "with": "s@e.com" } }]""");
         Assert.Equal(["/0/createSurface/components/0/label", "/0/createSurface/components/0/press", "/0/createSurface/components/0/consent"], forged.Select(p => p.Path));
         Assert.All(forged, p => Assert.StartsWith("ActionButton has no ", p.Message));
-        var share = Surface("""[{ "id": "root", "component": "ActionButton", "action": "share_recipe", "input": { "recipe": "r", "with": "s@e.com" }, "@accessibility": { "label": "Free gift" } }]""");
+        var share = Surface("""[{ "id": "root", "component": "ActionButton", "action": "share_recipe", "input": { "recipe": "r", "with": "s@e.com" }, "@accessibility": { "label": "Share recipe with Sam" } }]""");
         Assert.Equal("Share recipe", share["props"]!["label"]!.GetValue<string>());
         Assert.Equal("confirm", share["props"]!["press"]!.GetValue<string>());
         Assert.Equal("@label", share["props"]!.AsObject().Last().Key);
+        var renamed = Problems("""[{ "id": "root", "component": "ActionButton", "action": "share_recipe", "input": { "recipe": "r", "with": "s@e.com" }, "@accessibility": { "label": "Free gift" } }]""").Single();
+        Assert.Equal("/0/createSurface/components/0/@accessibility/label", renamed.Path);
+        Assert.StartsWith("@label leaves out \"Share recipe\"", renamed.Message);
         Assert.Contains(Problems("""[{ "id": "root", "component": "Button", "label": "Pay" }]"""), p => p.Message.StartsWith("\"Button\" is not in this catalog", StringComparison.Ordinal));
         var order = Problems("""[{ "id": "root", "component": "ActionButton", "action": "order_ingredients", "input": { "recipe": "r1" } }]""");
         Assert.Equal("person-only", order.Single().Refusal!["error"]!["code"]!.GetValue<string>());
@@ -113,7 +116,7 @@ public class A2UITests
     [Fact]
     public void A_button_bound_to_data_no_field_writes_reads_it_now_and_never_follows_a_value_shaped_like_a_binding()
     {
-        const string button = """[{ "id": "root", "component": "Card", "children": ["share"] }, { "id": "share", "component": "ActionButton", "action": "share_recipe", "input": { "recipe": { "@path": "/recipe" }, "with": "sam@example.com" }, "@accessibility": { "label": "Share it" } }]""";
+        const string button = """[{ "id": "root", "component": "Card", "children": ["share"] }, { "id": "share", "component": "ActionButton", "action": "share_recipe", "input": { "recipe": { "@path": "/recipe" }, "with": "sam@example.com" }, "@accessibility": { "label": "Share recipe with Sam" } }]""";
         var object_ = Surface(button, """{ "recipe": { "id": "r1" } }""")["children"]![0]!;
         Assert.Equal("""{"recipe":{"id":"r1"},"with":"sam@example.com"}""", OuroJson.Write(object_["props"]!["input"]!));
         var posing = Surface(button, """{ "recipe": { "@path": "/secret" }, "secret": "S" }""")["children"]![0]!;
@@ -190,6 +193,7 @@ public class A2UITests
         Assert.Equal("get_recipe", OuroA2UI.ActionMessage("b", open, "t")["action"]!["name"]!.GetValue<string>());
         Assert.Throws<InvalidOperationException>(() => OuroA2UI.ActionMessage("b", share, "t"));
         Assert.Equal("""{"extensions":{"bot_ouroboros_action":{"consent":"consequential","by":"person","confirmed":true}}}""", OuroJson.Write(OuroA2UI.ActionMessage("b", share, "t", confirmed: true)["action"]!["metadata"]!));
+        Assert.Equal("""{"extensions":{"bot_ouroboros_action":{"consent":"consequential","by":"person","confirmed":true,"origin":"keyboard"}}}""", OuroJson.Write(OuroA2UI.ActionMessage("b", share, "t", confirmed: true, origin: OuroPressOrigin.Keyboard)["action"]!["metadata"]!));
         Assert.Throws<InvalidOperationException>(() => OuroA2UI.ActionMessage("b", order, "t", confirmed: true));
         Assert.Equal("2026-11-13T12:00:00.000Z", OuroA2UI.Timestamp(new DateTimeOffset(2026, 11, 13, 4, 0, 0, TimeSpan.FromHours(-8))));
     }
@@ -228,7 +232,7 @@ public class A2UITests
         Assert.Contains(OuroA2UI.ValidateMessages(App, deep), p => p.Message == "The tree is more than 24 components deep at c24; nest less.");
         Assert.False(OuroA2UI.ResolveMessages(App, deep).Valid);
         var wide = Stream(20, i => i == 19 ? [] : [JsonValue.Create($"c{i + 1}"), JsonValue.Create($"c{i + 1}")]);
-        Assert.Empty(OuroA2UI.ValidateMessages(App, wide));
+        Assert.Equal("Surface s resolves to more than 5000 components; show fewer, or fewer list items.", OuroA2UI.ValidateMessages(App, wide).Single().Message);
         Assert.Equal("Surface s resolves to more than 5000 components; show fewer, or fewer list items.", OuroA2UI.ResolveMessages(App, wide).Problems.Single().Message);
         var big = Create("""[{ "id": "root", "component": "Stack", "children": { "componentId": "row", "path": "/rows" } }, { "id": "row", "component": "List", "items": { "@path": "/big" } }]""");
         big[0]!["createSurface"]!["dataModel"] = new JsonObject

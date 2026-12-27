@@ -77,7 +77,7 @@ public sealed record OuroLabelContext(string Action, string Field, string Value,
 public sealed record OuroComposedCatalog(string CatalogId, IReadOnlyDictionary<string, OuroComponentSpec> Components, IReadOnlyDictionary<string, OuroCatalogAction> Actions)
 {
     /// <summary>Reads a catalog core wrote (core's <c>loadCatalog</c>). Its component specs are HX's, so a hand-edited catalog can't widen them.</summary>
-    /// <exception cref="InvalidDataException">It isn't a catalog, names a component that isn't HX's, or describes an action wrongly.</exception>
+    /// <exception cref="InvalidDataException">It isn't a catalog, names a component that isn't HX's, describes an action wrongly, or gives an action or a field a label no person can read or say (<see cref="OuroAccessibleName"/>).</exception>
     public static OuroComposedCatalog Load(JsonNode? json)
     {
         if (OuroComposed.Twice(json, "") is { } twice) throw new InvalidDataException($"catalog: {twice}");
@@ -91,7 +91,14 @@ public sealed record OuroComposedCatalog(string CatalogId, IReadOnlyDictionary<s
         }
         var actions = new Dictionary<string, OuroCatalogAction>();
         if (c["metadata"]?["extensions"]?["bot_ouroboros_hx"]?["actions"] is JsonObject declaredActions)
-            foreach (var (name, a) in declaredActions) actions[name] = ReadAction(id, name, a);
+            foreach (var (name, a) in declaredActions)
+            {
+                var action = actions[name] = ReadAction(id, name, a);
+                // An action's label names its button and its confirm sheet, and a field's label names its row: each is a
+                // well-formed name (Ouro HX's accessible-name rule).
+                foreach (var (what, label) in action.Input.Select(f => ($"{name}'s input {f.Key}'s label", f.Value.Label)).Prepend(($"{name}'s label", action.Label)))
+                    if (OuroAccessibleName.Fault(label) is { } fault) throw new InvalidDataException($"catalog {id}: {what} {fault}");
+            }
         return new OuroComposedCatalog(id, components, actions);
     }
 
@@ -156,6 +163,20 @@ public sealed record OuroComposedNode(string Id, string Component, JsonObject Pr
 }
 
 /// <summary>
+/// How a person's press reached a button (core's <c>PressOrigin</c>). It is for the press's record, never for what runs, and
+/// it is a hint, not proof that a person pressed: a program can send any of them.
+/// </summary>
+public enum OuroPressOrigin
+{
+    /// <summary>A mouse, a pen or a finger.</summary>
+    Pointer,
+    /// <summary>The keyboard.</summary>
+    Keyboard,
+    /// <summary>Assistive technology, such as a screen reader or voice control.</summary>
+    AssistiveTechnology,
+}
+
+/// <summary>
 /// What pressing a composed button asks the app to do: the action, its input, its consent, its label as the person read
 /// it, and whether the person confirmed it, which a consequential action needs (core's <c>PersonPress</c>).
 /// </summary>
@@ -164,11 +185,15 @@ public sealed record OuroPersonPress(string Action, JsonObject Input, OuroConsen
     /// <summary>Who pressed it: always the person.</summary>
     public string By => "person";
 
+    /// <summary>How the press that sends it arrived, when the renderer knows: for the app's record of the call.</summary>
+    public OuroPressOrigin? Origin { get; init; }
+
     /// <summary>The press as JSON, as core writes it.</summary>
     public JsonObject ToJson()
     {
         var o = new JsonObject { ["action"] = Action, ["input"] = Input.DeepClone(), ["consent"] = OuroComposed.ConsentName(Consent), ["label"] = Label, ["by"] = By };
         if (Confirmed) o["confirmed"] = true;
+        if (Origin is { } origin) o["origin"] = OuroComposed.OriginName(origin);
         return o;
     }
 }
@@ -191,6 +216,8 @@ public sealed record OuroComposedResult(string Version, string CatalogId, JsonNo
     {
         if (toolResult is not JsonObject result) return null;
         if (OuroComposed.Twice(result, "") is { } twice) return new OuroComposedResult("", "", null, null) { Unreadable = twice };
+        // A tree or an update is three deep in the result, and MaxNesting counts from it; checked before anything recurses.
+        if (OuroComposed.TooNested(result, "", -3) is { } nested) return new OuroComposedResult("", "", null, null) { Unreadable = nested };
         if (result["structuredContent"] is not JsonObject content || content["ouro"] is not JsonObject ouro) return null;
         return new OuroComposedResult(
             OuroComposedCatalog.IsString(ouro["version"], out var v) ? v : "",
@@ -207,7 +234,7 @@ public sealed record OuroComposedResult(string Version, string CatalogId, JsonNo
     private OuroTreeProblem? Unreadable { get; init; }
 
     /// <summary>
-    /// Every reason it can't be drawn with this catalog: JSON that names a key twice, data that isn't an object, another
+    /// Every reason it can't be drawn with this catalog: JSON that names a key twice or nests too deep, data that isn't an object, another
     /// tree version, another catalog, a tree and an update both, or the tree's or the update's own problems. An update's
     /// ids are checked only against the tree it changes (<see cref="OuroComposed.ApplyTreeUpdate"/>).
     /// </summary>
@@ -323,6 +350,9 @@ public static class OuroPointer
 
     /// <summary>Whether a pointer stays in the data: absolute, and safe (core's <c>isDataPointer</c>).</summary>
     public static bool IsData(string pointer) => pointer.StartsWith('/') && IsSafe(pointer);
+
+    // How many lists and objects a value written at the pointer sits inside.
+    internal static int Depth(string pointer) => pointer is "" or "/" ? 0 : Keys(pointer).Length;
 
     private static string[] Keys(string pointer) =>
         (pointer.StartsWith('/') ? pointer[1..] : pointer).Split('/').Select(k => k.Replace("~1", "/").Replace("~0", "~")).ToArray();
@@ -531,34 +561,123 @@ public static class OuroComposed
 
     /// <summary>
     /// Every problem in a composed tree against a catalog (core's <c>validateTree</c>): each component is the catalog's,
-    /// each prop is resolved and of its kind, and each ActionButton is exactly what the catalog says its action's button
-    /// is, so no sender can relabel a button or loosen its consent. Empty means it can be drawn.
+    /// each prop is resolved and of its kind, each name is well formed (<see cref="OuroAccessibleName"/>), and each
+    /// ActionButton is exactly what the catalog says its action's button is, so no sender can relabel a button or loosen its
+    /// consent. A tree nested past <see cref="MaxNesting"/> has that one problem. Empty means it can be drawn.
     /// </summary>
     public static IReadOnlyList<OuroTreeProblem> ValidateTree(OuroComposedCatalog catalog, JsonNode? tree, string path = "")
     {
+        // Checked first, without recursion, so the walk below can't exhaust the stack.
+        if (TooNested(tree, path) is { } nested) return [nested];
         if (Twice(tree, path) is { } twice) return [twice];
         var problems = new List<OuroTreeProblem>();
         Visit(catalog, tree, path, problems);
         return problems;
     }
 
+    /// <summary>
+    /// How many lists and objects deep a value the validators read may nest (core's <c>MAX_NESTING</c>), counted from the
+    /// value a validator is given: a tree, an update or a stream of A2UI messages. A value written into the data model counts
+    /// one level more for each segment of its pointer. Past it the value is refused, so nothing an agent sends can exhaust
+    /// the stack. Read an agent's JSON with <see cref="OuroJson.Read"/>, which reads deeper than this, so that the validator
+    /// does the refusing: <see cref="JsonNode"/>'s own reader stops at 64.
+    /// </summary>
+    public const int MaxNesting = 256;
+
+    // The first value a check finds, as a JSON pointer, walking lists and objects in the order JSON.stringify writes them;
+    // `found` is given each value and how many of them hold it. The walk keeps its own stack, so a value of any depth gets
+    // an answer. An object that names a key twice can't be read, so the walk goes past it: Twice refuses it.
+    private static string? FirstAt(JsonNode? value, string at, Func<JsonNode?, int, bool> found)
+    {
+        if (found(value, 0)) return at;
+        var open = new List<(string Key, IEnumerator<KeyValuePair<string, JsonNode?>> Entries)>();
+        void Open(string key, JsonNode? v)
+        {
+            if (v is JsonArray a) open.Add((key, a.Select((x, i) => KeyValuePair.Create(i.ToString(CultureInfo.InvariantCulture), x)).GetEnumerator()));
+            else if (v is JsonObject o && !RepeatsKey(o)) open.Add((key, OuroA2UI.JsEntries(o).GetEnumerator()));
+        }
+        Open("", value);
+        while (open.Count > 0)
+        {
+            var rest = open[^1].Entries;
+            if (!rest.MoveNext())
+            {
+                open.RemoveAt(open.Count - 1);
+                continue;
+            }
+            var (key, v) = rest.Current;
+            if (found(v, open.Count)) return at + string.Concat(open.Skip(1).Select(f => f.Key).Append(key).Select(k => $"/{k.Replace("~", "~0").Replace("/", "~1")}"));
+            Open(key, v);
+        }
+        return null;
+    }
+
+    private static bool RepeatsKey(JsonObject o)
+    {
+        try { _ = o.Count; }
+        catch (ArgumentException) { return true; }
+        return false;
+    }
+
     // System.Text.Json parses an object that names a key twice, then throws when it is first read. JSON.parse keeps the
     // last; a tree that says one thing twice is refused here instead, before anything reads it.
-    internal static OuroTreeProblem? Twice(JsonNode? node, string at)
+    internal static OuroTreeProblem? Twice(JsonNode? node, string at) =>
+        FirstAt(node, at, (v, _) => v is JsonObject o && RepeatsKey(o)) is { } twice ? new(twice, "names a key twice. Fix: give each key once.") : null;
+
+    /// <summary>
+    /// The problem where a value first nests past <see cref="MaxNesting"/>, or null (core's <c>tooNestedAt</c> and
+    /// <c>tooNested</c>). <paramref name="above"/> is how many lists and objects the value sits inside.
+    /// </summary>
+    internal static OuroTreeProblem? TooNested(JsonNode? value, string at = "", int above = 0) =>
+        FirstAt(value, at, (v, depth) => v is JsonObject or JsonArray && above + depth >= MaxNesting) is { } path
+            ? new(path, $"This value is more than {MaxNesting} lists and objects deep; nest less.")
+            : null;
+
+    /// <summary>
+    /// The problem with writing a value at a pointer when it would leave the data model nested past <see cref="MaxNesting"/>,
+    /// or null (core's <c>writeTooNested</c>). <see cref="OuroPointer.Set"/> puts the value inside one list or object per
+    /// segment. A pointer that alone goes past the limit is refused at <paramref name="pointerAt"/>; otherwise the value is,
+    /// where it first goes past.
+    /// </summary>
+    internal static OuroTreeProblem? WriteTooNested(string pointer, JsonNode? value, string pointerAt, string valueAt)
     {
-        switch (node)
+        var depth = OuroPointer.Depth(pointer);
+        return depth > MaxNesting ? new(pointerAt, $"This pointer goes more than {MaxNesting} lists and objects deep; nest less.") : TooNested(value, valueAt, depth);
+    }
+
+    // The prop holding the words each component shows as its own, which an @label naming it must include (WCAG 2.5.3).
+    private static string? ShownWords(string component) => component switch
+    {
+        "ActionButton" or "TextField" or "Checkbox" or "Select" => "label",
+        "Heading" or "Text" or "Badge" => "text",
+        "Alert" => "title",
+        _ => null,
+    };
+
+    // The prop that names each control and picture when no @label does: what a screen reader speaks for it.
+    private static string? NamedBy(string component) => component switch
+    {
+        "ActionButton" or "TextField" or "Checkbox" or "Select" => "label",
+        "Image" => "description",
+        _ => null,
+    };
+
+    // A node's names against Ouro HX's accessible-name rule (core's nodeNameProblems): its @label, which includes the words
+    // the node shows; else the prop that names a control or a picture; and each of a Select's options, which a person picks
+    // by its name.
+    private static void NodeNameProblems(List<OuroTreeProblem> problems, string component, JsonObject props, string at)
+    {
+        void Check(string key, string what, string name, string? visible = null)
         {
-            case JsonObject o:
-                try { _ = o.Count; }
-                catch (ArgumentException) { return new(at, "names a key twice. Fix: give each key once."); }
-                foreach (var (k, v) in o) if (Twice(v, $"{at}/{k.Replace("~", "~0").Replace("/", "~1")}") is { } p) return p;
-                return null;
-            case JsonArray a:
-                for (var i = 0; i < a.Count; i++) if (Twice(a[i], $"{at}/{i}") is { } p) return p;
-                return null;
-            default:
-                return null;
+            if (OuroAccessibleName.Fault(name, visible) is { } fault) problems.Add(new($"{at}/props/{key}", $"{what} {fault}"));
         }
+        if (OuroComposedCatalog.IsString(props["@label"], out var spoken))
+            Check("@label", "@label", spoken, ShownWords(component) is { } shown && OuroComposedCatalog.IsString(props[shown], out var visible) ? visible : null);
+        else if (NamedBy(component) is { } key && OuroComposedCatalog.IsString(props[key], out var name))
+            Check(key, key, name);
+        if (component == "Select" && props["options"] is JsonArray options)
+            for (var i = 0; i < options.Count; i++)
+                if (OuroComposedCatalog.IsString(options[i], out var option)) Check($"options/{i}", $"option {i + 1}", option);
     }
 
     private static void Visit(OuroComposedCatalog cat, JsonNode? n, string at, List<OuroTreeProblem> problems)
@@ -586,6 +705,7 @@ public static class OuroComposed
             }
             CheckProp(problems, key, p, v, $"{at}/props/{key}");
         }
+        NodeNameProblems(problems, component, props, at);
         if (component == "ActionButton") CheckButton(cat, props, at, problems);
         if (!spec.Props.ContainsKey("children") && children.Count > 0) problems.Add(new($"{at}/children", $"{component} has no children."));
         for (var i = 0; i < children.Count; i++) Visit(cat, children[i], $"{at}/children/{i}", problems);
@@ -607,6 +727,12 @@ public static class OuroComposed
         if (a.PersonOnly is { } po && input.Count > 0)
         {
             problems.Add(new($"{at}/props/input", po.Refusal["summary"]?.GetValue<string>() ?? "", (JsonObject)po.Refusal.DeepClone()));
+            return;
+        }
+        // A value JSON drops or changes would reach the app as something else.
+        if (NonJsonAt(input, $"{at}/props/input") is { } notJson)
+        {
+            problems.Add(new(notJson, "input is JSON: text, finite numbers, true, false, null, lists and plain objects, so no field reaches the app unchecked."));
             return;
         }
         foreach (var (k, v) in input)
@@ -691,6 +817,8 @@ public static class OuroComposed
             _ => null,
         };
         if (expected is not null) problems.Add(new(at, $"{key} is {expected}, got {Stringify(v)}."));
+        // The renderer writes the person's answer there (text, a number, true or false), so it is held to the same depth.
+        else if (p.Kind == OuroPropKind.Path && WriteTooNested(v!.GetValue<string>(), null, at, at) is { } deep) problems.Add(deep);
     }
 
     private static string Stringify(JsonNode? v) => v is null ? "null" : OuroJson.Write(v);
@@ -732,16 +860,26 @@ public static class OuroComposed
     public static OuroPersonPress PersonPress(OuroComposedNode button, bool confirmed = false) => Press(button.Props, confirmed);
 
     /// <summary>The same press, with each input bound to a field read from <paramref name="data"/> as the person left it.</summary>
-    public static OuroPersonPress PersonPress(OuroComposedNode button, bool confirmed, JsonNode? data) => Press(ResolveButton(button, data).Props, confirmed);
+    /// <remarks>With <paramref name="origin"/>, the press says how it arrived; every origin sends the same action and input.</remarks>
+    public static OuroPersonPress PersonPress(OuroComposedNode button, bool confirmed, JsonNode? data, OuroPressOrigin? origin = null) => Press(ResolveButton(button, data).Props, confirmed, origin);
 
-    private static OuroPersonPress Press(JsonObject p, bool confirmed)
+    /// <summary>A press origin's name, as core writes it: pointer, keyboard or assistive-technology.</summary>
+    public static string OriginName(OuroPressOrigin origin) => origin switch
+    {
+        OuroPressOrigin.Pointer => "pointer",
+        OuroPressOrigin.Keyboard => "keyboard",
+        OuroPressOrigin.AssistiveTechnology => "assistive-technology",
+        _ => throw new ArgumentOutOfRangeException(nameof(origin), $"origin {(int)origin} is not how a press arrives. Fix: one of pointer, keyboard, assistive-technology, or leave it out."),
+    };
+
+    private static OuroPersonPress Press(JsonObject p, bool confirmed, OuroPressOrigin? origin = null)
     {
         var action = AsText(p["action"]);
         var press = AsText(p["press"]);
         if (press == "handoff") throw new InvalidOperationException($"{action} is person-only; its button hands the person to the app, so it sends no action.");
         if (press == "confirm" && !confirmed) throw new InvalidOperationException($"{action} is consequential; send its action only after the person confirms.");
         var consent = ConsentOf(AsText(p["consent"])) ?? throw new InvalidOperationException($"{action}: its consent \"{AsText(p["consent"])}\" isn't one of read, write, consequential or person-only. Fix: validate the tree first.");
-        return new OuroPersonPress(action, p["input"]?.DeepClone() as JsonObject ?? new JsonObject(), consent, AsText(p["label"]), press == "confirm");
+        return new OuroPersonPress(action, p["input"]?.DeepClone() as JsonObject ?? new JsonObject(), consent, AsText(p["label"]), press == "confirm") { Origin = origin };
     }
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -753,11 +891,14 @@ public static class OuroComposed
     /// <summary>
     /// Every problem in an update that needs no tree (core's <c>treeUpdateProblems</c>): its shape, each node against the
     /// catalog (at <c>/nodes/&lt;i&gt;</c>) and each data path, which is absolute and never names <c>__proto__</c>,
-    /// <c>constructor</c> or <c>prototype</c>. <see cref="ApplyTreeUpdate"/> checks it too, then the ids and the tree it gives.
+    /// <c>constructor</c> or <c>prototype</c>. An update nested past <see cref="MaxNesting"/> has that one problem, and so
+    /// does a write that would leave the data model nested past it. <see cref="ApplyTreeUpdate"/> checks it too, then the ids and the tree it gives.
     /// </summary>
     public static IReadOnlyList<OuroTreeProblem> TreeUpdateProblems(OuroComposedCatalog catalog, JsonNode? update)
     {
         if (update is not JsonObject u) return [new("", UpdateShape)];
+        // Checked first, without recursion, so the walks below can't exhaust the stack.
+        if (TooNested(u) is { } nested) return [nested];
         if (Twice(u, "") is { } twice) return [twice];
         if (NonJsonAt(u, "") is { } notJson) return [new(notJson, "An update is JSON: text, finite numbers, true, false, null, lists and objects.")];
         var problems = new List<OuroTreeProblem>();
@@ -777,28 +918,16 @@ public static class OuroComposed
                         problems.Add(new($"/data/{i}", "A data entry is { path, value }: value is JSON, and null deletes."));
                     else if (!OuroComposedCatalog.IsString(d["path"], out var path) || !OuroPointer.IsData(path))
                         problems.Add(new($"/data/{i}/path", "path is a JSON pointer into the data model, such as /servings, and never names __proto__, constructor or prototype."));
+                    else if (WriteTooNested(path, d["value"], $"/data/{i}/path", $"/data/{i}/value") is { } deep)
+                        problems.Add(deep);
                 }
         }
         return problems;
     }
 
     // Where a value first stops being JSON: parsed JSON never does, but a value built in code can hold NaN or infinity.
-    private static string? NonJsonAt(JsonNode? v, string at)
-    {
-        switch (v)
-        {
-            case JsonObject o:
-                foreach (var (k, x) in o) if (NonJsonAt(x, $"{at}/{k.Replace("~", "~0").Replace("/", "~1")}") is { } found) return found;
-                return null;
-            case JsonArray a:
-                for (var i = 0; i < a.Count; i++) if (NonJsonAt(a[i], $"{at}/{i}") is { } found) return found;
-                return null;
-            case JsonValue n when n.GetValueKind() == JsonValueKind.Number:
-                return double.IsFinite(ToDouble(n)) ? null : at;
-            default:
-                return null;
-        }
-    }
+    private static string? NonJsonAt(JsonNode? v, string at) =>
+        FirstAt(v, at, (x, _) => x is JsonValue n && n.GetValueKind() == JsonValueKind.Number && !double.IsFinite(ToDouble(n)));
 
     // Why setting the pointer in the data would not give JSON: a list is written only at an index from 0 to its length.
     private static string? ListIndexProblem(JsonNode? data, string pointer)
