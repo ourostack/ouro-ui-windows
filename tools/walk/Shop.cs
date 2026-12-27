@@ -50,13 +50,15 @@ internal sealed class Shop : IDisposable
     /// <summary>A click on the title bar puts the window in front, as a person's would; keys go to the window in front.</summary>
     private void ToFront()
     {
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 10; i++)
         {
+            if (i % 2 == 1) try { Window.SetFocus(); } catch (InvalidOperationException) { }
             var r = Window.Current.BoundingRectangle;
             Hands.Click((int)(r.X + r.Width / 2), (int)r.Y + 14);
             if (Wait.For(() => Hands.GetForegroundWindow() == Window.Current.NativeWindowHandle ? "" : null, 1000) is not null) return;
         }
-        throw new InvalidOperationException("Ouro Shop's window didn't come to the front");
+        var front = AutomationElement.FromHandle(Hands.GetForegroundWindow()).Current;
+        throw new InvalidOperationException($"Ouro Shop's window didn't come to the front; \"{front.Name}\" ({front.ClassName}, process {front.ProcessId}) is there and Ouro Shop is process {process.Id}");
     }
 
     /// <summary>A press on the empty edge of the page, outside anything open over it.</summary>

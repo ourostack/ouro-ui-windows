@@ -24,7 +24,7 @@ internal static class Program
         var clock = Stopwatch.StartNew();
         try
         {
-            var evidence = args[0] == "read" ? Read(args[1], args[3], string.Join(" ", args[4..])) : new Keys(args[1]).Run(JsonDocument.Parse(File.ReadAllText(args[3])).RootElement);
+            var evidence = args[0] == "read" ? Read(args[1], args[3], string.Join(" ", args[4..])) : new Keys(args[1]).Run(JsonDocument.Parse(File.ReadAllText(args[3])).RootElement.GetProperty("scenarios"));
             File.WriteAllText(args[2], JsonSerializer.Serialize(evidence, Json));
             Console.WriteLine($"{args[0]} {args[3]}: {clock.Elapsed.TotalSeconds:0.0} s");
             return 0;
@@ -43,19 +43,20 @@ internal static class Program
         var start = shop.Need("start");
         var end = shop.Need("end");
         var trees = new SortedDictionary<string, Node>(StringComparer.Ordinal);
+        // The panels that are cases of a spec; the page's own extra ones are for keys.json.
         var stop = new List<string>();
         foreach (AutomationElement e in shop.Window.FindAll(TreeScope.Descendants, Condition.TrueCondition))
         {
             var id = e.Current.AutomationId;
             if (id.StartsWith("case.", StringComparison.Ordinal) && id != "case.events" || id.StartsWith("extra.", StringComparison.Ordinal)) trees[id] = Shop.Read(e);
-            else if (id.StartsWith("open.", StringComparison.Ordinal) && !id.Contains(".removes-")) stop.Add(id["open.".Length..]);
+            else if (id.StartsWith("open.", StringComparison.Ordinal) && !id.Contains(".removes-") && id != "open.sheet.leaves") stop.Add(id["open.".Length..]);
         }
         Shop.Focus(start);
         var forward = Shop.Walk(false, (now, _) => now.Case == "start");
         // Shift+Tab goes back from where Tab started, so it meets the last stop first.
         Shop.Focus(start);
         var back = Shop.Walk(true, (now, _) => now.Case == "start");
-        var panels = stop.ToDictionary(id => id, id => Panel(shop, id, start, end));
+        var panels = stop.ToDictionary(id => id, id => { try { return Panel(shop, id, start, end); } catch (Exception x) { throw new InvalidOperationException($"{id}: {x.Message}", x); } });
         return new { setting, arguments, trees, forward, back, panels };
     }
 
