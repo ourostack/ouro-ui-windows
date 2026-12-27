@@ -8,6 +8,9 @@
 //   "Prepare main for the next release" commits;
 // - is committed by anyone but those two or GitHub (noreply@github.com, which commits squash
 //   merges and the web editor's commits);
+// - one more author passes: Ouro Current (ouro-current[bot]), the project's own update app and no AI, only on a pull
+//   request it opened (PR_AUTHOR, from GitHub) and only with GitHub as the committer. Git lets anyone who can push to that
+//   pull request's branch write those names on a commit, so this keeps out mistakes, not a forger;
 // - carries AI attribution in its message: a `*-by:` trailer (Co-authored-by, Assisted-by, ...)
 //   naming an AI tool or any [bot] but github-actions[bot], a "generated with/by" line naming an AI tool, or the robot
 //   emoji's "Generated with" footer. Every match ignores case. One line
@@ -23,6 +26,8 @@ import { fileURLToPath } from "node:url";
 export const MAINTAINER = { name: "Ari Mendelow", email: "16390116+arimendelow@users.noreply.github.com" };
 /** github-actions[bot]: web's release.yml authors and commits the pull request that prepares main after a release. */
 export const RELEASE_BOT = "41898282+github-actions[bot]@users.noreply.github.com";
+/** Ouro Current, which opens the pull requests that move core's files here (ourostack/ouro-ui#7224). */
+export const OURO_CURRENT = "357084126+ouro-current[bot]@users.noreply.github.com";
 /** GitHub, which commits squash merges. */
 export const GITHUB = "noreply@github.com";
 export const AUTHORS = [MAINTAINER.email, RELEASE_BOT];
@@ -52,13 +57,14 @@ export const UNCREDIT = `remove the line from the pull request's commit messages
 
 /**
  * The problems with these commits (`{ sha, authorName, authorEmail, committerName, committerEmail, message }`),
- * each `{ sha, field, problem, fix }`.
+ * each `{ sha, field, problem, fix }`. `prAuthor` is the login of whoever opened the pull request.
  */
-export function problems(commits) {
+export function problems(commits, { prAuthor = "" } = {}) {
   const found = [];
   for (const commit of commits) {
+    const update = prAuthor === "ouro-current[bot]" && commit.authorName === prAuthor && commit.authorEmail.toLowerCase() === OURO_CURRENT && commit.committerEmail.toLowerCase() === GITHUB;
     const report = (field, problem, fix) => found.push({ sha: commit.sha, field, problem, fix });
-    if (!AUTHORS.includes(commit.authorEmail.toLowerCase())) report("author", `${commit.authorName} <${commit.authorEmail}> may not author here (only ${AUTHORS.join(" or ")})`, REAUTHOR);
+    if (!update && !AUTHORS.includes(commit.authorEmail.toLowerCase())) report("author", `${commit.authorName} <${commit.authorEmail}> may not author here (only ${AUTHORS.join(" or ")})`, REAUTHOR);
     if (!COMMITTERS.includes(commit.committerEmail.toLowerCase())) report("committer", `${commit.committerName} <${commit.committerEmail}> may not commit here (only ${COMMITTERS.join(", ")})`, REAUTHOR);
     commit.message.split("\n").forEach((line, index) => {
       if (line.replace(/\r$/, "") === CLOUD_CREDIT) return;
@@ -98,7 +104,7 @@ export function readCommits(base, head, git = runGit) {
 }
 
 /** Checks base..head, printing each problem; returns the exit status. */
-export function main([base, head] = [], { git = runGit, log = console.log, actions = Boolean(process.env.GITHUB_ACTIONS) } = {}) {
+export function main([base, head] = [], { git = runGit, log = console.log, prAuthor = process.env.PR_AUTHOR, actions = Boolean(process.env.GITHUB_ACTIONS) } = {}) {
   const prefix = actions ? "::error::" : "";
   let commits;
   try {
@@ -107,9 +113,9 @@ export function main([base, head] = [], { git = runGit, log = console.log, actio
     log(`${prefix}attribution: ${error.message}`);
     return 1;
   }
-  const found = problems(commits);
+  const found = problems(commits, { prAuthor });
   for (const { sha, field, problem, fix } of found) log(`${prefix}attribution: commit ${sha.slice(0, 12)}, ${field}: ${problem}. Fix: ${fix}`);
-  if (found.length === 0) log(`attribution: ${base}..${head} holds ${commits.length} commit${commits.length === 1 ? "" : "s"}, with no AI attribution, all written by the maintainer, release.yml or GitHub.`);
+  if (found.length === 0) log(`attribution: ${base}..${head} holds ${commits.length} commit${commits.length === 1 ? "" : "s"}, with no AI attribution, all written by the maintainer, release.yml, Ouro Current or GitHub.`);
   return found.length === 0 ? 0 : 1;
 }
 
