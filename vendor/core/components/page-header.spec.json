@@ -142,10 +142,10 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroPageHeader (not yet built)"
+      "type": "Ouro.UI.Windows.OuroPageHeader"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroPageHeader, in Jetpack Compose (ourostack/ouro-ui-android)"
+      "type": "bot.ouro.ui.hx.OuroPageHeader, in Jetpack Compose (ourostack/ouro-ui-android) (not yet built)"
     }
   }
 }
