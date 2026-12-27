@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# On a pull request a newer push cancels the run before it. On main a run that has started always finishes, so main's newest result is there to read and to release
+# from; the newest push waits for it, and replaces any older one still waiting. A rerun of a main run has a group of its own, so a push can't replace it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && (github.run_attempt == '1' && 'main' || format('rerun-{0}', github.run_id)) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   attribution:
