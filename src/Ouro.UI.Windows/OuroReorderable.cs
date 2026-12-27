@@ -287,6 +287,7 @@ public sealed partial class OuroReorderable : Control
     private MenuFlyout Menu(string id)
     {
         var menu = new MenuFlyout();
+        menu.Opened += (_, _) => OuroFocus.KeepFromPage(XamlRoot);
         // However it closes (a move, Escape or a press outside), focus is back on the row's handle, wherever the row went.
         menu.Closed += (_, _) => FocusHandle(id);
         var at = list.Items.IndexOf(parts[id].Row);

@@ -253,6 +253,7 @@ public sealed partial class OuroConversationList : Control
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Land(row, place));
         }
         menu.Closed += Closed;
+        OuroFocus.KeepFromPage(XamlRoot);
         // From the keyboard the menu opens at the row's more button; from a pointer, where it pressed.
         if (at is { } point) menu.ShowAt(list, new FlyoutShowOptions { Position = point });
         else menu.ShowAt((FrameworkElement?)FindMore(item) ?? item);

@@ -120,7 +120,7 @@
       "do": ["focus ListItem|Sam*", "keys Up", "at ListItem|Ari*", "quiet", "keys Right", "at Button|More options for Ari", "keys Left", "at ListItem|Ari*", "keys Right", "at Button|More options for Ari", "keys Escape", "at ListItem|Ari*", "keys Enter", "hears select a", "at ListItem|Ari*"] },
     { "component": "conversation-list", "says": ["Shift+F10 or the Menu key opens the row's menu, and closing it puts focus back on the row"], "closes": ["Escape", "choice", "outside"],
       "cases": { "unread-and-selected": {} },
-      "do": ["focus ListItem|Sam*", "keys Shift+F10", "hears menu b", "at MenuItem|Mute", "keys Escape", "gone MenuItem|Mute", "at ListItem|Sam*", "keys Menu", "at MenuItem|Mute", "keys Enter", "hears mute b", "at ListItem|Sam*", "keys Right Enter", "at MenuItem|Mute", "click outside", "gone MenuItem|Mute", "at ListItem|Sam*"] },
+      "do": ["focus ListItem|Sam*", "keys Shift+F10", "hears menu b", "at MenuItem|Mute", "keys Escape", "gone MenuItem|Mute", "at ListItem|Sam*", "keys Menu", "at MenuItem|Mute", "keys Enter", "hears mute b", "at ListItem|Sam*", "keys Right Enter", "at MenuItem|Mute", "click outside", "gone MenuItem|Mute", "at ListItem|Sam*", "click outside", "focus ListItem|Sam*", "keys Shift+F10", "at MenuItem|Mute", "click outside", "gone MenuItem|Mute", "at ListItem|Sam*"] },
     { "component": "conversation-list", "says": ["or on the row that took its place when a menu entry took it away"], "closes": ["replaced"],
       "cases": { "unread-and-selected": {} },
       "do": ["focus ListItem|Ari*", "keys Shift+F10", "at MenuItem|Mute", "keys Down Enter", "gone ListItem|Ari*", "at ListItem|Sam*"] },

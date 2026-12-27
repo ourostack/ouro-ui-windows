@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
-using Microsoft.UI.Xaml.Input;
 using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Ouro.UI.Windows;
@@ -25,7 +24,7 @@ public sealed partial class OuroSelect : Control
     private TextBlock? label, description, error;
     private ComboBox? box;
     private TextBlock? placeholder;
-    private bool syncing, justClosed;
+    private bool syncing;
 
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), typeof(string), "");
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(string), typeof(OuroSelect), new PropertyMetadata("", (d, _) => ((OuroSelect)d).ValueSet()));
@@ -112,36 +111,14 @@ public sealed partial class OuroSelect : Control
             };
             box.GotFocus += (_, _) => Refresh();
             box.LostFocus += (_, _) => Refresh();
-            box.DropDownOpened += (_, _) => Refresh();
-            box.DropDownClosed += (_, _) =>
+            box.DropDownOpened += (_, _) =>
             {
-                JustClosed();
+                OuroFocus.KeepFromPage(XamlRoot);
                 Refresh();
             };
-            box.LosingFocus += (_, e) =>
-            {
-                if (!justClosed || e.FocusState != FocusState.Pointer || e.NewFocusedElement is not ScrollViewer) return;
-                justClosed = false;
-                e.TryCancel();
-            };
+            box.DropDownClosed += (_, _) => Refresh();
         }
         Fill();
-    }
-
-    // A press outside the list closes it and gives focus back to the button, but the page behind still gets that press's release. WinUI's ScrollViewer takes focus
-    // on a release when it believes a button is down, and an earlier click whose release something else handled leaves it believing so (still in Windows App SDK 2.7.2).
-    // So until the page is pressed again, a ScrollViewer can't take focus from the button (#116).
-    private void JustClosed()
-    {
-        if (justClosed || XamlRoot?.Content is not { } page) return;
-        justClosed = true;
-        PointerEventHandler? pressed = null;
-        pressed = (_, _) =>
-        {
-            justClosed = false;
-            page.RemoveHandler(PointerPressedEvent, pressed);
-        };
-        page.AddHandler(PointerPressedEvent, pressed, true);
     }
 
     private void Fill()
