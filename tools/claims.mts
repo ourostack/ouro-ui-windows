@@ -357,8 +357,9 @@ const checks: Record<string, (kind: string) => Result> = {
     const big = of("text225", kind).filter((x) => small.has(key(x)) && x.r.accessory !== "true" && x.r.collapsed !== "true" && x.r.hideTitle !== "true");
     return all(big.map((x) => {
       const before = Number(small.get(key(x))!.r.textHeight), after = Number(x.r.textHeight);
-      // The page header's case has room for its action beside the title at 100%, so stacking here comes from the text size.
-      const stacks = STACKS.includes(kind) ? x.r.stacked === "true" && (kind !== "page-header" || small.get(key(x))!.r.stacked === "false") : true;
+      // The page header's case is as wide as a page, with its action at the far end at 100%, so stacking here comes from the text size.
+      const first = small.get(key(x))!;
+      const stacks = STACKS.includes(kind) ? x.r.stacked === "true" && (kind !== "page-header" || first.r.stacked === "false" && first.e.rect.width / first.dpi >= 640) : true;
       return { ok: Number(x.r.textScale) >= 2.2 && x.r.trimmed === "false" && after > 1.5 * before && stacks, why: `${key(x)}: text ${before}→${after} px, trimmed ${x.r.trimmed}, stacked ${x.r.stacked ?? "n/a"}` };
     }), `${kind}s at text size 225%: words not cut off, grown${STACKS.includes(kind) ? ", side parts stacked" : ""}`);
   },
