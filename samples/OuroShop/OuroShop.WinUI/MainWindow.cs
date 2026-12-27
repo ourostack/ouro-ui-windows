@@ -126,7 +126,7 @@ public sealed class MainWindow : Window
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
-        var card = page is "composed" or "a2ui" or "tables";
+        var card = page is "composed" or "a2ui" or "tables" or "nav";
         root.MaxWidth = card ? double.PositiveInfinity : 900;
         root.HorizontalAlignment = card ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         Content = new Grid
