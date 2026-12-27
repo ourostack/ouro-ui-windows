@@ -86,6 +86,9 @@ public sealed partial class OuroButton : Button
     /// <summary>The input for a press of <see cref="Action"/>, such as the text in a field. Empty when not set.</summary>
     public Func<JsonObject>? Input { get; set; }
 
+    /// <summary>How the latest press arrived: read it while handling Click. It is a hint for a record, never proof of a person: any program that drives UI Automation reads as assistive technology.</summary>
+    public OuroPressOrigin PressOrigin { get; private set; }
+
     /// <summary>What a press of <see cref="Action"/> answered.</summary>
     public event EventHandler<OuroOutcome>? Ran;
 
@@ -119,17 +122,32 @@ public sealed partial class OuroButton : Button
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
         if (IsBusy && e.Key is (VirtualKey.Enter or VirtualKey.Space)) e.Handled = true;
-        else base.OnKeyDown(e);
+        else From(OuroPressOrigin.Keyboard, () => base.OnKeyDown(e));
     }
+
+    protected override void OnKeyUp(KeyRoutedEventArgs e) => From(OuroPressOrigin.Keyboard, () => base.OnKeyUp(e));
 
     protected override void OnPointerPressed(PointerRoutedEventArgs e)
     {
         if (IsBusy) e.Handled = true;
-        else base.OnPointerPressed(e);
+        else From(OuroPressOrigin.Pointer, () => base.OnPointerPressed(e));
+    }
+
+    protected override void OnPointerReleased(PointerRoutedEventArgs e) => From(OuroPressOrigin.Pointer, () => base.OnPointerReleased(e));
+
+    // WinUI raises Click while it handles the key or the pointer that made it. A Click with neither under way is UI Automation's Invoke.
+    private OuroPressOrigin? arriving;
+
+    private void From(OuroPressOrigin origin, Action handle)
+    {
+        arriving = origin;
+        try { handle(); }
+        finally { arriving = null; }
     }
 
     private async void OnClick(object sender, RoutedEventArgs e)
     {
+        PressOrigin = arriving ?? OuroPressOrigin.AssistiveTechnology;
         if (Action is not { } action || Runtime is not { } runtime || IsBusy) return;
         IsBusy = true;
         try

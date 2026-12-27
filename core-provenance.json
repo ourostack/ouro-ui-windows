@@ -21,6 +21,14 @@
       "from": "dist/hx/same-tree.cases.json",
       "sha256": "da47122747da45caab6d093aa7971713c0097c4b30d2ff4a76ce7265a2e44bc4"
     },
+    "vendor/core/ouro-replay.mts": {
+      "from": "dist/hx/ouro-replay.mts",
+      "sha256": "7adb2b5539417f7c9b6881dc562eccdad1bc0ae2ffe8ae48b5fd71c6cb111624"
+    },
+    "vendor/core/replay.cases.json": {
+      "from": "dist/hx/replay.cases.json",
+      "sha256": "3d898fc557b7178bd7d366f05b88142156577e39461ad86f6492c1e36efd62f8"
+    },
     "vendor/core/ouro-accessible-name.mts": {
       "from": "dist/hx/ouro-accessible-name.mts",
       "sha256": "e109f6c8d254909597c1f3a4175d6c252200978fdc27c10e65faa50d226dc221"

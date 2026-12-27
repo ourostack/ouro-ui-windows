@@ -27,6 +27,8 @@ const MAP = {
   "vendor/core/components.claims.json": "dist/hx/components.claims.json",
   "vendor/core/ouro-same-tree.mts": "dist/hx/ouro-same-tree.mts",
   "vendor/core/same-tree.cases.json": "dist/hx/same-tree.cases.json",
+  "vendor/core/ouro-replay.mts": "dist/hx/ouro-replay.mts",
+  "vendor/core/replay.cases.json": "dist/hx/replay.cases.json",
   "vendor/core/ouro-accessible-name.mts": "dist/hx/ouro-accessible-name.mts",
   "vendor/core/accessible-names.cases.json": "dist/hx/accessible-names.cases.json",
   "vendor/core/components/component.schema.json": "dist/hx/components/component.schema.json",

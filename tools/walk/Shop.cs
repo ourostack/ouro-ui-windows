@@ -25,7 +25,7 @@ internal sealed class Shop : IDisposable
     /// <summary>The app's window, looked up each time: Windows can drop an element that is kept, and every search under it then finds nothing (#116).</summary>
     public AutomationElement Window => AutomationElement.FromHandle(handle);
 
-    public Shop(string app, string arguments)
+    public Shop(string app, string arguments, string page = "cases")
     {
         foreach (var old in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)))
         {
@@ -33,9 +33,9 @@ internal sealed class Shop : IDisposable
             old.WaitForExit();
         }
         logged = File.Exists(CrashLog) ? new FileInfo(CrashLog).Length : 0;
-        process = Process.Start(new ProcessStartInfo(app, $"--page cases {arguments}") { UseShellExecute = false })!;
+        process = Process.Start(new ProcessStartInfo(app, $"--page {page} {arguments}") { UseShellExecute = false })!;
         var window = Wait.For(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, Mine) is { } w && ById(w, "end") is not null ? w : null, 60_000)
-            ?? throw new TimeoutException($"Ouro Shop's cases page didn't open in 60 s{Crash()}");
+            ?? throw new TimeoutException($"Ouro Shop's {page} page didn't open in 60 s{Crash()}");
         handle = window.Current.NativeWindowHandle;
         Thread.Sleep(1500);
         ToFront();
@@ -133,6 +133,13 @@ internal sealed class Shop : IDisposable
                 read |= IsLine(e);
             }
         return read ? null : throw Unread();
+    }
+
+    /// <summary>Every element on the page and in what is open over it, in reading order.</summary>
+    public List<AutomationElement> All()
+    {
+        var all = AutomationElement.RootElement.FindAll(TreeScope.Children, Mine).Cast<AutomationElement>().SelectMany(top => top.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>()).ToList();
+        return all.Any(IsLine) ? all : throw Unread();
     }
 
     private static AutomationElement? Within(AutomationElement root, string what) => root.FindAll(TreeScope.Descendants, Like(what)).Cast<AutomationElement>().FirstOrDefault(e => Matches(e, what));

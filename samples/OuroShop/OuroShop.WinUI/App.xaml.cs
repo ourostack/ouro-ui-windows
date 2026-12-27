@@ -36,7 +36,7 @@ public partial class App : Application
         InitializeComponent();
     }
 
-    private static string? Arg(string name) => Array.IndexOf(Args, name) is var i and >= 0 && i + 1 < Args.Length ? Args[i + 1] : null;
+    internal static string? Arg(string name) => Array.IndexOf(Args, name) is var i and >= 0 && i + 1 < Args.Length ? Args[i + 1] : null;
 
     /// <summary>The app's one runtime: the buttons, the App Actions and the MCP server's calls all go through one like it.</summary>
     public static OuroActionRuntime Runtime { get; } = new(OuroActions.Catalog, ShoppingHandler.Handle,

@@ -1,8 +1,9 @@
-// Drives NVDA, through Guidepup, over Ouro Shop's tables page and records what it says (CI job `nvda`).
-// The app is already running on the tables page. Each case presses Tab until NVDA says the expected phrase and prints one `NVDA case` line; the log goes to $EV.
+// Drives NVDA, through Guidepup, over Ouro Shop and records what it says (CI job `nvda`). The app is already running, on the tables page, or with the argument
+// `dialog` on the behaviour page's Edit recipe dialog. Each case prints one `NVDA case` line; the log goes to $EV.
 import { nvda } from "@guidepup/guidepup";
 import { mkdirSync, writeFileSync } from "node:fs";
 
+const page = process.argv[2] ?? "table";
 const ev = process.env.EV ?? "evidence";
 mkdirSync(ev, { recursive: true });
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -20,12 +21,17 @@ async function press(key: string): Promise<string[]> {
     console.log(`NVDA ${key}: ERROR ${(error as Error).message}`);
     return [];
   }
+  return listen(key);
+}
+
+/** What NVDA has said since the last call, after giving it time to finish. */
+async function listen(step = "listen"): Promise<string[]> {
   await pause(900);
   const all = await nvda.spokenPhraseLog();
   const fresh = all.slice(seen);
   seen = all.length;
-  log.push({ step: key, spoken: fresh });
-  console.log(`NVDA ${key}: ${JSON.stringify(fresh)}`);
+  log.push({ step, spoken: fresh });
+  console.log(`NVDA ${step}: ${JSON.stringify(fresh)}`);
   return fresh;
 }
 
@@ -33,19 +39,29 @@ await nvda.start();
 try {
   await pause(4000);
   seen = (await nvda.spokenPhraseLog()).length;
+  const heard: string[] = [];
+  let failed = 0;
+  const judge = (name: string, ok: boolean, expected: string) => {
+    if (!ok) failed++;
+    console.log(`NVDA case ${name}: ${ok ? "PASS" : "FAIL"} expected ${expected}`);
+  };
+  if (page === "dialog") {
+    // As the dialog opens, a person hears its title, then its line, then the control focus is on, each once.
+    for (let i = 0; i < 10 && !heard.some((p) => p.startsWith("Edit, button")); i++) heard.push(...(await press("Tab")));
+    const opened = (await press("Enter")).concat(await listen()).join(" | ");
+    const parts = ["Edit recipe", "Change the name or steps.", "Name field"];
+    const at = parts.map((p) => opened.indexOf(p));
+    judge("dialog opens", at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1]!)), `${JSON.stringify(parts)}, in that order`);
+    judge("dialog says its line once", opened.split(parts[1]!).length === 2, `${JSON.stringify(parts[1])} once`);
+  } else {
   const cases: { name: string; expect: string }[] = [
     { name: "column header", expect: "Serves, header item" },
     { name: "sorted column", expect: "Serves, sorted descending, header item" },
     { name: "row name", expect: "Herb salad, button" },
   ];
   // One pass of Tab through the page; a case passes when any phrase NVDA spoke contains its text, in any order.
-  let heard: string[] = [];
-  for (let i = 0; i < 40 && !cases.every((c) => heard.some((p) => p.includes(c.expect))); i++) heard = heard.concat(await press("Tab"));
-  let failed = 0;
-  for (const c of cases) {
-    const ok = heard.some((p) => p.includes(c.expect));
-    if (!ok) failed++;
-    console.log(`NVDA case ${c.name}: ${ok ? "PASS" : "FAIL"} expected ${JSON.stringify(c.expect)}`);
+  for (let i = 0; i < 40 && !cases.every((c) => heard.some((p) => p.includes(c.expect))); i++) heard.push(...(await press("Tab")));
+  for (const c of cases) judge(c.name, heard.some((p) => p.includes(c.expect)), JSON.stringify(c.expect));
   }
   if (pressErrors) {
     console.log(`NVDA did not answer ${pressErrors} key presses`);
@@ -53,6 +69,6 @@ try {
   }
   if (failed) process.exitCode = 1;
 } finally {
-  writeFileSync(`${ev}/nvda-table.json`, JSON.stringify({ log, all: await nvda.spokenPhraseLog().catch(() => []) }, null, 2));
+  writeFileSync(`${ev}/nvda-${page}.json`, JSON.stringify({ log, all: await nvda.spokenPhraseLog().catch(() => []) }, null, 2));
   await nvda.stop();
 }
