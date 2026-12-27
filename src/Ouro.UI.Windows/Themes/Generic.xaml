@@ -139,8 +139,7 @@
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         Padding="{TemplateBinding Padding}"
-                        MinHeight="{TemplateBinding MinHeight}"
-                        ColumnSpacing="16">
+                        MinHeight="{TemplateBinding MinHeight}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -150,7 +149,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Border x:Name="MediaTile" CornerRadius="8" VerticalAlignment="Center">
+                        <Border x:Name="MediaTile" Margin="0,0,16,0" CornerRadius="8" VerticalAlignment="Center">
                             <ContentPresenter
                                 x:Name="MediaPresenter"
                                 HorizontalAlignment="Center"
@@ -160,12 +159,14 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock
                                 x:Name="TitleText"
+                                HorizontalAlignment="Left"
                                 Text="{TemplateBinding Title}"
                                 FontWeight="SemiBold"
                                 TextWrapping="Wrap"
                             TextTrimming="CharacterEllipsis" />
                             <TextBlock
                                 x:Name="DescriptionText"
+                                HorizontalAlignment="Left"
                                 Text="{TemplateBinding Description}"
                                 TextWrapping="Wrap"
                             TextTrimming="CharacterEllipsis" />

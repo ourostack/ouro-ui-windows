@@ -150,7 +150,9 @@ public sealed partial class OuroItemGroup : Control
         heading.Text = label;
         heading.Foreground = OuroUI.Brush(p.Text);
         heading.Visibility = label.Length > 0 && !showsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        heading.Margin = new Thickness(0, 0, 0, 8);
+        // Lined up with the words of rows that have room at their sides.
+        var inset = variant != OuroItemGroupVariant.Outline && items.Any(i => i is OuroItem { IsPressable: true }) ? OuroItem.PressableInset : 0;
+        heading.Margin = new Thickness(inset, 0, inset, 8);
         message.Text = empty;
         message.Foreground = OuroUI.Brush(p.Muted);
         message.Padding = new Thickness(EmptyPadding);
