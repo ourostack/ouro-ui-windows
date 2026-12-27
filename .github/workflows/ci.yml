@@ -172,6 +172,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet publish tools/catalog -c Release -o out/catalog
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish tools/walk -c Release -o out/walk
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $size = { param($d) [math]::Round(((Get-ChildItem -Recurse $d | Measure-Object Length -Sum).Sum / 1MB), 1) }
           [ordered]@{ buildSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1); appOutputMB = (& $size out/app); mcpOutputMB = (& $size out/mcp) } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:EV\build.json"; Get-Content "$env:EV\build.json"
       - name: Package, sign and install the MSIX
@@ -274,6 +276,23 @@ jobs:
           $code = $LASTEXITCODE
           Get-Content "$env:EV\xray.md" | Add-Content $env:GITHUB_STEP_SUMMARY
           exit $code
+      - name: Every spec case, with a real keyboard, in every theme
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $failed = 0
+          out\walk\OuroShop.Walk.exe keys $env:APP "$env:EV\keys.json" tools\walk\keys.json
+          if ($LASTEXITCODE) { $failed = 1 }
+          $read = { param([string]$setting, [string[]]$look)
+            out\walk\OuroShop.Walk.exe read $env:APP "$env:EV\tree-$setting.json" $setting @look
+            if ($LASTEXITCODE) { $script:failed = 1 }
+          }
+          foreach ($theme in "pearl", "abyss", "brass", "chart", "cookbook", "coral") {
+            foreach ($mode in "light", "dark") { & $read "$theme-$mode" @("--ouro-theme", $theme, "--theme", $mode) }
+          }
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
+          foreach ($mode in "light", "dark") { & $read "pearl-$mode-contrast" @("--ouro-theme", "pearl", "--theme", $mode) }
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+          exit $failed
       - name: Core's claims, for every component
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

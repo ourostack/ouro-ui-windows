@@ -1,0 +1,278 @@
+// Ouro Shop's cases page as assistive technology sees it: its window, its elements, the element with keyboard focus, and what it announces.
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Automation;
+using Com = Interop.UIAutomationClient;
+
+namespace OuroShop.Walk;
+
+/// <summary>One element in a case's tree, as the evidence keeps it.</summary>
+internal sealed record Node(string Id, string AutomationId, string Role, string Name, IReadOnlyList<string> States, IReadOnlyList<string> Actions, bool Focusable, IReadOnlyList<Node> Children);
+
+/// <summary>Where keyboard focus stopped: the element, the case it is in and the slot it fills, if any.</summary>
+internal sealed record Stop(string Id, string AutomationId, string Role, string Name, string? Case, string? Slot);
+
+internal sealed class Shop : IDisposable
+{
+    private readonly Process process;
+    private readonly ConcurrentQueue<string> said = new();
+    private Com.CUIAutomation8? com;
+    private Listener? listener;
+
+    public AutomationElement Window { get; private set; }
+
+    public Shop(string app, string arguments)
+    {
+        foreach (var old in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)))
+        {
+            old.Kill();
+            old.WaitForExit();
+        }
+        process = Process.Start(new ProcessStartInfo(app, $"--page cases {arguments}") { UseShellExecute = false })!;
+        Window = Wait.For(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, Mine) is { } w && ById(w, "end") is not null ? w : null, 60_000)
+            ?? throw new TimeoutException($"Ouro Shop's cases page didn't open in 60 s{Crash()}");
+        Thread.Sleep(1500);
+        ToFront();
+    }
+
+    private Condition Mine => new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id);
+
+    /// <summary>What the app wrote when it crashed, so a failure says why.</summary>
+    public static string Crash()
+    {
+        var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OuroShop", "crash.txt");
+        return File.Exists(log) ? $". Its crash log: {File.ReadAllText(log)}" : "";
+    }
+
+    public bool Running => !process.HasExited;
+
+    /// <summary>A click on the title bar puts the window in front, as a person's would; keys go to the window in front.</summary>
+    private void ToFront()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            if (i % 2 == 1) try { Window.SetFocus(); } catch (InvalidOperationException) { }
+            var r = Window.Current.BoundingRectangle;
+            Hands.Click((int)(r.X + r.Width / 2), (int)r.Y + 14);
+            if (Wait.For(() => Hands.InFront() == process.Id ? "" : null, 1000) is not null) return;
+        }
+        var front = AutomationElement.FromHandle(Hands.GetForegroundWindow()).Current;
+        throw new InvalidOperationException($"Ouro Shop's window didn't come to the front; \"{front.Name}\" ({front.ClassName}, process {front.ProcessId}) is there and Ouro Shop is process {process.Id}");
+    }
+
+    /// <summary>A press on the empty edge of the page, outside anything open over it.</summary>
+    public void PressOutside()
+    {
+        var r = Window.Current.BoundingRectangle;
+        Hands.Click((int)r.X + 20, (int)r.Y + 140);
+    }
+
+    public static AutomationElement? ById(AutomationElement root, string id) => root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+
+    public AutomationElement Need(string id) => ById(Window, id) ?? throw new InvalidOperationException($"No element with the automation id {id}");
+
+    /// <summary>
+    /// An element by what a check calls it: #id for an automation id, or its role and name, "Button|Save". A name that ends in * is the start of
+    /// one. It is looked for in the case first, then in the page and in what is open over it.
+    /// </summary>
+    public AutomationElement? Find(string what, string scope)
+    {
+        if (what.StartsWith('#')) return ById(Window, what[1..]);
+        if (ById(Window, scope) is { } at && Within(at, what) is { } here) return here;
+        foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, Mine))
+            if (Within(top, what) is { } found) return found;
+        return null;
+    }
+
+    private static AutomationElement? Within(AutomationElement root, string what)
+    {
+        var (role, name) = Named(what);
+        if (!name.EndsWith('*'))
+            return root.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name)).Cast<AutomationElement>().FirstOrDefault(e => role == "*" || Role(e) == role);
+        return root.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().FirstOrDefault(e => Matches(e, what));
+    }
+
+    private static (string Role, string Name) Named(string what) => what.IndexOf('|') is var bar and > 0 ? (what[..bar], what[(bar + 1)..]) : throw new ArgumentException($"{what} is no role|name");
+
+    public static bool Matches(AutomationElement e, string what)
+    {
+        if (what.StartsWith('#')) return e.Current.AutomationId == what[1..];
+        var (role, name) = Named(what);
+        return (role == "*" || Role(e) == role) && (name.EndsWith('*') ? e.Current.Name.StartsWith(name[..^1], StringComparison.Ordinal) : e.Current.Name == name);
+    }
+
+    public static string Role(AutomationElement e) => e.Current.ControlType.ProgrammaticName["ControlType.".Length..];
+
+    public static string Id(AutomationElement e) => string.Join(".", e.GetRuntimeId());
+
+    /// <summary>The element with keyboard focus, or null while it moves.</summary>
+    public static AutomationElement? Focused()
+    {
+        try
+        {
+            var e = AutomationElement.FocusedElement;
+            _ = e?.Current.Name;
+            return e;
+        }
+        catch (Exception x) when (x is ElementNotAvailableException or System.Runtime.InteropServices.COMException or TimeoutException) { return null; }
+    }
+
+    /// <summary>Puts focus on an element through UI Automation, to start from; what is checked comes after, by key.</summary>
+    public static void Focus(AutomationElement e)
+    {
+        var id = Id(e);
+        for (var i = 0; i < 3; i++)
+        {
+            try { e.SetFocus(); } catch (InvalidOperationException) { }
+            if (Wait.For(() => Focused() is { } now && Id(now) == id ? now : null, 1000) is not null) return;
+        }
+        throw new InvalidOperationException($"{Role(e)} \"{e.Current.Name}\" didn't take focus; it is on {(Focused() is { } f ? $"{Role(f)} \"{f.Current.Name}\"" : "nothing")}");
+    }
+
+    /// <summary>Describes a stop: its nearest ancestor with a case's, an opener's or an extra's id says where it is.</summary>
+    public static Stop Describe(AutomationElement e)
+    {
+        string? at = null, slot = null;
+        for (var up = e; up is not null && at is null; up = TreeWalker.RawViewWalker.GetParent(up))
+        {
+            var id = up.Current.AutomationId;
+            if (id.StartsWith("slot.", StringComparison.Ordinal)) slot ??= id["slot.".Length..];
+            else if (id is "start" or "end" || id.StartsWith("case.", StringComparison.Ordinal) || id.StartsWith("extra.", StringComparison.Ordinal) || id.StartsWith("open.", StringComparison.Ordinal)) at = id;
+        }
+        return new(Id(e), e.Current.AutomationId, Role(e), e.Current.Name, at, slot);
+    }
+
+    /// <summary>Presses Tab or Shift+Tab and gives the element focus moved to, or null when it didn't move.</summary>
+    public static AutomationElement? Tab(bool back)
+    {
+        var was = Focused() is { } f ? Id(f) : "";
+        Hands.Press(back ? "Shift+Tab" : "Tab");
+        return Wait.For(() => Focused() is { } now && Id(now) != was ? now : null, 5000);
+    }
+
+    /// <summary>The stops from the focused element until <paramref name="end"/> says to stop; in a panel they are a ring.</summary>
+    public static List<Stop> Walk(bool back, Func<Stop, List<Stop>, bool> end, bool ring = false)
+    {
+        var stops = new List<Stop>();
+        // More stops than the page has, so a walk that never gets back ends and says so.
+        while (stops.Count < 400)
+        {
+            if (Tab(back) is not { } now)
+            {
+                // A panel with one control: Tab comes round to where it was.
+                if (stops.Count < 2 && ring && Focused() is { } only && (stops.Count == 0 || stops[0].Id == Id(only))) return [Describe(only)];
+                stops.Add(new("", "", "", $"focus didn't move from {(Focused() is { } on ? $"{Role(on)} \"{on.Current.Name}\" in {Describe(on).Case}" : "nothing")}", null, null));
+                return stops;
+            }
+            var stop = Describe(now);
+            if (end(stop, stops)) return stops;
+            stops.Add(stop);
+        }
+        stops.Add(new("", "", "", "the walk never got back", null, null));
+        return stops;
+    }
+
+    private static readonly (AutomationProperty Has, string Action)[] Patterns =
+    [
+        (AutomationElement.IsInvokePatternAvailableProperty, "invoke"), (AutomationElement.IsTogglePatternAvailableProperty, "toggle"),
+        (AutomationElement.IsExpandCollapsePatternAvailableProperty, "expandCollapse"), (AutomationElement.IsSelectionItemPatternAvailableProperty, "select"),
+        (AutomationElement.IsSelectionPatternAvailableProperty, "selection"), (AutomationElement.IsValuePatternAvailableProperty, "setValue"),
+        (AutomationElement.IsRangeValuePatternAvailableProperty, "setRangeValue"), (AutomationElement.IsScrollPatternAvailableProperty, "scroll"),
+        (AutomationElement.IsScrollItemPatternAvailableProperty, "scrollIntoView"), (AutomationElement.IsTextPatternAvailableProperty, "text"),
+        (AutomationElement.IsGridPatternAvailableProperty, "grid"), (AutomationElement.IsGridItemPatternAvailableProperty, "gridItem"),
+        (AutomationElement.IsTablePatternAvailableProperty, "table"), (AutomationElement.IsTableItemPatternAvailableProperty, "tableItem"),
+        (AutomationElement.IsWindowPatternAvailableProperty, "window"), (AutomationElement.IsTransformPatternAvailableProperty, "transform"),
+    ];
+
+    /// <summary>An element's tree in the control view, read in one go.</summary>
+    public static Node Read(AutomationElement e)
+    {
+        var request = new CacheRequest { TreeScope = TreeScope.Subtree, TreeFilter = Automation.ControlViewCondition, AutomationElementMode = AutomationElementMode.None };
+        foreach (var p in new[] { AutomationElement.RuntimeIdProperty, AutomationElement.AutomationIdProperty, AutomationElement.ControlTypeProperty, AutomationElement.NameProperty, AutomationElement.IsEnabledProperty, AutomationElement.IsKeyboardFocusableProperty,
+            AutomationElement.HeadingLevelProperty, AutomationElement.IsRequiredForFormProperty, AutomationElement.HelpTextProperty, AutomationElement.ItemStatusProperty, AutomationElement.IsPasswordProperty,
+            TogglePattern.ToggleStateProperty, ExpandCollapsePattern.ExpandCollapseStateProperty, SelectionItemPattern.IsSelectedProperty, ValuePattern.ValueProperty, ValuePattern.IsReadOnlyProperty }) request.Add(p);
+        foreach (var (has, _) in Patterns) request.Add(has);
+        return Keep(e.GetUpdatedCache(request));
+    }
+
+    private static Node Keep(AutomationElement e)
+    {
+        bool Has(AutomationProperty p) => e.GetCachedPropertyValue(p) is true;
+        var states = new List<string>();
+        if (!e.Cached.IsEnabled) states.Add("disabled");
+        if (Has(AutomationElement.IsTogglePatternAvailableProperty)) states.Add($"toggle {e.GetCachedPropertyValue(TogglePattern.ToggleStateProperty)}");
+        if (Has(AutomationElement.IsExpandCollapsePatternAvailableProperty)) states.Add($"{e.GetCachedPropertyValue(ExpandCollapsePattern.ExpandCollapseStateProperty)}");
+        if (Has(AutomationElement.IsSelectionItemPatternAvailableProperty)) states.Add(e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty) is true ? "selected" : "not selected");
+        if (Has(AutomationElement.IsValuePatternAvailableProperty))
+        {
+            states.Add($"value \"{e.GetCachedPropertyValue(ValuePattern.ValueProperty)}\"");
+            if (Has(ValuePattern.IsReadOnlyProperty)) states.Add("read only");
+        }
+        if (e.Cached.IsRequiredForForm) states.Add("required");
+        if (e.Cached.IsPassword) states.Add("password");
+        if (e.GetCachedPropertyValue(AutomationElement.HeadingLevelProperty) is { } level && $"{level}" is not ("None" or "0")) states.Add($"heading {level}");
+        if (e.Cached.HelpText is { Length: > 0 } help) states.Add($"help \"{help}\"");
+        if (e.Cached.ItemStatus is { Length: > 0 } status) states.Add($"status \"{status}\"");
+        var id = e.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty) as int[] ?? [];
+        return new(string.Join(".", id), e.Cached.AutomationId, e.Cached.ControlType.ProgrammaticName["ControlType.".Length..], e.Cached.Name, states,
+            Patterns.Where(p => Has(p.Has)).Select(p => p.Action).ToList(), e.Cached.IsKeyboardFocusable, e.CachedChildren.Cast<AutomationElement>().Select(Keep).ToList());
+    }
+
+    /// <summary>Hears what the window announces to a screen reader (UI Automation's Notification event).</summary>
+    public void Listen()
+    {
+        com = new Com.CUIAutomation8();
+        listener = new(said);
+        ((Com.IUIAutomation5)com).AddNotificationEventHandler(com.GetRootElement(), Com.TreeScope.TreeScope_Subtree, com.CreateCacheRequest(), listener);
+        // What shows the connection works when nothing is announced: Windows tells the same client about every focus change.
+        com.AddFocusChangedEventHandler(null, listener);
+    }
+
+    /// <summary>What was announced since the last call to <see cref="Hush"/>.</summary>
+    public IReadOnlyList<string> Said => [.. said];
+
+    /// <summary>How many focus changes the same client heard about.</summary>
+    public int Heard => listener?.FocusChanges ?? 0;
+
+    public void Hush() => said.Clear();
+
+    [System.Runtime.InteropServices.ComVisible(true)]
+    public sealed class Listener(ConcurrentQueue<string> said) : Com.IUIAutomationNotificationEventHandler, Com.IUIAutomationFocusChangedEventHandler
+    {
+        public int FocusChanges;
+
+        public void HandleFocusChangedEvent(Com.IUIAutomationElement sender) => Interlocked.Increment(ref FocusChanges);
+
+        public void HandleNotificationEvent(Com.IUIAutomationElement sender, Com.NotificationKind notificationKind, Com.NotificationProcessing notificationProcessing, string displayString, string activityId) => said.Enqueue(displayString);
+    }
+
+    public void Dispose()
+    {
+        if (com is not null) try { com.RemoveAllEventHandlers(); } catch (System.Runtime.InteropServices.COMException) { }
+        if (!process.HasExited)
+        {
+            process.Kill();
+            process.WaitForExit();
+        }
+    }
+}
+
+internal static class Wait
+{
+    /// <summary>Asks until there is an answer or the time is up.</summary>
+    public static T? For<T>(Func<T?> ask, int milliseconds) where T : class
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                if (ask() is { } answer) return answer;
+            }
+            catch (Exception x) when (x is ElementNotAvailableException or System.Runtime.InteropServices.COMException) { }
+            if (clock.ElapsedMilliseconds > milliseconds) return null;
+            Thread.Sleep(15);
+        }
+    }
+}

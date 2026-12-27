@@ -5,10 +5,13 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.Actions;
 using Ouro.UI.Hx.Tokens;
+using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Ouro.UI.Windows;
 
@@ -34,7 +37,6 @@ public sealed partial class OuroButton : Button
     private readonly TextBlock label = new() { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
     private ProgressRing? spinner;
     private OuroPaintResult paint;
-    private bool wasBusy;
     private OuroActionInfo? action;
 
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), typeof(string), "");
@@ -87,6 +89,8 @@ public sealed partial class OuroButton : Button
     /// <summary>What a press of <see cref="Action"/> answered.</summary>
     public event EventHandler<OuroOutcome>? Ran;
 
+    protected override AutomationPeer OnCreateAutomationPeer() => new OuroButtonAutomationPeer(this);
+
     private static DependencyProperty Register(string name, Type type, object? fallback) =>
         DependencyProperty.Register(name, type, typeof(OuroButton), new PropertyMetadata(fallback, (d, _) => ((OuroButton)d).Changed()));
 
@@ -107,12 +111,21 @@ public sealed partial class OuroButton : Button
         var words = Action is { } action && string.IsNullOrEmpty(Label) ? action.Label : Label;
         label.Text = words;
         AutomationProperties.SetName(this, words);
-        if (IsBusy != wasBusy)
-        {
-            wasBusy = IsBusy;
-            IsEnabled = !IsBusy;
-        }
         Refresh();
+    }
+
+    // While busy it takes no press, but it stays enabled to WinUI, which would move focus off a disabled control: the person whose press started
+    // the work keeps their place. UI Automation hears that it is unavailable (OuroButtonAutomationPeer).
+    protected override void OnKeyDown(KeyRoutedEventArgs e)
+    {
+        if (IsBusy && e.Key is (VirtualKey.Enter or VirtualKey.Space)) e.Handled = true;
+        else base.OnKeyDown(e);
+    }
+
+    protected override void OnPointerPressed(PointerRoutedEventArgs e)
+    {
+        if (IsBusy) e.Handled = true;
+        else base.OnPointerPressed(e);
     }
 
     private async void OnClick(object sender, RoutedEventArgs e)
@@ -133,7 +146,7 @@ public sealed partial class OuroButton : Button
     private void Press()
     {
         CenterPoint = new Vector3((float)ActualWidth / 2, (float)ActualHeight / 2, 0);
-        var s = IsPressed ? OuroUI.PressScale : 1f;
+        var s = IsPressed && !IsBusy ? OuroUI.PressScale : 1f;
         ScaleTransition = OuroUI.AnimationsEnabled ? new Vector3Transition { Duration = TimeSpan.FromMilliseconds(OuroTokens.Duration.Press) } : null;
         Scale = new Vector3(s, s, 1);
         Refresh();
@@ -142,7 +155,7 @@ public sealed partial class OuroButton : Button
     private void Refresh()
     {
         paint = OuroUI.Paint(this, Tone, Variant);
-        var fill = IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
+        var fill = IsBusy ? paint.Fill : IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
         Background = OuroUI.Brush(fill);
         Foreground = OuroUI.Brush(paint.Label);
         label.Foreground = Foreground;
@@ -167,4 +180,14 @@ public sealed partial class OuroButton : Button
             ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)), ("edge", OuroPaint.Hex(paint.Edge)), ("behind", OuroPaint.Hex(paint.Behind(OuroUI.Surface(this)))),
             ("pressScale", OuroUI.PressScale), ("trimmed", label.IsTextTrimmed), ("textHeight", Math.Round(label.ActualHeight)));
     }
+}
+
+/// <summary>A button to UI Automation: WinUI's own, except that it is unavailable while busy, though it keeps its tab stop.</summary>
+public sealed partial class OuroButtonAutomationPeer(OuroButton owner) : ButtonAutomationPeer(owner)
+{
+    protected override bool IsEnabledCore() => !owner.IsBusy && base.IsEnabledCore();
+
+    // The spinner is decoration, as its template says, but WinUI still lists the picture inside it, which has no name; the button says Busy itself.
+    protected override IList<AutomationPeer> GetChildrenCore() =>
+        base.GetChildrenCore() is { } parts ? [.. parts.Where(p => p is not FrameworkElementAutomationPeer { Owner: ProgressRing })] : [];
 }

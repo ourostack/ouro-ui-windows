@@ -1,9 +1,10 @@
 // Ouro Shop's start: one action runtime for the app, a window, and an App Action launch when there is one.
-// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|composed|a2ui, --self-report (the controls report what they drew to UI
+// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
 // Automation), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Ouro.Actions;
+using Ouro.UI.Hx.Tokens;
 using Ouro.UI.Windows;
 using OuroShop.Actions;
 
@@ -29,6 +30,8 @@ public partial class App : Application
         var theme = Arg("--theme");
         if (theme == "dark") RequestedTheme = ApplicationTheme.Dark;
         else if (theme == "light") RequestedTheme = ApplicationTheme.Light;
+        if (Arg("--ouro-theme") is { } look) OuroUI.Theme = OuroTokens.Theme(Enum.Parse<OuroThemeName>(look, ignoreCase: true));
+        OuroUI.ChecksNames = true;
         OuroUI.SelfReport = Args.Contains("--self-report");
         InitializeComponent();
     }

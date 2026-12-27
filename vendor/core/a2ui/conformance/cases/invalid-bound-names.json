@@ -1,0 +1,77 @@
+{
+  "description": "A name bound to the data meets the rule once it resolves, with the data as the stream leaves it: a field whose label the data leaves empty, and a choice whose label is only a tick.",
+  "catalog": "recipe.catalog.json",
+  "messages": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "s",
+        "catalogId": "https://ui.ouroboros.bot/a2ui/v1/apps/recipe/catalog.json",
+        "dataModel": {
+          "labels": {
+            "servings": "Servings",
+            "vegetarian": "Make it vegetarian"
+          }
+        },
+        "components": [
+          {
+            "id": "root",
+            "component": "Card",
+            "children": [
+              "servings",
+              "vegetarian"
+            ]
+          },
+          {
+            "id": "servings",
+            "component": "TextField",
+            "label": {
+              "@path": "/labels/servings"
+            },
+            "value": {
+              "@path": "/servings"
+            },
+            "type": "number"
+          },
+          {
+            "id": "vegetarian",
+            "component": "Checkbox",
+            "label": {
+              "@path": "/labels/vegetarian"
+            },
+            "value": {
+              "@path": "/vegetarian"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.0",
+      "updateDataModel": {
+        "surfaceId": "s",
+        "path": "/labels",
+        "value": {
+          "servings": "",
+          "vegetarian": "✓"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "problems": [
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/1/label",
+        "message": "label is empty, so a screen reader says only what kind of thing it is. Fix: the words a person sees on it, or a few words saying what it does."
+      },
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/2/label",
+        "message": "label holds no letter or number, so a screen reader reads out symbols and a person using voice control has nothing to say. Fix: words, such as \"Close\" for ×."
+      }
+    ]
+  }
+}

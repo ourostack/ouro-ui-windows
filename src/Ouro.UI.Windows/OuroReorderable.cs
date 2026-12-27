@@ -4,6 +4,7 @@
 // place ("Position 2 of 5"), and focus stays on the moved row's handle.
 using System.Numerics;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -11,6 +12,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Hx.Tokens;
+using CoreVirtualKeyStates = global::Windows.UI.Core.CoreVirtualKeyStates;
 using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Ouro.UI.Windows;
@@ -87,9 +89,18 @@ public sealed partial class OuroReorderable : Control
         list.ContainerContentChanging += (_, e) =>
         {
             e.ItemContainer.IsTabStop = false;
+            if (e.Item is Grid { Tag: string id } && parts.TryGetValue(id, out var part)) AutomationProperties.SetName(e.ItemContainer, part.Source.Label);
             e.ItemContainer.Padding = new Thickness(0);
             e.ItemContainer.MinHeight = 0;
             e.ItemContainer.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        };
+        // Tab stops at every handle. The list is one stop to WinUI, so it is entered at the first handle, or going back at the last, and Tabs goes between them:
+        // asked to make each its own stop (TabNavigation Local), WinUI's ListView sometimes kept focus on a middle row.
+        list.GettingFocus += (_, e) =>
+        {
+            if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous) || OuroFocus.Holds(list, e.OldFocusedElement) || list.Items.Count == 0) return;
+            var row = (Grid)list.Items[e.Direction == FocusNavigationDirection.Next ? 0 : list.Items.Count - 1];
+            if (parts.TryGetValue((string)row.Tag, out var part)) e.TrySetNewFocusedElement(part.Handle);
         };
         // The list sees every press, because its row takes the pointer; a press and release on a handle's own square opens that handle's menu.
         list.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
@@ -183,11 +194,21 @@ public sealed partial class OuroReorderable : Control
     private void FocusHandle(string id)
     {
         moving++;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        void Land(int tries) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (parts.TryGetValue(id, out var part)) part.Handle.Focus(FocusState.Keyboard);
+            if (parts.TryGetValue(id, out var part))
+            {
+                list.UpdateLayout();
+                // The list may not have made the row's container yet, and then the handle can't take focus; ten passes is far more than it has needed.
+                if (!part.Handle.Focus(FocusState.Keyboard) && tries > 1)
+                {
+                    Land(tries - 1);
+                    return;
+                }
+            }
             moving--;
         });
+        Land(10);
     }
 
     private void Place(string id, int to, bool raise)
@@ -229,10 +250,20 @@ public sealed partial class OuroReorderable : Control
         Announce(keep ? $"{parts[id].Source.Label} dropped. {OuroListRules.Position(at, list.Items.Count)}" : $"{parts[id].Source.Label} put back. {OuroListRules.Position(pickedFrom, list.Items.Count)}");
     }
 
+    // Tab from one row's handle to the next, or the one before; past the ends Tab leaves the list by itself.
+    private void Tabs(int at, KeyRoutedEventArgs e)
+    {
+        var back = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
+        var to = at + (back ? -1 : 1);
+        if (to < 0 || to >= list.Items.Count) return;
+        e.Handled = parts[(string)((Grid)list.Items[to]).Tag].Handle.Focus(FocusState.Keyboard);
+    }
+
     private void Keys(string id, KeyRoutedEventArgs e)
     {
-        if (Locked) return;
         var at = list.Items.IndexOf(parts[id].Row);
+        if (e.Key == VirtualKey.Tab) Tabs(at, e);
+        if (Locked) return;
         switch (e.Key)
         {
             case VirtualKey.Space:
@@ -261,6 +292,8 @@ public sealed partial class OuroReorderable : Control
     private MenuFlyout Menu(string id)
     {
         var menu = new MenuFlyout();
+        // However it closes (a move, Escape or a press outside), focus is back on the row's handle, wherever the row went.
+        menu.Closed += (_, _) => FocusHandle(id);
         var at = list.Items.IndexOf(parts[id].Row);
         foreach (var (text, move) in new[] { ("Move up", OuroMove.Up), ("Move down", OuroMove.Down), ("Move to top", OuroMove.Top), ("Move to bottom", OuroMove.Bottom) })
         {
@@ -283,7 +316,7 @@ public sealed partial class OuroReorderable : Control
             if (space || Locked) return;
             Menu(id).ShowAt(handle);
         };
-        handle.KeyDown += (_, e) => Keys(id, e);
+        handle.Key = e => Keys(id, e);
         handle.AddHandler(KeyUpEvent, new KeyEventHandler((_, _) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => space = false)), true);
         handle.LostFocus += (_, _) =>
         {
@@ -347,6 +380,7 @@ public sealed partial class OuroReorderable : Control
         var p = OuroUI.SurfacePaint(this);
         var locked = Locked;
         MinHeight = HandleTarget;
+        AutomationProperties.SetName(list, label);
         list.CanReorderItems = !locked;
         list.CanDragItems = !locked;
         list.Background = OuroUI.Brush(0);
@@ -363,7 +397,7 @@ public sealed partial class OuroReorderable : Control
             handle.Foreground = OuroUI.Brush(p.Muted);
             foreach (var key in new[] { "ButtonBackground", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" }) handle.Resources[key] = OuroUI.Brush(0);
             foreach (var key in new[] { "ButtonForegroundPointerOver", "ButtonForegroundPressed" }) handle.Resources[key] = OuroUI.Brush(p.Muted);
-            AutomationProperties.SetName(handle, OuroListRules.HandleName(source.Label, reason));
+            OuroNames.Set(handle, OuroListRules.HandleName(source.Label, reason));
             if (row.Children[0] is TextBlock words) words.Foreground = OuroUI.Brush(p.Text);
         }
         var firstWords = list.Items.OfType<Grid>().FirstOrDefault() is { } first ? FirstText(first.Children[0]) : null;
@@ -380,6 +414,15 @@ internal sealed class OuroReorderHandle : Button
 {
     /// <summary>Whether the order is locked, so the handle is marked unavailable.</summary>
     internal bool Locked { get; set; }
+
+    /// <summary>Sees each key before the Button does, which would take Space as a press and never raise KeyDown for it.</summary>
+    internal Action<KeyRoutedEventArgs>? Key { get; set; }
+
+    protected override void OnKeyDown(KeyRoutedEventArgs e)
+    {
+        Key?.Invoke(e);
+        if (!e.Handled) base.OnKeyDown(e);
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroReorderHandleAutomationPeer(this);
 }

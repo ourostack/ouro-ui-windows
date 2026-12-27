@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "swipe-actions",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A list row whose actions a swipe reveals; the same actions are always one press away in a menu, so a swipe is never the only way.",
   "role": "group",
   "properties": [
@@ -84,14 +84,19 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The row is named by its label; the menu button \"Actions for {label}\".",
-    "keyboard": "The menu button is a tab stop; Enter or Space opens the menu, the arrow keys move through its actions, Enter chooses one and Escape closes it. A chosen action that removes the row moves focus to the next row (the one before, when it was last).",
+    "keyboard": "The menu button is a tab stop; Enter or Space opens the menu, the arrow keys move through its actions, Enter chooses one and Escape closes it, and focus goes back to the menu button. A chosen action that removes the row moves focus to the next row (the one before, when it was last).",
     "web": "The row's content plus a menu button; the swipe is a pointer gesture and is hidden from assistive technology.",
     "apple": "Row content with accessibility custom actions for each action, plus the menu.",
     "windows": "UI Automation ControlType.Group named by its label, with a ControlType.Button (\"Actions for {label}\") that opens a MenuFlyout; the swipe is a touch gesture only.",
@@ -123,7 +128,16 @@
             "name": "Actions for Lunch plans"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "role": "button",
+          "name": "Actions for Lunch plans"
+        }
+      ]
     },
     {
       "id": "named-actions-button",
@@ -150,7 +164,16 @@
             "name": "More for lunch"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "role": "button",
+          "name": "More for lunch"
+        }
+      ]
     }
   ],
   "platforms": {

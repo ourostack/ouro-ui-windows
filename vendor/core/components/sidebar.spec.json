@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "sidebar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "The column of links down the side of an app, in sections, with the current page marked and a rail of icons when collapsed.",
   "role": "group",
   "properties": [
@@ -84,9 +84,13 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label names the navigation; each item by its label, a badge read after it (\"Inbox 12\"), the current one marked; a collapsed item by its label alone.",
@@ -125,7 +129,24 @@
             "name": "Cookbooks"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "slot": "header"
+        },
+        {
+          "role": "button",
+          "name": "Recipes"
+        },
+        {
+          "role": "button",
+          "name": "Inbox 12"
+        },
+        {
+          "role": "button",
+          "name": "Cookbooks"
+        }
+      ]
     },
     {
       "id": "collapsed-rail",
@@ -151,7 +172,17 @@
             "name": "Cookbooks"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Recipes"
+        },
+        {
+          "role": "button",
+          "name": "Cookbooks"
+        }
+      ]
     }
   ],
   "platforms": {

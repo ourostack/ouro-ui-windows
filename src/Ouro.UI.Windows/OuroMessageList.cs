@@ -15,7 +15,7 @@ namespace Ouro.UI.Windows;
 public sealed partial class OuroMessageList : Control
 {
     private readonly StackPanel stack = new() { Spacing = OuroChatRules.MessageGap };
-    private readonly ScrollViewer scroller = new() { IsTabStop = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Disabled };
+    private readonly ScrollViewer scroller = new() { IsTabStop = false, UseSystemFocusVisuals = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Disabled };
     private readonly OuroButton older = new() { Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly OuroButton jump = new() { Tone = OuroTone.Primary, Variant = OuroVariant.Solid, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8) };
     private readonly Dictionary<string, OuroMessage> made = [];
@@ -150,14 +150,24 @@ public sealed partial class OuroMessageList : Control
         NewMessage?.Invoke(this, words);
     }
 
+    // A button that goes while focus is on it hands focus to the conversation, not to the top of the page.
+    private void Show(OuroButton button, bool shown)
+    {
+        if (!shown && button.FocusState != FocusState.Unfocused) scroller.Focus(FocusState.Programmatic);
+        button.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void Refresh()
     {
         if (root is null) return;
         var p = OuroUI.SurfacePaint(this);
         older.Label = olderLabel;
-        older.Visibility = hasOlder ? Visibility.Visible : Visibility.Collapsed;
+        // A long conversation scrolls with the arrow and page keys once focus is on it, so it is a tab stop while there is more than fits.
+        scroller.IsTabStop = scroller.ScrollableHeight > 1;
+        AutomationProperties.SetName(scroller, label);
+        Show(older, hasOlder);
         jump.Label = jumpLabel;
-        jump.Visibility = OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight) ? Visibility.Collapsed : Visibility.Visible;
+        Show(jump, !OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight));
         OuroUI.Report(this, "", "message-list",
             ("words", OuroPaint.Hex(p.Text)), ("behind", OuroPaint.Hex(p.Behind)),
             ("messages", messages.Count), ("hasOlder", hasOlder), ("olderName", olderLabel),

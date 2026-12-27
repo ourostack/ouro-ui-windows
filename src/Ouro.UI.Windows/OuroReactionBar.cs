@@ -81,8 +81,11 @@ public sealed partial class OuroReactionBar : Control
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroReactionBarAutomationPeer(this);
 
+    // The app answers a press with new reactions, which draws the pills again: the pill that had focus takes it again, or the one now in its place.
     private void Rebuild()
     {
+        var had = row.Children.OfType<OuroReactionPill>().ToList().FindIndex(p => p.FocusState != FocusState.Unfocused);
+        var key = had >= 0 ? ((OuroReactionPill)row.Children[had]).Reaction?.Key : null;
         row.Children.Clear();
         foreach (var reaction in parsed)
         {
@@ -97,6 +100,11 @@ public sealed partial class OuroReactionBar : Control
             row.Children.Add(add);
         }
         Refresh();
+        if (had < 0 || row.Children.Count == 0) return;
+        var pills = row.Children.OfType<OuroReactionPill>().ToList();
+        var next = pills.FindIndex(p => p.Reaction?.Key == key) is var same and >= 0 ? same : OuroListRules.FocusAfterRemoval(had, pills.Count);
+        UpdateLayout();
+        pills[next].Focus(FocusState.Keyboard);
     }
 
     internal string SpokenLabel => label;

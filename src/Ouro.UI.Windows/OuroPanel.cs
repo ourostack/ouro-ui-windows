@@ -15,6 +15,7 @@ namespace Ouro.UI.Windows;
 public abstract partial class OuroPanel : UserControl
 {
     private readonly Border frame = new() { BorderThickness = new Thickness(1) };
+    private readonly Grid layers = new();
     private readonly StackPanel stack = new();
     private readonly Grid header = new();
     private readonly StackPanel heading = new() { Spacing = 4 };
@@ -38,20 +39,31 @@ public abstract partial class OuroPanel : UserControl
         AutomationProperties.SetHeadingLevel(titleText, AutomationHeadingLevel.Level2);
         heading.Children.Add(titleText);
         heading.Children.Add(descriptionText);
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnSpacing = 8;
         header.Children.Add(heading);
         footerRow.Children.Add(footerContent);
         stack.Children.Add(header);
         stack.Children.Add(body);
         stack.Children.Add(footerRow);
-        frame.Child = stack;
+        layers.Children.Add(stack);
+        frame.Child = layers;
         base.Content = frame;
         KeyDown += OnKeyDown;
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
         TabFocusNavigation = KeyboardNavigationMode.Cycle;
+        // The panel takes focus itself when it opens, so a screen reader reads its title. Tab never stops on it again: it goes to the
+        // panel's first control, or with Shift to its last.
+        GettingFocus += (_, e) =>
+        {
+            if (!ReferenceEquals(e.NewFocusedElement, this)) return;
+            var stop = e.Direction switch
+            {
+                FocusNavigationDirection.Next => FocusManager.FindFirstFocusableElement(frame),
+                FocusNavigationDirection.Previous => FocusManager.FindLastFocusableElement(frame),
+                _ => null,
+            };
+            if (stop is not null) e.TrySetNewFocusedElement(stop);
+        };
         Loaded += (_, _) => { if (TakesFocus) DispatcherQueue.TryEnqueue(() => InitialFocus().Focus(FocusState.Programmatic)); };
     }
 
@@ -87,10 +99,17 @@ public abstract partial class OuroPanel : UserControl
     {
         if (!IsOpen || !OuroPanelRules.MayClose(reason, ClosesOnOutsidePress)) return false;
         IsOpen = false;
+        HeldFocus = OuroFocus.Within(this);
         Visibility = Visibility.Collapsed;
         Closed?.Invoke(this, reason);
         return true;
     }
+
+    /// <summary>Whether focus was in the panel as it closed, so closing it has to put focus somewhere.</summary>
+    internal bool HeldFocus { get; private set; }
+
+    /// <summary>Whether Tab stays in the panel and the panel takes focus when it opens: not a non-modal sheet.</summary>
+    internal bool HoldsFocus => TakesFocus;
 
     /// <summary>The control that takes focus when the panel opens: the panel itself, or a confirm dialog's Cancel.</summary>
     protected virtual Control InitialFocus() => this;
@@ -166,10 +185,14 @@ public abstract partial class OuroPanel : UserControl
             {
                 close = new OuroButton { Tone = OuroTone.Secondary, Variant = OuroVariant.Plain };
                 close.Click += (_, _) => Close(OuroCloseReason.Button);
-                Grid.SetColumn(close, 1);
-                header.Children.Add(close);
+                close.HorizontalAlignment = HorizontalAlignment.Right;
+                close.VerticalAlignment = VerticalAlignment.Top;
+                close.SizeChanged += (_, _) => MakeRoom();
+                // Last in the panel, though it is drawn in the top corner: Tab and a screen reader reach the content first (core's focusOrder).
+                layers.Children.Add(close);
             }
             close.Label = CloseLabel;
+            MakeRoom();
         }
         // An empty slot is collapsed, not left as an empty presenter (WinUI failed to measure an empty footer, CI 2026-11-14).
         body.Content = PanelContent;
@@ -191,6 +214,14 @@ public abstract partial class OuroPanel : UserControl
         OuroUI.Report(this, "", Kind, [.. facts]);
     }
 
+    /// <summary>Keeps the title clear of the close button in the corner over it, whatever size its words are.</summary>
+    private void MakeRoom()
+    {
+        if (close is null) return;
+        header.Padding = new Thickness(0, 0, Math.Max(OuroButton.MinTarget, close.ActualWidth) + 8, 0);
+        header.MinHeight = Math.Max(OuroButton.MinTarget, close.ActualHeight);
+    }
+
     /// <summary>The panel to UI Automation: named by its title.</summary>
     protected abstract AutomationControlType Role { get; }
 
@@ -200,7 +231,7 @@ public abstract partial class OuroPanel : UserControl
     internal string PeerName => Title;
 }
 
-/// <summary>A panel to UI Automation: a Window (Dialog, ConfirmDialog) or a Pane (Sheet) named by its title, focusable.</summary>
+/// <summary>A panel to UI Automation: a Window (Dialog, ConfirmDialog) or a Pane (Sheet) named by its title, focusable unless it sits beside the page.</summary>
 public sealed partial class OuroPanelAutomationPeer(OuroPanel owner) : FrameworkElementAutomationPeer(owner)
 {
     protected override AutomationControlType GetAutomationControlTypeCore() => owner.PeerType;
@@ -209,5 +240,5 @@ public sealed partial class OuroPanelAutomationPeer(OuroPanel owner) : Framework
 
     protected override string GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : owner.PeerName;
 
-    protected override bool IsKeyboardFocusableCore() => true;
+    protected override bool IsKeyboardFocusableCore() => owner.HoldsFocus;
 }

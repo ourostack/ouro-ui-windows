@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "table",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A data grid: a caption, column headers and rows of cells, scrolling sideways inside its own region when it is wider than the screen; rows can be one link each, and columns can sort on a header press.",
   "role": "group",
   "properties": [
@@ -132,9 +132,13 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The table is named by its caption; each column by its header; a sorted column reads as sorted, ascending or descending. The agent tree flattens a row into one node named by its cells in order, joined by commas, and a header is a heading (a button when it sorts) there: the native kits keep the real header, row and cell roles. A linked row is named by its row header and opens its destination.",
@@ -185,7 +189,8 @@
             "name": "Rye bread, 18 h, 8"
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "hidden-caption",
@@ -228,7 +233,8 @@
             "name": "Rye bread, 18 h, 8"
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "sortable",
@@ -271,7 +277,17 @@
             "name": "Rye bread, 18 h, 8"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Recipe"
+        },
+        {
+          "role": "button",
+          "name": "Serves"
+        }
+      ]
     },
     {
       "id": "sorted",
@@ -316,7 +332,17 @@
             "name": "Herb salad, 10 min, 2"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Recipe"
+        },
+        {
+          "role": "button",
+          "name": "Serves, sorted descending"
+        }
+      ]
     },
     {
       "id": "row-links",
@@ -359,7 +385,21 @@
             "name": "Rye bread"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Braised short ribs"
+        },
+        {
+          "role": "button",
+          "name": "Herb salad"
+        },
+        {
+          "role": "button",
+          "name": "Rye bread"
+        }
+      ]
     },
     {
       "id": "empty",
@@ -390,7 +430,8 @@
             "name": "Nothing here yet."
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "empty-custom",
@@ -422,7 +463,8 @@
             "name": "No recipes match."
           }
         ]
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

@@ -21,7 +21,7 @@ public sealed partial class OuroTable : Control
     private readonly TextBlock caption = new() { TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
     private readonly OuroTableBody body = new();
-    private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollMode = ScrollMode.Auto };
+    private readonly ScrollViewer scroll = new() { IsTabStop = false, UseSystemFocusVisuals = true, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollMode = ScrollMode.Auto };
     private readonly List<TextBlock> texts = [];
     private StackPanel? root;
     private IReadOnlyList<string> columns = [], sortable = [];
@@ -39,6 +39,8 @@ public sealed partial class OuroTable : Control
         AutomationProperties.SetAccessibilityView(caption, AccessibilityView.Raw);
         scroll.Content = body;
         scroll.ViewChanged += (_, _) => Stick();
+        scroll.SizeChanged += (_, _) => Overflow();
+        body.SizeChanged += (_, _) => Overflow();
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
     }
@@ -221,6 +223,13 @@ public sealed partial class OuroTable : Control
         focus?.Focus(FocusState.Keyboard);
         Sorted?.Invoke(columns[column], next);
     }
+
+    // A table wider or taller than its room scrolls with the arrow keys once focus is on it, so it is a tab stop only while it overflows.
+    private void Overflow() => DispatcherQueue.TryEnqueue(() =>
+    {
+        scroll.IsTabStop = scroll.ScrollableWidth > 1 || scroll.ScrollableHeight > 1;
+        AutomationProperties.SetName(scroll, captionText);
+    });
 
     private void Stick()
     {

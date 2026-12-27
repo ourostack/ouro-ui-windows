@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "badge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A short label or a count beside something else, such as Vegan or 3.",
   "role": "label",
   "properties": [
@@ -60,9 +60,12 @@
     "paddingX": 8
   },
   "claims": [
+    "focus.order",
     "name.spoken",
+    "name.well-formed",
     "text.reflows",
-    "contrast.text"
+    "contrast.text",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its words. Its icon is hidden.",
@@ -84,7 +87,8 @@
         "role": "text",
         "name": "Vegan",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "solid-count",
@@ -97,7 +101,8 @@
         "role": "text",
         "name": "3",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item-group",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A labelled list of Items, with a line between the rows, an optional numbering and a message when it has none.",
   "role": "group",
   "properties": [
@@ -58,8 +58,11 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
-    "text.reflows"
+    "name.well-formed",
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label, with the count of rows (\"Recipes, list, 3 items\"); an ordered list also gives each row's place.",
@@ -97,7 +100,8 @@
             "name": "Miso soup"
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "empty-message",
@@ -110,7 +114,8 @@
         "role": "text",
         "name": "No recipes yet",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

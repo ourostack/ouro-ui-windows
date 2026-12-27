@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "description-list",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "One thing's details as pairs of a term and its value, such as a recipe's prep time and servings.",
   "role": "group",
   "properties": [
@@ -43,8 +43,11 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
-    "text.reflows"
+    "name.well-formed",
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Each pair is heard as its term, then its details.",
@@ -73,7 +76,8 @@
             "name": "Serves, 6"
           }
         ]
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

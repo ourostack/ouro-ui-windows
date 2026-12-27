@@ -1,158 +1,174 @@
 {
-  "coreTag": "v1.8.0",
+  "coreTag": "v1.17.1",
   "files": {
     "vendor/core/ouro-actions.mts": {
       "from": "dist/actions/ouro-actions.mts",
-      "sha256": "03123d723ac143c60002f00a35d63bce72ff8b6d9e3522737de231d0a1ffaa65"
+      "sha256": "98d8d42121ab9418851bf623899ab649c29cd5235b6ef4c8a7ed5a278f24b859"
     },
     "vendor/core/ouro-actions-windows.mts": {
       "from": "dist/actions/ouro-actions-windows.mts",
-      "sha256": "34a702baa57a6a6584d897d2a8700b6e02b89d4bc0abed56c28b12b9c501e15c"
+      "sha256": "4b1381463b7f4ec09202b34aae46928afd453553cb46fd2d06f2274504f5136b"
     },
     "vendor/core/components.claims.json": {
       "from": "dist/hx/components.claims.json",
-      "sha256": "2b87f977a9a154a4d7fdc9830e097a8b7ef700762a7d05625119b0503bf3f077"
+      "sha256": "68f36a3572d59739c377c0755e391f5c83e5c833f1613d6f53a90d58cb06f58c"
+    },
+    "vendor/core/ouro-same-tree.mts": {
+      "from": "dist/hx/ouro-same-tree.mts",
+      "sha256": "ba167b741938a150cf98494dd33ee1e796ce8e0fbf09f22d3d98ae8ef665756a"
+    },
+    "vendor/core/same-tree.cases.json": {
+      "from": "dist/hx/same-tree.cases.json",
+      "sha256": "da47122747da45caab6d093aa7971713c0097c4b30d2ff4a76ce7265a2e44bc4"
+    },
+    "vendor/core/ouro-accessible-name.mts": {
+      "from": "dist/hx/ouro-accessible-name.mts",
+      "sha256": "e109f6c8d254909597c1f3a4175d6c252200978fdc27c10e65faa50d226dc221"
+    },
+    "vendor/core/accessible-names.cases.json": {
+      "from": "dist/hx/accessible-names.cases.json",
+      "sha256": "29373254818962a897d739ee494d6c22a84f69bbf815c1fad4af385f7bc03d3d"
     },
     "vendor/core/components/component.schema.json": {
       "from": "dist/hx/components/component.schema.json",
-      "sha256": "35d5ec895061284e70837c4efeb3935708b769bac0baf83bcfeb7fd1bb9a74ff"
+      "sha256": "b390f17721ae8110c35d1366c57c5afb0ebf1713071a04ef3a6b55bc8162a1da"
     },
     "vendor/core/components/button.spec.json": {
       "from": "dist/hx/components/button.spec.json",
-      "sha256": "a0a678babb8ea2c86e2e98fdc9e15304dba88d8dbdfda757a5c05d17598a7e21"
+      "sha256": "bca5fba0c95120e9e442f994fe12b13423301e8588672d62aa413ef89c4d5321"
     },
     "vendor/core/components/badge.spec.json": {
       "from": "dist/hx/components/badge.spec.json",
-      "sha256": "e22b1cd393ffcce5aecb6cbd2dec46151b13b3d96aa95a47159e01230965d43c"
+      "sha256": "a1de0795653717d8620952eb74d295d4ac37845a5651b67ec0f29c30f12775af"
     },
     "vendor/core/components/card.spec.json": {
       "from": "dist/hx/components/card.spec.json",
-      "sha256": "1259487792b0eaaad41edb48d20fdc3048e7bcb5311525df1e997fc118b9806a"
+      "sha256": "e6f5b6490491960578f214bbd3665cf6669fc9b2521939492892257b1d64f764"
     },
     "vendor/core/components/item.spec.json": {
       "from": "dist/hx/components/item.spec.json",
-      "sha256": "1d93608ad689ee65e7415070376aa1803838f2b24b0ff11f5d4b810e1be057ff"
+      "sha256": "18aec5bf91abb2fe694c25a00d90be0af692839363d976115e981a5d31c0b834"
     },
     "vendor/core/components/checkbox.spec.json": {
       "from": "dist/hx/components/checkbox.spec.json",
-      "sha256": "44f4f7a5381994ed89764fb1403a757409d572d66c355d9e4752a2839c4f334b"
+      "sha256": "47827f0cd218c6af01a5444b50ea8b2aa8d06cee97a01587a71979cb70c4fc8b"
     },
     "vendor/core/components/text-field.spec.json": {
       "from": "dist/hx/components/text-field.spec.json",
-      "sha256": "7af3c66a74eb818a97a76415f04549e3c1a442195795f59ef3be323422c98b2c"
+      "sha256": "ceeb6ccb642728ad0745ab2d425aee4b479fa654393c4a1bf0f462b59240085b"
     },
     "vendor/core/components/separator.spec.json": {
       "from": "dist/hx/components/separator.spec.json",
-      "sha256": "84062fb0ea4cce3afa952df1730b3548f37271c34f9bcca9653aacceab9ef9c6"
+      "sha256": "2f79812f8c1e2702839619c4bb0565d2d43695a577bb8ce905bacc5dd9e919e7"
     },
     "vendor/core/components/description-list.spec.json": {
       "from": "dist/hx/components/description-list.spec.json",
-      "sha256": "11cac2a8e2f6295f0206a1d23b2cf9ef10e3a252152b1cb1ec6e89e7f5874d69"
+      "sha256": "9569a8a4490ad1730f578ca7248145d890fe5bf251facc080ca8d7d4d763d043"
     },
     "vendor/core/components/tabs.spec.json": {
       "from": "dist/hx/components/tabs.spec.json",
-      "sha256": "03dc31c76ed1609cec921e1081754a74dbdde5132c9d08fd40fe09b7808a72d8"
+      "sha256": "2d2f8286cadf9509eb3857bdcdfb3af7e4054ab07dd10e3c3d2f7b748a8ed72f"
     },
     "vendor/core/components/tab-bar.spec.json": {
       "from": "dist/hx/components/tab-bar.spec.json",
-      "sha256": "b7f3fd9721f9d84ed71ad732b13b8695144f0eed6cf1db828b8628d996e83c79"
+      "sha256": "afa5424d07772151550fd6ec1bb35e265b6f189d09799d108ce430990760a8bc"
     },
     "vendor/core/components/sidebar.spec.json": {
       "from": "dist/hx/components/sidebar.spec.json",
-      "sha256": "d8c14dbd9c626f90366209794ac1fd61a607647e50ef2168ecdecfaaa660f19f"
+      "sha256": "3b905a9e22068821372a99b869a282778aecf39114889a60bc7c3958101371e4"
     },
     "vendor/core/components/dialog.spec.json": {
       "from": "dist/hx/components/dialog.spec.json",
-      "sha256": "f5b1ef537e84ecd3ec71b1c6760d27bbaabb0e1028f316468783d54991e58047"
+      "sha256": "8716ae0c8a9404a6fa65885d2301361c6c174410e067ce1fd6fc842d8a17eed5"
     },
     "vendor/core/components/sheet.spec.json": {
       "from": "dist/hx/components/sheet.spec.json",
-      "sha256": "b90891fdbbca270dc8c454600a61b0992ba68864577d54b99edcdb16873a1cb6"
+      "sha256": "83b538dd8417600e429afce56ba695a9b4e1bf8bf02884c4a082805a471f2035"
     },
     "vendor/core/components/confirm-dialog.spec.json": {
       "from": "dist/hx/components/confirm-dialog.spec.json",
-      "sha256": "0e767248d52f91f9db511543620bdb4345ead2815d5682760bd2d675aa1f5a06"
+      "sha256": "f4e0143132f8f4a074f8d0f406b19b99b544f476d726526c6342be035100f8ab"
     },
     "vendor/core/components/item-group.spec.json": {
       "from": "dist/hx/components/item-group.spec.json",
-      "sha256": "e0762a485dba134a98873ec9ea9f7b8098ebb883b29f29601840fbe628111e4c"
+      "sha256": "34e1b85a745dab46976cb2a82ebd3f46ee9815a7d78a145929b67076d75a447d"
     },
     "vendor/core/components/swipe-actions.spec.json": {
       "from": "dist/hx/components/swipe-actions.spec.json",
-      "sha256": "04f02d3f6f7b61e0715f12e58d0a5a682d419398e490fc6a68d5f3672fce8af0"
+      "sha256": "11513fdc98e23b9317865e3c53905324a13767b90eb01d952cd0fb3a6034993a"
     },
     "vendor/core/components/reorderable.spec.json": {
       "from": "dist/hx/components/reorderable.spec.json",
-      "sha256": "ca5917aa880f61f1172af21a70d37e5f22c7a7c5bced657be19e2ba3b4f01946"
+      "sha256": "f3a1b451c12691f1aaffe99e95dcc1a77ec3112a01a378dff8f673caf181d919"
     },
     "vendor/core/components/conversation-list.spec.json": {
       "from": "dist/hx/components/conversation-list.spec.json",
-      "sha256": "50b3b3db3d5f79e71315adfd058ba4a5ea09fc7194e21356dfd5354b1c20c930"
+      "sha256": "6c4ff124534630c8bd51d7cd3c7a2d9235dd9bb1fee3418543195950f7db2bdb"
     },
     "vendor/core/components/message.spec.json": {
       "from": "dist/hx/components/message.spec.json",
-      "sha256": "911b8ca4cd92c56551a8a5e0d77828e4869aabd169207039cdab5969e62d70cf"
+      "sha256": "5e6f513113f850ec08bdb3fc0f56e2f6111807b47873ad9dd4e47f5556c4d958"
     },
     "vendor/core/components/reaction-bar.spec.json": {
       "from": "dist/hx/components/reaction-bar.spec.json",
-      "sha256": "b733d8da95ad5222ea942b1e72bfc1e202a63d89c94a47f5db0237e9587faa40"
+      "sha256": "e9aca94a2ef7b779448fc4a5e7c176de1271e514ee9a05bab892f024a7444b84"
     },
     "vendor/core/components/message-list.spec.json": {
       "from": "dist/hx/components/message-list.spec.json",
-      "sha256": "6377e8e51b2da1d258d79e2f2c6fd63981fe42ffab132c07fe17c6713e9a8c81"
+      "sha256": "e0bb70eddfa5c4906ff982b7f330ea91a6baa2d9efc5410fe8edfb947627aff0"
     },
     "vendor/core/components/composer.spec.json": {
       "from": "dist/hx/components/composer.spec.json",
-      "sha256": "6e69109515489391f87632e0f1001b3d6414f445aea3a507e040d88553562ad7"
+      "sha256": "eafbfb9bb0aa164955b1c144c3ad4bc2f361f61d1863ef70f508cf5d47356eda"
     },
     "vendor/core/components/table.spec.json": {
       "from": "dist/hx/components/table.spec.json",
-      "sha256": "b731de676f2b35324b151a5415efc584eb6f5e7f59ed1019c28b5eef3b1b8476"
+      "sha256": "0b0bc63197052f515b409be7982f74b977a8c60402939d612664fd85a53e0cfa"
     },
     "vendor/core/components/select.spec.json": {
       "from": "dist/hx/components/select.spec.json",
-      "sha256": "ba9b408179fb6c9fe00b27a97a64a96e4bb56aebb82aa8254ec03a29d8c0cbc8"
+      "sha256": "92eaa47ebc3fbe275b77a1e3a8505fdaac346a0e342b4bb18ae59e6775b6742f"
     },
     "vendor/core/components/switch.spec.json": {
       "from": "dist/hx/components/switch.spec.json",
-      "sha256": "fcc98379fe4ccf5348931cc05848869c29c3c8fbb225cf47406ea621cc87ac73"
+      "sha256": "ba87fd5b7dac01fd902b14948b07d7b3445437900ddce65f5195d11d342fef53"
     },
     "vendor/core/components/field.spec.json": {
       "from": "dist/hx/components/field.spec.json",
-      "sha256": "dfaa5a742a38758f2e9f795c9bc9f15ba45fca5a48903b19af1af151b212525e"
+      "sha256": "7c8df81aa04eb6e2ec28c9407ef5bc02133f6e1b479763a2fc586225a37d5970"
     },
     "vendor/core/ouro-composed.mts": {
       "from": "dist/composed/ouro-composed.mts",
-      "sha256": "33d62bd7d35c7f7e63e16861bb7bf9cbab27c3892e7893168cb3dd6c063f1d51"
+      "sha256": "dcd2e39439919ba7c400f6de1f2d8ab56b100c1b4f42dc55545ac67c6a7918d1"
     },
     "vendor/core/ouro-mcp-app.mts": {
       "from": "dist/composed/ouro-mcp-app.mts",
-      "sha256": "9b61d5d000f09cfd7cfcb13d057fb1bb1f0bea9bcedda5eb54a80ba8a11cac33"
+      "sha256": "82222227bb83055ebbc7447a7c7ecf2fca14e5daf50e5b4031eda284ab89478d"
     },
     "vendor/core/ouro-a2ui.mts": {
       "from": "dist/a2ui/ouro-a2ui.mts",
-      "sha256": "e77db180bc0e9b33e4f09543e5c93b79df0246a7b0325260b75ed2361189345b"
+      "sha256": "75c34365abfe8f5dde3a23673a337abbf451f62dd71ebab9cbd8172d5dfb0e92"
     },
     "vendor/core/ouro-a2ui-catalog.mts": {
       "from": "dist/a2ui/ouro-a2ui-catalog.mts",
-      "sha256": "7d4bb33a72ce4d18dd04d1f166639f024006264561477837f4b6e63e6d16bf37"
+      "sha256": "db8f59c882259f3eaf29300f13018dbafb13cc51b31b1a502f651ada6bcd45df"
     },
     "vendor/core/a2ui/catalog.json": {
       "from": "dist/hx/a2ui/catalog.json",
-      "sha256": "83a2fd64bb842e41e4ff77ff879ef8cfef12be68ff9fed1ab7aa12506fbbca0a"
+      "sha256": "bbbd546ab070bb01087a2fa06a97bafd0465de83ac11555b65f82130aed0f9ab"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.cs": {
       "from": "dist/windows/OuroTokens.cs",
-      "sha256": "d538e8f7e0239332c5bd749e8cbf3d775ebc8b624099dea8f1f950d036b0f5ee"
+      "sha256": "eee9d9bf6c578410281c2b3d9ce38c3f19e78822c802000ddab47fd41a5d7654"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.xaml": {
       "from": "dist/windows/OuroTokens.xaml",
-      "sha256": "ba53cc20ade23d17d136a19617f8cb24ea8e75820a5a6a394d474fba012d2c17"
+      "sha256": "99286acf97de999495622d6be2f958f009bb41a51df4be74c00a6718527e1487"
     },
     "vendor/core/a2ui/conformance/recipe.catalog.json": {
       "from": "standard/hx/a2ui/conformance/recipe.catalog.json",
       "source": "tag",
-      "sha256": "ab13600c8236349fe375eb34bdc8f6f139ae06a80a56919a4fddbacc05b872b8"
+      "sha256": "7e13dbfbcc3c9c64fa3d584a88c1124de231ce1e60544ab7d5deab1704647c03"
     },
     "vendor/core/a2ui/conformance/cases/action-buttons.json": {
       "from": "standard/hx/a2ui/conformance/cases/action-buttons.json",
@@ -179,6 +195,11 @@
       "source": "tag",
       "sha256": "f50ca5d84fdbb60a383c1eed4f7fff9787e3bf8d40d080de1c2466fb483785fe"
     },
+    "vendor/core/a2ui/conformance/cases/invalid-bound-names.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-bound-names.json",
+      "source": "tag",
+      "sha256": "f9628e5b428bbd2db27639ab6063642abd5ea4ba3878a2c097b09480a293a1c9"
+    },
     "vendor/core/a2ui/conformance/cases/invalid-field-value.json": {
       "from": "standard/hx/a2ui/conformance/cases/invalid-field-value.json",
       "source": "tag",
@@ -189,6 +210,11 @@
       "source": "tag",
       "sha256": "05ef795b436b35e685391a81cad01ce3de681e8bedf9b392907200657f473edb"
     },
+    "vendor/core/a2ui/conformance/cases/invalid-names.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-names.json",
+      "source": "tag",
+      "sha256": "55ba68be3c50f893913a923f25a56d5fdf2e5375890e199c1df8226a197672e4"
+    },
     "vendor/core/a2ui/conformance/cases/invalid-person-only-input.json": {
       "from": "standard/hx/a2ui/conformance/cases/invalid-person-only-input.json",
       "source": "tag",
@@ -198,6 +224,36 @@
       "from": "standard/hx/a2ui/conformance/cases/invalid-styling.json",
       "source": "tag",
       "sha256": "0b5fa0760634e7994794a8c5073b6e2962b3552d430bd8c9dac8a9c2ea1fe593"
+    },
+    "vendor/core/a2ui/conformance/cases/invalid-too-big.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-too-big.json",
+      "source": "tag",
+      "sha256": "8061b5989525f582374771ab7d49986875e7d8f177e6f92e26a9aec8c2436356"
+    },
+    "vendor/core/a2ui/conformance/cases/invalid-too-deep-shared.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-too-deep-shared.json",
+      "source": "tag",
+      "sha256": "5a3a15722a04d8a57e7e5f031091a1785192e2de91c49494b07f55a3b3e7ffc2"
+    },
+    "vendor/core/a2ui/conformance/cases/invalid-too-deep.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-too-deep.json",
+      "source": "tag",
+      "sha256": "d4cc3b3ced6164ed64eec3be1fc8ce009e5908a8e66c5279b33f188466fea998"
+    },
+    "vendor/core/a2ui/conformance/cases/invalid-too-nested-pointer.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-too-nested-pointer.json",
+      "source": "tag",
+      "sha256": "cd276991bce19b2daea72126294e024076599107dfeb8ac53f8e66f243281d1e"
+    },
+    "vendor/core/a2ui/conformance/cases/invalid-too-nested.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-too-nested.json",
+      "source": "tag",
+      "sha256": "c89fa1678f7b1affe673186c3fa237d7afe2ab520df9bf2b3e1a62362df620a1"
+    },
+    "vendor/core/a2ui/conformance/cases/invalid-too-wide.json": {
+      "from": "standard/hx/a2ui/conformance/cases/invalid-too-wide.json",
+      "source": "tag",
+      "sha256": "97135bb660145a7ee6c6b70faedc8fb61bf4dae47534104af8c31cde4a97c0de"
     },
     "vendor/core/a2ui/conformance/cases/invalid-tree.json": {
       "from": "standard/hx/a2ui/conformance/cases/invalid-tree.json",
@@ -233,6 +289,21 @@
       "from": "standard/hx/composed/updates/invalid-update-shared-id.json",
       "source": "tag",
       "sha256": "e60775dddbd22ed0b0f18d8f673e0191d716ff2385a025469d6d61b5fa646bf6"
+    },
+    "vendor/core/composed/updates/invalid-update-too-nested-pointer.json": {
+      "from": "standard/hx/composed/updates/invalid-update-too-nested-pointer.json",
+      "source": "tag",
+      "sha256": "6a8379a98ca70b3dd0d005c7b618008b8ec608770bddcf451844f0052ef62fcd"
+    },
+    "vendor/core/composed/updates/invalid-update-too-nested.json": {
+      "from": "standard/hx/composed/updates/invalid-update-too-nested.json",
+      "source": "tag",
+      "sha256": "68c81383fe97c08b72a177accced549ae4b8ad8a9bd4cbf63c382a6051afa3f1"
+    },
+    "vendor/core/composed/updates/invalid-update-unnamed-field.json": {
+      "from": "standard/hx/composed/updates/invalid-update-unnamed-field.json",
+      "source": "tag",
+      "sha256": "0d075bf2a941218bfdda83ef3da6cb7dbf20eb336f229699d43ea6ecfcf2a0b1"
     },
     "vendor/core/composed/updates/invalid-update-unsafe-pointer.json": {
       "from": "standard/hx/composed/updates/invalid-update-unsafe-pointer.json",

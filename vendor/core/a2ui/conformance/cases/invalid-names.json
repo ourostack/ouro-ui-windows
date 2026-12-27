@@ -1,0 +1,115 @@
+{
+  "description": "Every name is well formed (Ouro HX's name.well-formed): a field named nothing, a picture described by a symbol, a Select option that is a dash, an @accessibility label that leaves out the words its button shows, and one that holds a commit hash. Each problem points at the name in the stream.",
+  "catalog": "recipe.catalog.json",
+  "messages": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "s",
+        "catalogId": "https://ui.ouroboros.bot/a2ui/v1/apps/recipe/catalog.json",
+        "dataModel": {
+          "servings": 4,
+          "oven": "Fan"
+        },
+        "components": [
+          {
+            "id": "root",
+            "component": "Card",
+            "children": [
+              "title",
+              "photo",
+              "servings",
+              "oven",
+              "shop"
+            ]
+          },
+          {
+            "id": "title",
+            "component": "Heading",
+            "text": "Lemon orzo",
+            "level": 1,
+            "@accessibility": {
+              "label": "Lemon orzo, version 9fceb02"
+            }
+          },
+          {
+            "id": "photo",
+            "component": "Image",
+            "url": "https://example.com/lemon-orzo.jpg",
+            "description": "📷"
+          },
+          {
+            "id": "servings",
+            "component": "TextField",
+            "label": "",
+            "value": {
+              "@path": "/servings"
+            },
+            "type": "number"
+          },
+          {
+            "id": "oven",
+            "component": "Select",
+            "label": "Oven",
+            "value": {
+              "@path": "/oven"
+            },
+            "options": [
+              "Fan",
+              "—"
+            ]
+          },
+          {
+            "id": "shop",
+            "component": "ActionButton",
+            "action": "add_recipe_to_shopping_list",
+            "input": {
+              "recipe": "rcp_lemon_orzo",
+              "servings": {
+                "@path": "/servings"
+              }
+            },
+            "emphasis": "primary",
+            "@accessibility": {
+              "label": "Buy"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "problems": [
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/1/@accessibility/label",
+        "message": "@label holds a hex id, \"9fceb02\", which no person can read or say (standard/hx/machine-ids.md). Fix: the thing's name, a title or plain words; keep the id in code."
+      },
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/2/description",
+        "message": "description holds no letter or number, so a screen reader reads out symbols and a person using voice control has nothing to say. Fix: words, such as \"Close\" for ×."
+      },
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/3/label",
+        "message": "label is empty, so a screen reader says only what kind of thing it is. Fix: the words a person sees on it, or a few words saying what it does."
+      },
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/4/options/1",
+        "message": "option 2 holds no letter or number, so a screen reader reads out symbols and a person using voice control has nothing to say. Fix: words, such as \"Close\" for ×."
+      },
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/5/@accessibility/label",
+        "message": "@label leaves out \"Add ingredients to list\", the words it shows, so voice control can't find it by what a person sees. Fix: include those words in their order, best at the start."
+      }
+    ]
+  }
+}

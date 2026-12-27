@@ -12,7 +12,7 @@ export const MCP_APP_MIME = "text/html;profile=mcp-app";
 //
 // It imports only composed.mts. Apps vendor it from a release as `ouro-mcp-app.mts`, beside `ouro-composed.mts`.
 
-import { COMPOSED_VERSION, treeUpdateProblems, validateTree, type Catalog, type ComposedNode, type Json, type Obj, type TreeUpdate } from "./ouro-composed.mts";
+import { COMPOSED_VERSION, tooNested, tooNestedAt, treeUpdateProblems, validateTree, type Catalog, type ComposedNode, type Json, type Obj, type TreeUpdate } from "./ouro-composed.mts";
 
 /** The `ui://` resource a server lists and serves for its HX view (the HTML web's `mcp-app` kit builds). */
 export function mcpAppResource(args: { uri: string; name: string; description?: string; html: string }) {
@@ -29,10 +29,12 @@ export const mcpAppToolMeta = (uri: string) => ({ ui: { resourceUri: uri } });
 /**
  * A tool result carrying Ouro's composed tree: `content` is the text an agent and a text-only host read, and
  * `structuredContent.ouro` the tree the view draws, with `data`, the data model its fields start from, when it has one. Throws, with the problems, when the tree doesn't validate against the
- * catalog; the view validates it again against the catalog it was built with.
+ * catalog or the data nests past MAX_NESTING; the view validates the tree again against the catalog it was built with.
  */
 export function mcpAppTreeResult(args: { text: string; catalog: Catalog; tree: ComposedNode; data?: Obj }) {
-  const problems = validateTree(args.catalog, args.tree);
+  // The data is held to the depth every write to it is, so applying an update to it can't exhaust the stack (#205).
+  const deep = args.data === undefined ? undefined : tooNestedAt(args.data, "/data");
+  const problems = [...validateTree(args.catalog, args.tree), ...(deep === undefined ? [] : [tooNested(deep)])];
   if (problems.length) throw new Error(`the composed tree doesn't validate: ${problems.map((p) => `${p.path} ${p.message}`).join("; ")}`);
   return {
     content: [{ type: "text" as const, text: args.text }],

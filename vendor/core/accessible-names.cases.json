@@ -1,0 +1,323 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "why": "A word is a name.",
+      "name": "Save",
+      "problems": []
+    },
+    {
+      "why": "The name is the words the button shows.",
+      "name": "Add to list",
+      "visible": "Add to list",
+      "problems": []
+    },
+    {
+      "why": "A name may say more than the words shown, as long as it includes them.",
+      "name": "Add to list",
+      "visible": "Add",
+      "problems": []
+    },
+    {
+      "why": "The words shown may come later in the name, though the start is best.",
+      "name": "Delete Lunch plans",
+      "visible": "Lunch plans",
+      "problems": []
+    },
+    {
+      "why": "A number alone is a name, such as a count.",
+      "name": "3",
+      "problems": []
+    },
+    {
+      "why": "Case doesn't matter.",
+      "name": "SAVE",
+      "visible": "Save",
+      "problems": []
+    },
+    {
+      "why": "Neither does punctuation: a straight and a curly apostrophe match.",
+      "name": "Don't save",
+      "visible": "Don’t save",
+      "problems": []
+    },
+    {
+      "why": "Accented letters match in either case.",
+      "name": "Café",
+      "visible": "CAFÉ",
+      "problems": []
+    },
+    {
+      "why": "Accents and other marks don't change a word.",
+      "name": "Resume",
+      "visible": "Résumé",
+      "problems": []
+    },
+    {
+      "why": "Capitals spell ß as SS, so ß is read as ss and a German word styled in capitals still matches.",
+      "name": "Straße",
+      "visible": "STRASSE",
+      "problems": []
+    },
+    {
+      "why": "Final ς is read as σ and accents are dropped, so a Greek word styled in capitals still matches.",
+      "name": "Οδός",
+      "visible": "ΟΔΟΣ",
+      "problems": []
+    },
+    {
+      "why": "Dotless ı is read as i, as axe-core reads it, so a Turkish word styled in capitals still matches.",
+      "name": "Kapı",
+      "visible": "KAPI",
+      "problems": []
+    },
+    {
+      "why": "Full-width letters match their usual form (NFKD).",
+      "name": "ＳＡＶＥ",
+      "visible": "Save",
+      "problems": []
+    },
+    {
+      "why": "In a script without spaces between words, each letter counts as a word, so a shorter label matches inside a longer name.",
+      "name": "保存文件",
+      "visible": "保存",
+      "problems": []
+    },
+    {
+      "why": "Thai, too.",
+      "name": "บันทึกไฟล์",
+      "visible": "บันทึก",
+      "problems": []
+    },
+    {
+      "why": "Points and vowel signs don't change the words.",
+      "name": "שמור",
+      "visible": "שָׁמוֹר",
+      "problems": []
+    },
+    {
+      "why": "A version, a time and a phone number are not machine ids.",
+      "name": "Version 2.1.0, 9:41, call 555-0134",
+      "problems": []
+    },
+    {
+      "why": "A colour is not a machine id.",
+      "name": "Accent colour #3b82f6",
+      "problems": []
+    },
+    {
+      "why": "Hex letters without a digit are a word.",
+      "name": "deadbeef",
+      "problems": []
+    },
+    {
+      "why": "Digits without a letter are a number.",
+      "name": "1234567890",
+      "problems": []
+    },
+    {
+      "why": "A slug with a word in it is not a token.",
+      "name": "Open shopping-list-2026-weekly",
+      "problems": []
+    },
+    {
+      "why": "A symbol beside words is fine.",
+      "name": "Next ›",
+      "problems": []
+    },
+    {
+      "why": "Words shown beside a symbol still match.",
+      "name": "Done",
+      "visible": "✓ Done",
+      "problems": []
+    },
+    {
+      "why": "A symbol never turns into letters, so ™ is not \"TM\".",
+      "name": "Ouro",
+      "visible": "Ouro™",
+      "problems": []
+    },
+    {
+      "why": "Words in round brackets are left out, as W3C's label-in-name algorithm leaves them out: people don't usually say them.",
+      "name": "Inbox",
+      "visible": "Inbox (12)",
+      "problems": []
+    },
+    {
+      "why": "Full-width round brackets are round brackets too.",
+      "name": "Inbox",
+      "visible": "Inbox（12）",
+      "problems": []
+    },
+    {
+      "why": "A control that shows only a symbol has no words to include; its name still needs words.",
+      "name": "Close",
+      "visible": "×",
+      "problems": []
+    },
+    {
+      "why": "An empty name is read as the control's kind alone, such as \"button\".",
+      "name": "",
+      "problems": [
+        "empty"
+      ]
+    },
+    {
+      "why": "Spaces alone are empty.",
+      "name": "   ",
+      "problems": [
+        "empty"
+      ]
+    },
+    {
+      "why": "An empty name has only that problem, even beside visible words.",
+      "name": "",
+      "visible": "Save",
+      "problems": [
+        "empty"
+      ]
+    },
+    {
+      "why": "A symbol alone is read out as its symbol's name, and no one can say it to voice control.",
+      "name": "×",
+      "problems": [
+        "no-letter-or-number"
+      ]
+    },
+    {
+      "why": "An arrow alone, too.",
+      "name": "→",
+      "problems": [
+        "no-letter-or-number"
+      ]
+    },
+    {
+      "why": "An emoji alone, too.",
+      "name": "👍",
+      "problems": [
+        "no-letter-or-number"
+      ]
+    },
+    {
+      "why": "A zero-width space is not a word.",
+      "name": "\u200b",
+      "problems": [
+        "no-letter-or-number"
+      ]
+    },
+    {
+      "why": "A name is one line.",
+      "name": "Save\nchanges",
+      "problems": [
+        "not-one-line"
+      ]
+    },
+    {
+      "why": "A tab is a control character.",
+      "name": "Save\tall",
+      "problems": [
+        "not-one-line"
+      ]
+    },
+    {
+      "why": "A Unicode line separator breaks the line too.",
+      "name": "Line\u2028break",
+      "problems": [
+        "not-one-line"
+      ]
+    },
+    {
+      "why": "A name can break more than one rule at once.",
+      "name": "×\n",
+      "problems": [
+        "not-one-line",
+        "no-letter-or-number"
+      ]
+    },
+    {
+      "why": "A commit hash is a machine id.",
+      "name": "Commit 9fceb02",
+      "problems": [
+        "machine-id"
+      ]
+    },
+    {
+      "why": "A GUID is a machine id.",
+      "name": "Session 3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+      "problems": [
+        "machine-id"
+      ]
+    },
+    {
+      "why": "A base64-like token is a machine id.",
+      "name": "Token AbC123xYz987QwE456rTy",
+      "problems": [
+        "machine-id"
+      ]
+    },
+    {
+      "why": "A machine id stays one even with the words shown.",
+      "name": "Build 7f3a9c2 is ready",
+      "visible": "Build",
+      "problems": [
+        "machine-id"
+      ]
+    },
+    {
+      "why": "Words are whole: \"Add\" is not in \"Address\".",
+      "name": "Address",
+      "visible": "Add",
+      "problems": [
+        "visible-words-missing"
+      ]
+    },
+    {
+      "why": "Other words are a mismatch.",
+      "name": "Remove",
+      "visible": "Delete",
+      "problems": [
+        "visible-words-missing"
+      ]
+    },
+    {
+      "why": "Every word shown is in the name.",
+      "name": "Save",
+      "visible": "Save changes",
+      "problems": [
+        "visible-words-missing"
+      ]
+    },
+    {
+      "why": "The words shown stay together.",
+      "name": "Send the message",
+      "visible": "Send message",
+      "problems": [
+        "visible-words-missing"
+      ]
+    },
+    {
+      "why": "And in their order.",
+      "name": "Message send",
+      "visible": "Send message",
+      "problems": [
+        "visible-words-missing"
+      ]
+    },
+    {
+      "why": "Only round brackets are left out: words in square brackets are read, so the name includes them.",
+      "name": "Inbox",
+      "visible": "Inbox [12]",
+      "problems": [
+        "visible-words-missing"
+      ]
+    },
+    {
+      "why": "A shorter name in a script without spaces leaves letters out.",
+      "name": "保存",
+      "visible": "保存文件",
+      "problems": [
+        "visible-words-missing"
+      ]
+    }
+  ]
+}

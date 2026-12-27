@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "conversation-list",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A long list of conversations that builds only the rows in view: title, time, preview and an unread dot, with the open one marked.",
   "role": "group",
   "properties": [
@@ -91,13 +91,18 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The list by its label; each row by its title, then the unread label when it has new messages, then its time and preview; the open row is current; each row has a more button named by moreLabel and the title.",
-    "keyboard": "The list is one tab stop and the stop lands on the open row; the arrow keys move between rows, Home and End go to the first and last, Enter or Space opens one.",
+    "keyboard": "The list is one tab stop and the stop lands on the open row; the arrow keys move between rows, Home and End go to the first and last, Enter or Space opens one. Right moves to the row's more button, and Left or Escape back to the row; Shift+F10 or the Menu key opens the row's menu, and closing it puts focus back on the row, or on the row that took its place when a menu entry took it away.",
     "web": "A list that builds only the rows in view once it has more than 20 rows (fewer are all built); the open row has aria-current.",
     "apple": "A List with the open row selected; each row one element with the title, unread state and preview in its label.",
     "windows": "A ListView, virtualised by its ItemsStackPanel; each row a ControlType.ListItem with the SelectionItem pattern, the open one selected; the full count is available to UI Automation.",
@@ -136,7 +141,13 @@
             "name": "More options for Sam"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "listitem",
+          "name": "Sam, Mon, Notes from Monday, current"
+        }
+      ]
     },
     {
       "id": "empty-list",
@@ -149,7 +160,8 @@
         "role": "text",
         "name": "No conversations yet",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "message",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "One message in a conversation: who wrote it, when, and what it says.",
   "role": "label",
   "properties": [
@@ -82,8 +82,11 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
-    "text.reflows"
+    "name.well-formed",
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The author, the time, the text, then its state (\"Not sent\", \"Sending\"), as one phrase.",
@@ -107,7 +110,8 @@
         "role": "listitem",
         "name": "Ana, 9:41, See you at noon.",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "own-failed",
@@ -125,7 +129,8 @@
         "role": "listitem",
         "name": "You, 9:42, On my way., Not sent",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "system",
@@ -141,7 +146,8 @@
         "role": "listitem",
         "name": "Ouro, Ana joined the conversation.",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

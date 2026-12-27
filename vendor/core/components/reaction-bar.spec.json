@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "reaction-bar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "The reactions on a message: each an emoji and a count, that a person can press to add theirs or take it back.",
   "role": "group",
   "properties": [
@@ -78,9 +78,13 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Each pill is named by its reaction and its count: \"Like, 3\". The group is named by its label.",
@@ -114,7 +118,17 @@
             "name": "Love, 1"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Like, 3"
+        },
+        {
+          "role": "button",
+          "name": "Love, 1"
+        }
+      ]
     },
     {
       "id": "with-add",
@@ -140,7 +154,17 @@
             "name": "Add reaction"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Like, 2"
+        },
+        {
+          "role": "button",
+          "name": "Add reaction"
+        }
+      ]
     },
     {
       "id": "disabled",
@@ -162,7 +186,8 @@
             "name": "Like, 2"
           }
         ]
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

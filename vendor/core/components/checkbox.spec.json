@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "checkbox",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "A box and what checking it means: checked, not checked, or mixed.",
   "role": "control",
   "properties": [
@@ -94,10 +94,14 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label, with required when it is; its state checked, not checked or mixed; then its error and description.",
@@ -119,7 +123,13 @@
         "role": "checkbox",
         "name": "I agree to the terms, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "checkbox",
+          "name": "I agree to the terms, required"
+        }
+      ]
     },
     {
       "id": "mixed",
@@ -132,7 +142,13 @@
         "role": "checkbox",
         "name": "Whole basket",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "checkbox",
+          "name": "Whole basket"
+        }
+      ]
     }
   ],
   "platforms": {

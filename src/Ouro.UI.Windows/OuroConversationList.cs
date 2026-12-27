@@ -1,12 +1,15 @@
 // Core's ConversationList (vendor/core/components/conversation-list.spec.json): a long list of conversations that builds only the rows in view. It is a WinUI
 // ListView, virtualised by its ItemsStackPanel, whose items are rows of data: a row's content is built when the ListView asks for its container. Each row is a
 // ListItem with the SelectionItem pattern, the open one selected, named by its title, unread label, time and preview; each has a more button. The list is one tab
-// stop that lands on the open row; Home and End go to the ends, Right reaches a row's more button and Left comes back. A heading row opens and closes its section.
+// stop that lands on the open row; the arrows, Home and End move between rows without opening one, Enter or Space opens one, Right reaches a row's more button and
+// Left or Escape comes back. Shift+F10 or the Menu key opens a row's menu, and closing it puts focus on the row or on what took its place. A heading row opens and
+// closes its section.
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
@@ -77,7 +80,7 @@ public sealed partial class OuroConversationList : Control
     /// <summary>Core's metrics, in effective pixels.</summary>
     public const double RowMinHeight = 44, RowHeightComfortable = 72, RowHeightCompact = 48, UnreadDot = 8, EmptyPadding = 24;
 
-    private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = false };
+    private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.Single, SingleSelectionFollowsFocus = false, IsItemClickEnabled = false };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
     private readonly HashSet<string> closed = [];
     private Grid? root;
@@ -113,8 +116,23 @@ public sealed partial class OuroConversationList : Control
             else if (e.Key == VirtualKey.Right && e.OriginalSource is ListViewItem item && FindMore(item) is { } more)
             {
                 e.Handled = true;
+                // Tab passes the more button by, and WinUI focuses only a tab stop: it is one while focus is on it.
+                more.IsTabStop = true;
                 more.Focus(FocusState.Keyboard);
             }
+        };
+        // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last.
+        list.GettingFocus += (_, e) =>
+        {
+            if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous) || OuroFocus.Holds(list, e.OldFocusedElement)) return;
+            if ((Current ?? shown.FirstOrDefault()) is { } row && list.ContainerFromItem(row) is ListViewItem item && !ReferenceEquals(item, e.NewFocusedElement)) e.TrySetNewFocusedElement(item);
+        };
+        // Shift+F10, the Menu key or a right click on a row, or on its more button.
+        list.ContextRequested += (_, e) =>
+        {
+            if (RowOf(e.OriginalSource as DependencyObject) is not { IsSection: false } row) return;
+            e.Handled = true;
+            Menu(row, e.TryGetPosition(list, out var at) ? at : null);
         };
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
@@ -126,8 +144,14 @@ public sealed partial class OuroConversationList : Control
     /// <summary>Raised when a section's header opens or closes it.</summary>
     public event EventHandler<OuroSectionOpenEventArgs>? SectionOpenChanged;
 
-    /// <summary>Raised when a conversation's more button is pressed; carries the conversation's id, for the app to show its menu.</summary>
+    /// <summary>Raised when a person asks for a conversation's menu, with its more button, a right click, Shift+F10 or the Menu key; carries the conversation's id.</summary>
     public event EventHandler<string>? MoreRequested;
+
+    /// <summary>
+    /// Gives the menu for a conversation by its id, or null for none. The list opens it by the row and, when it closes, puts focus back on the
+    /// row, or on the row that took its place when a menu entry took it away. An app that shows its own in <see cref="MoreRequested"/> does that itself.
+    /// </summary>
+    public Func<string, FlyoutBase?>? RowMenu { get; set; }
 
     /// <summary>What the list is, such as "Conversations". It names the list.</summary>
     public string Label
@@ -204,12 +228,36 @@ public sealed partial class OuroConversationList : Control
 
     private bool IsOpen(OuroConversationRow row) => !closed.Contains(row.Id);
 
-    private OuroConversationRow? FocusedRow()
+    private OuroConversationRow? FocusedRow() => XamlRoot is null ? null : RowOf(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
+
+    private OuroConversationRow? RowOf(DependencyObject? found)
     {
-        if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not DependencyObject found) return null;
-        for (DependencyObject? node = found; node is not null; node = VisualTreeHelper.GetParent(node))
+        for (var node = found; node is not null; node = VisualTreeHelper.GetParent(node))
             if (node is ListViewItem item) return list.ItemFromContainer(item) as OuroConversationRow;
         return null;
+    }
+
+    private void Menu(OuroConversationRow row, global::Windows.Foundation.Point? at)
+    {
+        MoreRequested?.Invoke(this, row.Id);
+        if (RowMenu?.Invoke(row.Id) is not { } menu || list.ContainerFromItem(row) is not ListViewItem item) return;
+        var place = shown.IndexOf(row);
+        void Closed(object? sender, object e)
+        {
+            menu.Closed -= Closed;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Land(row, place));
+        }
+        menu.Closed += Closed;
+        // From the keyboard the menu opens at the row's more button; from a pointer, where it pressed.
+        if (at is { } point) menu.ShowAt(list, new FlyoutShowOptions { Position = point });
+        else menu.ShowAt((FrameworkElement?)FindMore(item) ?? item);
+    }
+
+    // Focus on a row, or when it has gone on the one that took its place.
+    private void Land(OuroConversationRow was, int at)
+    {
+        if (shown.FirstOrDefault(x => x.Id == was.Id) is { } same) FocusRow(same);
+        else if (OuroListRules.FocusAfterRemoval(at, shown.Count) is var to and >= 0) FocusRow(shown[to]);
     }
 
     private void Mark()
@@ -297,9 +345,7 @@ public sealed partial class OuroConversationList : Control
         list.SelectedItem = Current;
         quiet = false;
         Refresh();
-        if (focused is null) return;
-        if (shown.FirstOrDefault(x => x.Id == focused.Id) is { } same) FocusRow(same);
-        else if (OuroListRules.FocusAfterRemoval(at, shown.Count) is var to and >= 0) FocusRow(shown[to]);
+        if (focused is not null) Land(focused, at);
     }
 
     private static Button More(string name)
@@ -308,7 +354,7 @@ public sealed partial class OuroConversationList : Control
         var icon = new FontIcon { Glyph = "\uE712", FontSize = 20, FontFamily = new FontFamily("Segoe Fluent Icons"), IsTextScaleFactorEnabled = false };
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
-        AutomationProperties.SetName(button, name);
+        OuroNames.Set(button, name);
         return button;
     }
 
@@ -366,10 +412,11 @@ public sealed partial class OuroConversationList : Control
         foreach (var key in new[] { "ButtonBackground", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" }) more.Resources[key] = OuroUI.Brush(0);
         foreach (var key in new[] { "ButtonForegroundPointerOver", "ButtonForegroundPressed" }) more.Resources[key] = OuroUI.Brush(p.Muted);
         more.Background = OuroUI.Brush(0);
-        more.Click += (_, _) => MoreRequested?.Invoke(this, row.Id);
+        more.Click += (_, _) => Menu(row, null);
+        more.LostFocus += (_, _) => more.IsTabStop = false;
         more.KeyDown += (_, e) =>
         {
-            if (e.Key != VirtualKey.Left) return;
+            if (e.Key is not (VirtualKey.Left or VirtualKey.Escape)) return;
             e.Handled = true;
             item.Focus(FocusState.Keyboard);
         };

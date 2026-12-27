@@ -216,7 +216,7 @@ public sealed partial class OuroComposer : Control
         send.Tone = OuroTone.Primary;
         send.Variant = OuroVariant.Solid;
         send.IsBusy = sending;
-        send.IsEnabled = !sending && reason.Length == 0;
+        send.IsEnabled = reason.Length == 0;
         send.MinWidth = send.MinHeight = OuroButton.MinTarget;
         Opacity = IsEnabled ? 1 : 0.5;
         OuroUI.Report(this, "", "composer",

@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "sheet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A panel that slides in from an edge and is dragged back to dismiss, the touch form of a dialog.",
   "role": "group",
   "properties": [
@@ -94,14 +94,19 @@
   "claims": [
     "contrast.text",
     "dismiss.reachable",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its title.",
-    "keyboard": "A modal sheet keeps focus inside and Escape closes it; a non-modal one leaves focus where it was.",
+    "keyboard": "A modal sheet keeps focus inside and Escape closes it; a non-modal one leaves focus where it was. When it closes, focus goes back to what opened it, unless it closed because focus moved out of it, which leaves focus where it went.",
     "web": "A role=\"dialog\" named by its title; aria-modal only when modal.",
     "apple": "A presented sheet with detents, named by its title.",
     "windows": "A flyout panel from the edge: UI Automation ControlType.Pane named by the title, with a Close button.",
@@ -133,7 +138,19 @@
             "name": "Close"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "slot": "footer"
+        },
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
     },
     {
       "id": "beside-page",
@@ -157,7 +174,13 @@
             "name": "Close"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
     }
   ],
   "platforms": {

@@ -1,0 +1,199 @@
+{
+  "description": "Root holds c1, the first of a chain of 23 Cards, and d, a Card whose only child is c1 too. Walking from root meets every Card within 24 levels, but under d the chain resolves one level deeper, so c23 is the 25th: a tree that resolves more than 24 components deep is refused, so a child two Cards share can't take it past the limit.",
+  "catalog": "catalog.json",
+  "messages": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "s",
+        "catalogId": "https://ui.ouroboros.bot/a2ui/v1/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "Card",
+            "children": [
+              "c1",
+              "d"
+            ]
+          },
+          {
+            "id": "c1",
+            "component": "Card",
+            "children": [
+              "c2"
+            ]
+          },
+          {
+            "id": "c2",
+            "component": "Card",
+            "children": [
+              "c3"
+            ]
+          },
+          {
+            "id": "c3",
+            "component": "Card",
+            "children": [
+              "c4"
+            ]
+          },
+          {
+            "id": "c4",
+            "component": "Card",
+            "children": [
+              "c5"
+            ]
+          },
+          {
+            "id": "c5",
+            "component": "Card",
+            "children": [
+              "c6"
+            ]
+          },
+          {
+            "id": "c6",
+            "component": "Card",
+            "children": [
+              "c7"
+            ]
+          },
+          {
+            "id": "c7",
+            "component": "Card",
+            "children": [
+              "c8"
+            ]
+          },
+          {
+            "id": "c8",
+            "component": "Card",
+            "children": [
+              "c9"
+            ]
+          },
+          {
+            "id": "c9",
+            "component": "Card",
+            "children": [
+              "c10"
+            ]
+          },
+          {
+            "id": "c10",
+            "component": "Card",
+            "children": [
+              "c11"
+            ]
+          },
+          {
+            "id": "c11",
+            "component": "Card",
+            "children": [
+              "c12"
+            ]
+          },
+          {
+            "id": "c12",
+            "component": "Card",
+            "children": [
+              "c13"
+            ]
+          },
+          {
+            "id": "c13",
+            "component": "Card",
+            "children": [
+              "c14"
+            ]
+          },
+          {
+            "id": "c14",
+            "component": "Card",
+            "children": [
+              "c15"
+            ]
+          },
+          {
+            "id": "c15",
+            "component": "Card",
+            "children": [
+              "c16"
+            ]
+          },
+          {
+            "id": "c16",
+            "component": "Card",
+            "children": [
+              "c17"
+            ]
+          },
+          {
+            "id": "c17",
+            "component": "Card",
+            "children": [
+              "c18"
+            ]
+          },
+          {
+            "id": "c18",
+            "component": "Card",
+            "children": [
+              "c19"
+            ]
+          },
+          {
+            "id": "c19",
+            "component": "Card",
+            "children": [
+              "c20"
+            ]
+          },
+          {
+            "id": "c20",
+            "component": "Card",
+            "children": [
+              "c21"
+            ]
+          },
+          {
+            "id": "c21",
+            "component": "Card",
+            "children": [
+              "c22"
+            ]
+          },
+          {
+            "id": "c22",
+            "component": "Card",
+            "children": [
+              "c23"
+            ]
+          },
+          {
+            "id": "c23",
+            "component": "Card",
+            "children": []
+          },
+          {
+            "id": "d",
+            "component": "Card",
+            "children": [
+              "c1"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "problems": [
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/0/createSurface/components/23",
+        "message": "The tree is more than 24 components deep at c23; nest less."
+      }
+    ]
+  }
+}
