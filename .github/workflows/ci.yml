@@ -79,7 +79,7 @@ jobs:
       - run: dotnet test tests/Ouro.Tests -c Release --logger "console;verbosity=normal"
 
   nvda:
-    # NVDA, through Guidepup, reading Ouro Shop's tables page and a dialog as it opens, the way ourostack/ouro-ui's screen-reader lane reads the web
+    # NVDA, through Guidepup, reading Ouro Shop's tables page, a dialog as it opens and a select, the way ourostack/ouro-ui's screen-reader lane reads the web
     # (ourostack/ouro-ui-windows#79). The UI Automation claims in the `windows` job stay the base check.
     name: nvda
     runs-on: windows-latest
@@ -113,7 +113,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npx guidepup install
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: NVDA reads the tables page, and a dialog as it opens
+      - name: NVDA reads the tables page, a dialog as it opens and a select
         run: |
           New-Item -ItemType Directory -Force -Path $env:EV | Out-Null
           Start-Process -FilePath $env:APP -ArgumentList "--self-report --page tables --theme light" | Out-Null
@@ -122,12 +122,14 @@ jobs:
           Start-Sleep -Seconds 3
           cmd /c "node tools/nvda/read.mts > ""$env:EV\nvda.log"" 2>&1"
           $code = $LASTEXITCODE
-          Get-Process -Name OuroShop.WinUI -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Process -FilePath $env:APP -ArgumentList "--page behaviour --theme light --specs `"$env:GITHUB_WORKSPACE\vendor\core\components`" --case dialog/escape-closes-it-and-focus-returns" | Out-Null
-          [void](Wait-OuroElement OuroShop.WinUI end)
-          Start-Sleep -Seconds 3
-          cmd /c "node tools/nvda/read.mts dialog >> ""$env:EV\nvda.log"" 2>&1"
-          if ($LASTEXITCODE) { $code = $LASTEXITCODE }
+          foreach ($case in "dialog/escape-closes-it-and-focus-returns", "select/escape-keeps-the-choice") {
+            Get-Process -Name OuroShop.WinUI -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Process -FilePath $env:APP -ArgumentList "--page behaviour --theme light --specs `"$env:GITHUB_WORKSPACE\vendor\core\components`" --case $case" | Out-Null
+            [void](Wait-OuroElement OuroShop.WinUI end)
+            Start-Sleep -Seconds 3
+            cmd /c "node tools/nvda/read.mts $($case.Split('/')[0]) >> ""$env:EV\nvda.log"" 2>&1"
+            if ($LASTEXITCODE) { $code = $LASTEXITCODE }
+          }
           '```' + "`n" + (Get-Content "$env:EV\nvda.log" -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
           exit $code
       - uses: actions/upload-artifact@v4

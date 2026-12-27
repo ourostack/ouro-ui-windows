@@ -1,5 +1,5 @@
 // Drives NVDA, through Guidepup, over Ouro Shop and records what it says (CI job `nvda`). The app is already running, on the tables page, or with the argument
-// `dialog` on the behaviour page's Edit recipe dialog. Each case prints one `NVDA case` line; the log goes to $EV.
+// `dialog` or `select` on the behaviour page, at the start of a case of that component. Each case prints one `NVDA case` line; the log goes to $EV.
 import { nvda } from "@guidepup/guidepup";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -14,7 +14,8 @@ let pressErrors = 0;
 /** Presses a key and returns what NVDA said since the last call. */
 async function press(key: string): Promise<string[]> {
   try {
-    await nvda.press(key);
+    // Guidepup keeps only the first phrase after a key unless asked for all of them.
+    await nvda.press(key, { capture: true });
   } catch (error) {
     pressErrors++;
     log.push({ step: key, spoken: [`ERROR ${(error as Error).message}`] });
@@ -53,6 +54,10 @@ try {
     const at = parts.map((p) => opened.indexOf(p));
     judge("dialog opens", at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1]!)), `${JSON.stringify(parts)}, in that order`);
     judge("dialog says its line once", opened.split(parts[1]!).length === 2, `${JSON.stringify(parts[1])} once`);
+  } else if (page === "select") {
+    // A person hears what is chosen, apart from the error "Main is full.", which has the same word in it.
+    for (let i = 0; i < 10 && !heard.some((p) => p.includes("Course")); i++) heard.push(...(await press("Tab")));
+    judge("select says its choice", /\bMain\b(?! is full)/.test(heard.at(-1) ?? ""), '"Main", the chosen option');
   } else {
   const cases: { name: string; expect: string }[] = [
     { name: "column header", expect: "Serves, header item" },
