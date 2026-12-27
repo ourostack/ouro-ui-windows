@@ -1,0 +1,53 @@
+name: scratch-99
+on:
+  push:
+    branches: [scratch/issue-99-rows]
+permissions:
+  contents: read
+jobs:
+  rows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: [before, after]
+    defaults:
+      run:
+        shell: powershell
+    env:
+      APP: ${{ github.workspace }}\out\app\OuroShop.WinUI.exe
+      OURO_DIAG: ${{ github.workspace }}\evidence\diag.txt
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The item group as main has it
+        if: matrix.kit == 'before'
+        run: git checkout origin/main -- src
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish tools/walk -c Release -o out/walk
+          exit $LASTEXITCODE
+      - run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          out\walk\OuroShop.Walk.exe journey $env:APP evidence\list.windows.json vendor\core\journeys\list.journey.json
+          node vendor/core/ouro-same-screen.mts vendor/core/journeys/list.journey.json vendor/core/journeys/list.web.json evidence/list.windows.json
+          Write-Host "DIAG"
+          Get-Content $env:OURO_DIAG
+          Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rows-${{ matrix.kit }}
+          path: evidence
