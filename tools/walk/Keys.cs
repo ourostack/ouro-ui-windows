@@ -64,8 +64,10 @@ internal sealed class Keys(string app)
         return done;
     }
 
-    private List<(int N, string Text)> Events() =>
-        Shop.ById(shop.Window, "case.events") is { } line ? line.Current.Name.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => (int.Parse(l[..l.IndexOf(' ')]), l[(l.IndexOf(' ') + 1)..])).ToList() : [];
+    private static T Sure<T>(Func<T> ask) where T : class => Wait.For(ask, 3000) ?? throw new InvalidOperationException("Ouro Shop's page didn't answer for 3 s");
+
+    private List<(int N, string Text)> Events() => Sure(() =>
+        shop.InPage("case.events") is { } line ? line.Current.Name.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => (int.Parse(l[..l.IndexOf(' ')]), l[(l.IndexOf(' ') + 1)..])).ToList() : new List<(int N, string Text)>());
 
     private void Mark()
     {
@@ -78,7 +80,7 @@ internal sealed class Keys(string app)
         var space = step.IndexOf(' ');
         var (verb, what) = space < 0 ? (step, "") : (step[..space], step[(space + 1)..]);
         // An extra's frame, where the app put one, else the spec's case.
-        var scope = Shop.ById(shop.Window, $"extra.{at}") is not null ? $"extra.{at}" : $"case.{at}";
+        var scope = Sure(() => shop.InPage($"extra.{at}") is not null ? $"extra.{at}" : $"case.{at}");
         got = "";
         const int wait = 3000;
         switch (verb)

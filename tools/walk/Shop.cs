@@ -93,6 +93,18 @@ internal sealed class Shop : IDisposable
 
     public static AutomationElement? ById(AutomationElement root, string id) => root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
 
+    /// <summary>
+    /// The element with this automation id, or null when the page has none. Windows sometimes drops the window's element for a moment, and a search
+    /// under it then finds nothing: asking the window itself throws in that case, so "not there" is never said of a page that wasn't read (#116).
+    /// </summary>
+    public AutomationElement? InPage(string id)
+    {
+        var window = Window;
+        if (ById(window, id) is { } found) return found;
+        _ = window.Current.ProcessId;
+        return null;
+    }
+
     public AutomationElement Need(string id) => ById(Window, id) ?? throw new InvalidOperationException($"No element with the automation id {id}");
 
     /// <summary>
@@ -101,10 +113,11 @@ internal sealed class Shop : IDisposable
     /// </summary>
     public AutomationElement? Find(string what, string scope)
     {
-        if (what.StartsWith('#')) return ById(Window, what[1..]);
-        if (ById(Window, scope) is { } at && Within(at, what) is { } here) return here;
+        if (what.StartsWith('#')) return InPage(what[1..]);
+        if (InPage(scope) is { } at && Within(at, what) is { } here) return here;
         foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, Mine))
             if (Within(top, what) is { } found) return found;
+        _ = Window.Current.ProcessId;
         return null;
     }
 
