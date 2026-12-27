@@ -232,13 +232,13 @@
       ]
     },
     "apple": {
-      "type": "OuroComposer (not yet built)"
+      "type": "OuroComposer"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroComposer, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroComposer, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroComposer, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroComposer, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

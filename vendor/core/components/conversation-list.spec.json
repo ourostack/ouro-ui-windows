@@ -172,13 +172,13 @@
       ]
     },
     "apple": {
-      "type": "OuroConversationList (not yet built)"
+      "type": "OuroConversationList"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroConversationList, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroConversationList, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroConversationList, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroConversationList, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

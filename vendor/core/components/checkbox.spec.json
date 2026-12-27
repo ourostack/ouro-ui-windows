@@ -165,10 +165,10 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroCheckbox (not yet built)"
+      "type": "Ouro.UI.Windows.OuroCheckbox"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroCheckbox (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroCheckbox",
       "deviations": [
         "No readOnly, form name or value, or group yet."
       ]

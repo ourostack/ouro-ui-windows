@@ -137,13 +137,13 @@
       ]
     },
     "apple": {
-      "type": "OuroField (not yet built)"
+      "type": "OuroField"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroField (not yet built)"
+      "type": "Ouro.UI.Windows.OuroField"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroField (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroField"
     }
   }
 }

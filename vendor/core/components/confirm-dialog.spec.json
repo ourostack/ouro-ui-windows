@@ -196,13 +196,13 @@
       ]
     },
     "apple": {
-      "type": "OuroConfirmDialog (not yet built)"
+      "type": "OuroConfirmDialog"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroConfirmDialog (not yet built)"
+      "type": "Ouro.UI.Windows.OuroConfirmDialog"
     },
     "android": {
-      "type": "OuroConfirmDialog (not yet built)"
+      "type": "OuroConfirmDialog"
     }
   }
 }

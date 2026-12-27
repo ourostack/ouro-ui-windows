@@ -476,13 +476,13 @@
       ]
     },
     "apple": {
-      "type": "OuroTable (not yet built)"
+      "type": "OuroTable"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroTable, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroTable, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroTable, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroTable, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

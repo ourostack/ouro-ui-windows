@@ -94,7 +94,10 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroDescriptionList (not yet built)"
+      "type": "Ouro.UI.Windows.OuroDescriptionList"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroDescriptionList, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

@@ -182,13 +182,13 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroTabBar (not yet built)",
+      "type": "Ouro.UI.Windows.OuroTabBar",
       "deviations": [
         "A bottom bar is not a Windows pattern: on a desktop the app uses Sidebar, which maps to NavigationView, and this bar only on a phone-sized window."
       ]
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroTabBar (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroTabBar",
       "deviations": [
         "Drawn rather than Material's NavigationBar, to keep web's 64 dp height and accent wash; its items carry Role.Tab as NavigationBarItem's do."
       ]

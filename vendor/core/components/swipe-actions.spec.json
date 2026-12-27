@@ -187,10 +187,10 @@
       "type": "OuroSwipeActions (not yet built)"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroSwipeActions, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroSwipeActions, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroSwipeActions, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroSwipeActions, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

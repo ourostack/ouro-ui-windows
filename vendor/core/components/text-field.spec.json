@@ -240,10 +240,10 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroTextField (not yet built)"
+      "type": "Ouro.UI.Windows.OuroTextField"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroTextField (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroTextField",
       "deviations": [
         "No date or time type: Material's date and time pickers are the controls for those."
       ]
