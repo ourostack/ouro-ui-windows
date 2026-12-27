@@ -1,5 +1,5 @@
 // Drives NVDA, through Guidepup, over Ouro Shop and records what it says (CI job `nvda`). The app is already running, on the tables page, or with the argument
-// `dialog` or `select` on the behaviour page, at the start of a case of that component. Each case prints one `NVDA case` line; the log goes to $EV.
+// `dialog` or `select` on the behaviour page, at the start of a case of that component, or with `list` on the journey page. Each case prints one `NVDA case` line; the log goes to $EV.
 import { nvda } from "@guidepup/guidepup";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -58,6 +58,11 @@ try {
     // A person hears what is chosen, apart from the error "Main is full.", which has the same word in it.
     for (let i = 0; i < 10 && !heard.some((p) => p.includes("Course")); i++) heard.push(...(await press("Tab")));
     judge("select says its choice", /\bMain\b(?! is full)/.test(heard.at(-1) ?? ""), '"Main", the chosen option');
+  } else if (page === "list") {
+    // A row is a list item, a button and its words to UI Automation, all with the same name; a person who presses Tab to it hears that name once.
+    for (let i = 0; i < 10 && !heard.some((p) => p.includes("Braised short ribs")); i++) heard.splice(0, heard.length, ...(await press("Tab")));
+    judge("Tab to the first row says its title once", heard.join(" | ").split("Braised short ribs").length === 2, '"Braised short ribs" once');
+    judge("Tab to the next row says its title once", (await press("Tab")).join(" | ").split("Lemon orzo").length === 2, '"Lemon orzo" once');
   } else {
   const cases: { name: string; expect: string }[] = [
     { name: "column header", expect: "Serves, header item" },

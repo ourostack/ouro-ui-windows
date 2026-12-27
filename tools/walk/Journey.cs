@@ -10,11 +10,13 @@ namespace OuroShop.Walk;
 
 internal static class Journey
 {
+    /// <summary>What is on the screen, and the size the screen was drawn at, in effective pixels.</summary>
+    private sealed record Reading(List<(string Id, Dictionary<string, object> Node)> Nodes, object Frame);
+
     public static object Run(string app, string file)
     {
         var journey = JsonNode.Parse(File.ReadAllText(file))!;
-        var screen = journey["screen"]!;
-        double width = (double)screen["width"]!, height = (double)screen["height"]!;
+        object? size = null;
         var steps = journey["steps"]!.AsArray();
         var read = new Dictionary<string, object>();
         for (var i = 0; i < steps.Count; i++)
@@ -26,7 +28,8 @@ internal static class Journey
                 Hands.Press(((string?)step!["key"] ?? throw new InvalidOperationException($"{step["id"]} presses no key. Fix: add pointer presses to tools/walk/Journey.cs")).Replace("Arrow", ""));
                 Thread.Sleep(400);
             }
-            var nodes = Settled(shop, width);
+            var (nodes, frame) = Settled(shop);
+            size ??= frame;
             Shop.Focus(shop.Need("start"));
             var stops = shop.Walk(false, (now, _) => now.Case == "end");
             if (stops.LastOrDefault() is { Id: "" } cut) throw new InvalidOperationException($"{steps[i]!["id"]}: Tab didn't get through the screen: {cut.Name}");
@@ -34,17 +37,17 @@ internal static class Journey
                 if (stops.FindIndex(s => s.Id == id) is var at and >= 0) node["focus"] = at + 1;
             read[(string)steps[i]!["id"]!] = nodes.Select(n => n.Node).ToList();
         }
-        return new { journey = (string)journey["name"]!, version = (string)journey["version"]!, platform = "windows", screen = new { width, height }, steps = read };
+        return new { journey = (string)journey["name"]!, version = (string)journey["version"]!, platform = "windows", screen = size, steps = read };
     }
 
     /// <summary>The screen once two readings in a row are the same.</summary>
-    private static List<(string Id, Dictionary<string, object> Node)> Settled(Shop shop, double width)
+    private static Reading Settled(Shop shop)
     {
         var last = "";
         for (var i = 0; i < 12; i++)
         {
-            var now = Wait.For(() => Nodes(shop, width), 3000) ?? throw new InvalidOperationException("Ouro Shop's page didn't answer for 3 s");
-            var said = JsonSerializer.Serialize(now.Select(n => n.Node), Program.Json);
+            var now = Wait.For(() => Nodes(shop), 3000) ?? throw new InvalidOperationException("Ouro Shop's page didn't answer for 3 s");
+            var said = JsonSerializer.Serialize(new { now.Frame, Nodes = now.Nodes.Select(n => n.Node) }, Program.Json);
             if (said == last) return now;
             last = said;
             Thread.Sleep(300);
@@ -52,18 +55,17 @@ internal static class Journey
         throw new InvalidOperationException($"the screen kept changing for 4 s; last it was {last}");
     }
 
-    private static List<(string Id, Dictionary<string, object> Node)> Nodes(Shop shop, double width)
+    private static Reading? Nodes(Shop shop)
     {
         var screen = shop.InPage("journey.screen") ?? throw new InvalidOperationException("The journey's screen isn't on the page");
         var frame = screen.Current.BoundingRectangle;
-        // The frame is as wide as the journey says in effective pixels, so its width in pixels gives the display's scale.
-        var scale = frame.Width / width;
+        var scale = Hands.GetDpiForWindow(shop.Window.Current.NativeWindowHandle) / 96.0;
+        double Epx(double pixels) => Math.Round(pixels / scale, 2);
         var focused = Shop.Focused() is { } on ? Shop.Id(on) : "";
         var nodes = new List<(string, Dictionary<string, object>)>();
         foreach (AutomationElement e in screen.FindAll(TreeScope.Descendants, Automation.ControlViewCondition))
         {
             var (id, box) = (Shop.Id(e), e.Current.BoundingRectangle);
-            double Epx(double pixels) => Math.Round(pixels / scale, 2);
             var node = new Dictionary<string, object>
             {
                 ["role"] = Role(e), ["name"] = e.Current.Name,
@@ -73,7 +75,7 @@ internal static class Journey
             if (e.Current.ControlType == ControlType.Edit && e.TryGetCurrentPattern(ValuePattern.Pattern, out var value) && ((ValuePattern)value).Current.Value is { Length: > 0 } words) node["value"] = words;
             nodes.Add((id, node));
         }
-        return nodes;
+        return new(nodes, new { width = Epx(frame.Width), height = Epx(frame.Height) });
     }
 
     private static List<string> States(AutomationElement e, bool focused)
