@@ -77,12 +77,27 @@ const TREE_DIRS = {
 const REPO = "ourostack/ouro-ui-core";
 const gh = (args) => execFileSync("gh", args, { maxBuffer: 64 * 1024 * 1024 });
 const raw = (tag, from) => `https://raw.githubusercontent.com/${REPO}/${tag}/${from}`;
+const WAITS = [1000, 4000, 10000];
+let down = false;
+/** Fetches a URL, trying again when GitHub is briefly unavailable (429, 5xx or a dropped connection). Any other answer, such as 404, comes back at once. Once one URL has used every try, the rest get one each, so an outage fails quickly. */
+const get = async (url, options) => {
+  for (let tries = 0; ; tries++) {
+    const response = await fetch(url, options).catch((error) => ({ ok: false, status: error.cause?.code ?? error.message, dropped: true }));
+    response.unavailable = !!response.dropped || response.status === 429 || response.status >= 500;
+    if (!response.unavailable) return response;
+    if (tries === WAITS.length) down = true;
+    if (down) return response;
+    await new Promise((resolve) => setTimeout(resolve, WAITS[tries]));
+  }
+};
+/** What to do about a download that failed: `missing` when GitHub answered that it isn't there. */
+const fix = (response, missing) => (response.unavailable ? "GitHub is unavailable. Fix: run this check again later" : `Fix: ${missing}`);
 /** The .json files in a folder of core's tree at a tag, by name. */
 /** The .json files in a vendored folder here. */
 const onDisk = (here) => (existsSync(join(root, here)) ? readdirSync(join(root, here)).filter((n) => n.endsWith(".json")).sort() : []);
 const listed = async (tag, dir) => {
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
-  const response = await fetch(`https://api.github.com/repos/${REPO}/contents/${dir}?ref=${tag}`, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  const response = await get(`https://api.github.com/repos/${REPO}/contents/${dir}?ref=${tag}`, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
   if (!response.ok) throw new Error(`listing ${dir} at ${tag}: ${response.status}`);
   return (await response.json()).filter((e) => e.type === "file" && e.name.endsWith(".json")).map((e) => e.name).sort();
 };
@@ -135,16 +150,16 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
     if (sha(bytes) !== sha256) problems.push(`${here}: differs from ${recorded.coreTag}'s ${from}. Vendored files are never edited. Fix: change core, release it, then update.`);
   }
   const url = `https://github.com/ourostack/ouro-ui-core/releases/download/${recorded.coreTag}/dist-manifest.json`;
-  const response = await fetch(url);
-  if (!response.ok) problems.push(`${url}: ${response.status}. Fix: is ${recorded.coreTag} released?`);
+  const response = await get(url);
+  if (!response.ok) problems.push(`${url}: ${response.status}. ${fix(response, `is ${recorded.coreTag} released?`)}`);
   else {
     const manifest = await response.json();
     for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) if (source !== "tag" && manifest.files[from] !== sha256) problems.push(`${here}: recorded hash isn't ${recorded.coreTag}'s ${from}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
   }
   for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) {
     if (source !== "tag") continue;
-    const at = await fetch(raw(recorded.coreTag, from));
-    if (!at.ok) problems.push(`${raw(recorded.coreTag, from)}: ${at.status}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
+    const at = await get(raw(recorded.coreTag, from));
+    if (!at.ok) problems.push(`${raw(recorded.coreTag, from)}: ${at.status}. ${fix(at, `node scripts/provenance.mjs update ${recorded.coreTag}`)}`);
     else if (sha(Buffer.from(await at.arrayBuffer())) !== sha256) problems.push(`${here}: recorded hash isn't ${from} at ${recorded.coreTag}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
   }
   for (const p of problems) console.error(`provenance: ${p}`);
