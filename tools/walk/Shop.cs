@@ -110,7 +110,11 @@ internal sealed class Shop : IDisposable
 
     private static bool IsLine(AutomationElement e) => e.Current.AutomationId == LineId;
 
-    private static ElementNotAvailableException Unread() => new("Ouro Shop's page couldn't be read");
+    private static ElementNotAvailableException Unread([System.Runtime.CompilerServices.CallerMemberName] string by = "")
+    {
+        Console.WriteLine($"UNREAD in {by}");
+        return new("Ouro Shop's page couldn't be read");
+    }
 
     /// <summary>What the events line says. It is never empty, so an empty one wasn't read either.</summary>
     public string Events() => InPage(LineId)!.Current.Name is { Length: > 0 } said ? said : throw Unread();
