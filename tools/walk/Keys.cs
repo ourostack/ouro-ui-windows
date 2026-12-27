@@ -142,6 +142,14 @@ internal sealed class Keys(string app)
             {
                 var found = Wait.For(() => Events().Any(e => e.N > before && e.Text == $"{at}: {what}") ? "" : null, wait);
                 got = string.Join("; ", Events().Where(e => e.N > before).Select(e => e.Text));
+                if (found is null)
+                {
+                    string Now() => $"focus {(Shop.Focused() is { } f ? $"{Shop.Role(f)}|{f.Current.Name}" : "nothing")}; menu {(shop.Find("MenuItem|Mute", scope) is null ? "shut" : "open")}; line {(Shop.ById(shop.Window, "case.events") is { } l ? l.Current.Name.Replace("\n", " / ") : "missing")}";
+                    got += $"[before {before}; {Now()}]";
+                    Hands.Press("Escape");
+                    Thread.Sleep(1000);
+                    got += $"[after Escape: {Now()}]";
+                }
                 return found is not null;
             }
             case "quiet":
