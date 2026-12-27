@@ -5,6 +5,8 @@
 // Usage: node tools/claims.mts <evidence dir>. Exit 1 when any claim fails or can't run.
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { nameProblems } from "../vendor/core/ouro-accessible-name.mts";
+import { SAME_TREE_SETTINGS, sameTreeProblems, type TreeNode } from "../vendor/core/ouro-same-tree.mts";
 import { wordsAsReported } from "./pixels.mts";
 
 const [dir] = process.argv.slice(2);
@@ -206,7 +208,125 @@ const NO_SCALE = ["select"];
 /** The components whose side-by-side parts stack at large text sizes. */
 const STACKS = ["card", "item", "description-list", "dialog", "sheet", "confirm-dialog"];
 
+// The cases page (samples/OuroShop/OuroShop.WinUI/SpecCases.cs), as tools/walk read it at the real window: each case's UI Automation tree and the
+// stops Tab and Shift+Tab made, in every theme and mode; and what the keys of tools/walk/keys.json did.
+interface Node { id: string; automationId: string; role: string; name: string; states: string[]; actions: string[]; focusable: boolean; children: Node[] }
+interface Stop { id: string; role: string; name: string; case: string | null; slot: string | null }
+interface Panel { tree: Node; focusOnOpening: Stop; forward: Stop[]; back: Stop[] }
+interface Reading { trees: Record<string, Node>; forward: Stop[]; back: Stop[]; panels: Record<string, Panel> }
+const readings = Object.fromEntries(await Promise.all(SAME_TREE_SETTINGS.map(async (s) => [s, await json(join(dir, `tree-${s}.json`))]))) as Record<string, Reading | null>;
+const BASE = SAME_TREE_SETTINGS[0];
+
+interface Scenario { component: string; says: string[]; cases?: Record<string, unknown>; events?: string[]; closes?: string[]; do?: string[]; walk?: boolean; tree?: boolean; unobserved?: string }
+const plan = (await json(new URL("./walk/keys.json", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")))?.scenarios as Scenario[];
+const pressed = (await json(join(dir, "keys.json"))) as { component: string; on: string; says: string[]; ok: boolean; steps: { step: string; got: string }[] }[] | null;
+
+const same = (a: Stop, b: Stop) => a.id === b.id;
+/** One case under one setting: its tree, and the stops Tab makes in it, from the one focus starts on, and Shift+Tab, turned to start there too. */
+const reading = (setting: string, component: string, id: string): { tree: Node; stops: Stop[]; back: Stop[] } | undefined => {
+  const all = readings[setting];
+  const at = `case.${component}.${id}`;
+  const panel = all?.panels[`${component}.${id}`];
+  if (panel) {
+    // A panel keeps focus inside, so its order is a ring: read it from the control that takes focus when it opens, or, when the panel itself does, from the first.
+    const from = panel.forward.findIndex((s) => same(s, panel.focusOnOpening));
+    const stops = from > 0 ? [...panel.forward.slice(from), ...panel.forward.slice(0, from)] : panel.forward;
+    const round = [...panel.back].reverse();
+    const turn = round.findIndex((s) => stops[0] && same(s, stops[0]));
+    return { tree: panel.tree, stops, back: turn > 0 ? [...round.slice(turn), ...round.slice(0, turn)] : round };
+  }
+  const tree = all?.trees[at];
+  return all && tree ? { tree, stops: all.forward.filter((s) => s.case === at), back: all.back.filter((s) => s.case === at).reverse() } : undefined;
+};
+const under = (node: Node): Node[] => [node, ...node.children.flatMap(under)];
+/** What a role in a spec is to UI Automation here: a tab, a navigation row and a sortable header are pressed like buttons, and a switch is a Button that toggles. */
+const ROLES: Record<string, string[]> = { button: ["Button", "TabItem", "ListItem", "HeaderItem", "ComboBox"], checkbox: ["CheckBox", "Button"], textbox: ["Edit"], listitem: ["ListItem"] };
+const said = (s: Stop) => (s.slot ? `[${s.slot}]` : `${s.role} "${s.name}"`);
+/** The cases of a component a check reads: the one in scope while a case is judged, or all of them. */
+const casesOf = (kind: string) => (specs.find((s: any) => s.name === kind).cases as any[]).filter((c) => scope === undefined || scope === `gallery.${kind}.${c.id}`);
+const ran = (kind: string) => (pressed ?? []).filter((r) => r.component === kind && (scope === undefined || scope === `gallery.${kind}.${r.on}`));
+const failedAt = (r: { on: string; steps: { step: string; got: string }[] }) => `${r.on} at "${r.steps.at(-1)?.step}": ${r.steps.at(-1)?.got || "nothing"}`;
+/** The ways each component's panel, list or menu closes, each of which has to give focus back. */
+const CLOSES: Record<string, string[]> = {
+  dialog: ["Escape", "button", "outside", "replaced"],
+  sheet: ["Escape", "button", "outside", "left", "replaced"],
+  "confirm-dialog": ["Escape", "button", "choice", "replaced"],
+  select: ["Escape", "choice", "outside"],
+  "swipe-actions": ["Escape", "choice", "outside", "replaced"],
+  reorderable: ["Escape", "choice", "outside"],
+  "conversation-list": ["Escape", "choice", "outside", "replaced"],
+};
+/** The scenarios of the plan that have run for a component, each with its record; a planned case with no record failed to run. */
+const done = (kind: string, of: (s: Scenario) => boolean) =>
+  plan.filter((s) => s.component === kind && s.do && of(s)).flatMap((s) => Object.keys(s.cases!).filter((on) => scope === undefined || scope === `gallery.${kind}.${on}`).map((on) => ({ s, on, r: ran(kind).find((r) => r.on === on && JSON.stringify(r.says) === JSON.stringify(s.says) && r.steps.length > 0) })));
+/** The elements a person or an agent uses or looks at, which need a name. */
+const NAMED = ["Button", "CheckBox", "ComboBox", "Edit", "HeaderItem", "Hyperlink", "Image", "ListItem", "MenuItem", "TabItem"];
+/** The words a component shows on its own control, from its case's props. */
+const WORDS: Record<string, (p: any) => string | undefined> = {
+  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
+  field: (p) => p.label, dialog: (p) => (p.hideTitle ? undefined : p.title), sheet: (p) => p.title, "confirm-dialog": (p) => p.title,
+};
+const asTree = (node: Node, stops: Stop[]): TreeNode => {
+  const at = stops.findIndex((s) => s.id === node.id);
+  return { role: node.role, name: node.name, states: [...node.states, ...(node.focusable ? ["focusable"] : [])], actions: node.actions, ...(at >= 0 ? { focus: at + 1 } : {}), children: node.children.map((n) => asTree(n, stops)) };
+};
+
 const checks: Record<string, (kind: string) => Result> = {
+  "focus.order": (kind) => all(casesOf(kind).map((c) => {
+    const r = reading(BASE, kind, c.id);
+    if (!r) return { ok: false, why: `${c.id} wasn't read` };
+    const want = c.focusOrder as { role?: string; name?: string; slot?: string }[];
+    const ordered = r.stops.length === want.length && want.every((w, i) => (w.slot ? r.stops[i]!.slot === w.slot : !r.stops[i]!.slot && r.stops[i]!.name === w.name && ROLES[w.role!]!.includes(r.stops[i]!.role)));
+    const back = r.back.length === r.stops.length && r.back.every((s, i) => same(s, r.stops[i]!));
+    const places = r.stops.map((s) => under(r.tree).findIndex((n) => n.id === s.id));
+    // The order a screen reader reads: a panel's first stop is where focus starts, and the rest follow it.
+    const read = places.every((p, i) => p >= 0 && (i === 0 || p > places[i - 1]!));
+    return { ok: ordered && back && read, why: `${c.id}: Tab stops at ${r.stops.map(said).join(", ") || "nothing"}${back ? "" : `; Shift+Tab, read forwards, at ${r.back.map(said).join(", ") || "nothing"}`}${read ? "" : "; not in the order a screen reader reads"}` };
+  }), `${kind} cases whose stops, by Tab and back by Shift+Tab, are the spec's focusOrder`),
+  "focus.returns": (kind) => {
+    const runs = done(kind, (s) => Boolean(s.closes));
+    const missing = scope === undefined ? CLOSES[kind]!.filter((w) => !runs.some((x) => x.s.closes!.includes(w))) : [];
+    return all([...runs.map(({ s, on, r }) => ({ ok: r?.ok === true, why: r ? failedAt(r) : `${on}, closed by ${s.closes!.join(", ")}, wasn't run` })), ...missing.map((w) => ({ ok: false, why: `nothing closes it by ${w}` }))],
+      `${kind} runs that opened it from the keyboard and closed it (${CLOSES[kind]!.join(", ")}) with focus back where it belongs`);
+  },
+  "keyboard.operable": (kind) => {
+    const spec = specs.find((s: any) => s.name === kind);
+    const mine = plan.filter((s) => s.component === kind);
+    const runs = done(kind, () => true);
+    const unseen = mine.filter((s) => s.unobserved);
+    const problems: string[] = [];
+    if (scope === undefined) {
+      // Every word of the spec's keyboard line is shown by a scenario, by the walk or by the tree, or says why it isn't.
+      const left = mine.flatMap((s) => s.says).reduce((text, q) => text.replaceAll(q, " "), String(spec.accessibility.keyboard));
+      if (/[\p{L}\p{N}]/u.test(left)) problems.push(`nothing shows "${left.trim()}"`);
+      for (const q of mine.flatMap((s) => s.says)) if (!spec.accessibility.keyboard.includes(q)) problems.push(`the spec no longer says "${q}"`);
+      for (const e of spec.events as { name: string }[]) if (!mine.some((s) => s.events?.includes(e.name))) problems.push(`no key raises ${e.name}`);
+      for (const c of spec.cases as any[]) if (c.focusOrder.length > 0 && !runs.some((x) => x.on === c.id)) problems.push(`no key is pressed on ${c.id}`);
+      if (mine.some((s) => s.walk)) { const w = checks["focus.order"]!(kind); if (w.ok !== true) problems.push(`the Tab walk: ${w.detail}`); }
+      if (mine.some((s) => s.tree)) for (const c of spec.cases as any[]) {
+        const want = (c.agent.children ?? []).filter((n: any) => n.role === "listitem").map((n: any) => n.name);
+        const tree = reading(BASE, kind, c.id)?.tree;
+        const got = tree ? under(tree).filter((n) => n.role === "ListItem").map((n) => n.name) : [];
+        if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${c.id} reads ${got.join("; ") || "nothing"}, not ${want.join("; ")}`);
+      }
+    }
+    const r = all([...runs.map(({ on, r }) => ({ ok: r?.ok === true, why: r ? failedAt(r) : `${on} wasn't run` })), ...problems.map((why) => ({ ok: false, why }))], `${kind} runs of the spec's keys at the real window`);
+    return scope === undefined && unseen.length ? { ...r, detail: `${r.detail}. Not observed: ${unseen.map((s) => `${s.says.length ? `"${s.says.join('", "')}"` : s.events!.join(", ")} (${s.unobserved})`).join("; ")}` } : r;
+  },
+  "name.well-formed": (kind) => all(casesOf(kind).flatMap((c) => {
+    const r = reading(BASE, kind, c.id);
+    if (!r) return [{ ok: false, why: `${c.id} wasn't read` }];
+    const nodes = under(r.tree).filter((n) => n.automationId !== `case.${kind}.${c.id}` || n.name);
+    const words = WORDS[kind]?.(c.props);
+    const shows = words === undefined ? [] : [{ ok: nodes.some((n) => n.name && nameProblems(n.name, words).length === 0), why: `${c.id}: nothing is named with the words it shows, "${words}"` }];
+    return [...shows, ...nodes.filter((n) => n.name || NAMED.includes(n.role)).map((n) => { const p = nameProblems(n.name); return { ok: p.length === 0, why: `${c.id}: ${n.role} "${n.name}" ${p.join(", ")}` }; })];
+  }), `names in ${kind} cases that a screen reader can say, with the words the control shows`),
+  "theme.same-tree": (kind) => all(casesOf(kind).map((c) => {
+    const trees = Object.fromEntries(SAME_TREE_SETTINGS.flatMap((s) => { const r = reading(s, kind, c.id); return r ? [[s, [asTree(r.tree, r.stops)]]] : []; }));
+    const problems = sameTreeProblems(trees);
+    return { ok: problems.length === 0, why: `${c.id}: ${problems.slice(0, 2).join(" ")}` };
+  }), `${kind} cases with one tree under all ${SAME_TREE_SETTINGS.length} themes and modes`),
+
   "name.spoken": (kind) => all(of("light", kind).map((x) => ({ ok: spoken[kind]!(x), why: `${key(x)}: ${x.e.controlType} "${x.e.name}" focusable ${x.e.isKeyboardFocusable} help "${x.e.helpText ?? ""}"` })), `${kind}s named and typed as the spec says`),
   "dismiss.reachable": (kind) => all(of("light", kind).map((x) => { const b = named(x.page, x.e, x.r.close); return { ok: Boolean(b) && b.isKeyboardFocusable, why: `${key(x)}: close "${x.r.close}" ${b ? `found, focusable ${b.isKeyboardFocusable}` : "not found inside it"}` }; }), `${kind}s with a named Close button a screen reader reaches`),
   "target.touch": (kind) => PANELS.includes(kind)
