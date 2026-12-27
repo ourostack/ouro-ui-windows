@@ -102,6 +102,7 @@ internal sealed class SpecCases
         Case("badge", "solid-count", new OuroBadge { Text = "3", Tone = OuroTone.Destructive, HorizontalAlignment = HorizontalAlignment.Left });
         var pantry = new StackPanel { Spacing = 8, Children = { Text("Flour, rice, black beans."), Slot("content", "See everything") } };
         Case("card", "titled-with-action", new OuroCard { Title = "Pantry", Description = "What you have on hand", Action = new OuroButton { Label = "Edit", Tone = OuroTone.Secondary, Variant = OuroVariant.Outline }, Content = pantry });
+        Case("page-header", "recipe", new OuroPageHeader { Title = "Lemon orzo with peas", Eyebrow = "Weeknight", Description = "Bright, quick and made in one pot.", Actions = new[] { new OuroButton { Label = "Cook" } } });
         Case("separator", "or", new OuroSeparator { Label = "or" });
         Case("description-list", "recipe", new OuroDescriptionList { Items = new OuroDescriptionItem[] { new("Prep time", "20 minutes"), new("Serves", "6") } });
         var ribs = new OuroItem { Title = "Braised short ribs", Description = "3 hours, serves six", MediaSize = OuroMediaSize.Icon, Media = new FontIcon { Glyph = "\uECAD", FontSize = 18 }, Actions = new OuroBadge { Text = "New" } };

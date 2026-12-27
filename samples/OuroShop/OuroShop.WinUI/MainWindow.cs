@@ -287,7 +287,7 @@ public sealed class MainWindow : Window
         return Id(new OuroCard { Title = "Fields and lists", Description = "TextField, Checkbox, Separator, DescriptionList, Tabs and TabBar", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = grid }, "card.fields");
     }
 
-    /// <summary>The gallery's third page: Sidebar, open and as a rail, in core's spec cases.</summary>
+    /// <summary>The gallery's third page: Sidebar, open and as a rail, and PageHeader, in core's spec cases.</summary>
     private static OuroCard Navigation()
     {
         T Id<T>(T e, string id) where T : FrameworkElement
@@ -314,11 +314,13 @@ public sealed class MainWindow : Window
             Header = new TextBlock { Text = "Spoonjoy", FontSize = 18 },
             Sections = new OuroSidebarSection[] { new("", new OuroSidebarItem[] { new("Recipes", "\uE8F1"), new("Cookbooks", "\uE82D") }) },
         }, "gallery.sidebar.collapsed-rail");
+        var header = Id(new OuroPageHeader { Title = "Lemon orzo with peas", Eyebrow = "Weeknight", Description = "Bright, quick and made in one pot.", Actions = new[] { new OuroButton { Label = "Cook" } } }, "gallery.page-header.recipe");
         var row = Row(32);
         row.VerticalAlignment = VerticalAlignment.Top;
         row.Children.Add(open);
         row.Children.Add(rail);
-        return Id(new OuroCard { Title = "Navigation", Description = "Sidebar, open and as a rail", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = row }, "card.nav");
+        // The header has the card's full width, so its action is beside the title.
+        return Id(new OuroCard { Title = "Navigation", Description = "Sidebar, open and as a rail, and PageHeader", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = Column(24, header, row) }, "card.nav");
     }
 
     /// <summary>The gallery's lists page: ItemGroup, in core's spec cases.</summary>

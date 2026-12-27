@@ -4,7 +4,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Windows;
@@ -57,19 +56,11 @@ internal static class JourneyPage
         return row;
     }
 
-    /// <summary>The kit has no page header yet, so this is an app's own: a heading in core's sizes, and its actions under it, as web puts them at this width.</summary>
-    private static StackPanel Header(JsonNode part, Action add)
+    private static OuroPageHeader Header(JsonNode part, Action add)
     {
         var props = part["props"]!;
-        var title = new TextBlock { Text = (string)props["title"]!, FontSize = 30, LineHeight = 36, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        AutomationProperties.SetHeadingLevel(title, (string?)props["level"] == "h2" ? AutomationHeadingLevel.Level2 : AutomationHeadingLevel.Level1);
-        var header = new StackPanel { Spacing = 16, Children = { title } };
-        foreach (var action in part["slots"]!["actions"]!.AsArray())
-        {
-            var button = new OuroButton { Label = (string)action!["props"]!["label"]!, HorizontalAlignment = HorizontalAlignment.Left };
-            button.Click += (_, _) => add();
-            header.Children.Add(button);
-        }
-        return header;
+        var actions = part["slots"]!["actions"]!.AsArray().Select(a => new OuroButton { Label = (string)a!["props"]!["label"]! }).ToArray();
+        foreach (var button in actions) button.Click += (_, _) => add();
+        return new OuroPageHeader { Title = (string)props["title"]!, Level = (string?)props["level"] == "h2" ? OuroHeadingLevel.H2 : OuroHeadingLevel.H1, Actions = actions };
     }
 }
