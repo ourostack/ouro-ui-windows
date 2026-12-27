@@ -84,7 +84,12 @@ public sealed partial class OuroItemGroup : Control
     protected override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
+        root?.Children.Clear();
         root = GetTemplateChild("Root") as StackPanel;
+        if (root is null) return;
+        root.Children.Add(heading);
+        root.Children.Add(frame);
+        root.Children.Add(message);
         Build();
     }
 
@@ -100,27 +105,38 @@ public sealed partial class OuroItemGroup : Control
     private void Build()
     {
         if (root is null) return;
-        // The row that holds focus now, so focus stays in the list through the rebuild: on the same control when it is still a row, else on
+        // The row that holds focus now, so focus stays in the list through a change: on the same control when it is still a row, else on
         // the row that took its place.
         var focused = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as Control;
         var at = focused is null ? -1 : wrapped.FindIndex(r => Holds(r, focused));
-        rows.Children.Clear();
-        wrapped.Clear();
+        // An item that stays keeps its row on the page, and only what is new, gone or moved changes.
+        foreach (var gone in wrapped.Where(r => !items.Contains(r.Item)).ToList())
+        {
+            wrapped.Remove(gone);
+            rows.Children.Remove(gone);
+            gone.Children.Clear();
+        }
         foreach (var (item, i) in items.Select((item, i) => (item, i)))
         {
-            if (item.Parent is Panel old) old.Children.Remove(item);
-            var row = new OuroItemGroupRow { Item = item, Index = i, Count = items.Count, Ordered = ordered };
-            row.Children.Add(item);
-            wrapped.Add(row);
-            rows.Children.Add(row);
+            var row = wrapped.Find(r => ReferenceEquals(r.Item, item));
+            if (row is null)
+            {
+                if (item.Parent is Panel old) old.Children.Remove(item);
+                row = new OuroItemGroupRow { Item = item };
+                row.Children.Add(item);
+            }
+            (row.Index, row.Count, row.Ordered) = (i, items.Count, ordered);
+            if (i < wrapped.Count && ReferenceEquals(wrapped[i], row)) continue;
+            if (wrapped.Remove(row)) rows.Children.Remove(row);
+            wrapped.Insert(i, row);
+            rows.Children.Insert(i, row);
         }
-        root.Children.Clear();
-        root.Children.Add(heading);
-        root.Children.Add(frame);
-        root.Children.Add(message);
         Refresh();
         if (at < 0) return;
-        if (focused is not null && items.Any(it => Holds(it, focused))) focused.Focus(FocusState.Keyboard);
+        if (focused is not null && items.Any(it => Holds(it, focused)))
+        {
+            if (!ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focused)) focused.Focus(FocusState.Keyboard);
+        }
         else if (OuroListRules.FocusAfterRemoval(at, wrapped.Count) is var next and >= 0)
             (FocusManager.FindFirstFocusableElement(wrapped[next]) as Control)?.Focus(FocusState.Keyboard);
     }

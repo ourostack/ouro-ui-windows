@@ -20,7 +20,8 @@ internal static class JourneyPage
         // The list a button on the page adds to.
         OuroItemGroup? list = null;
         // Web's page: 16 around it, and 24 between its header and its list.
-        var column = new StackPanel { Spacing = 24, Padding = new Thickness(16) };
+        // Its own background, so UI Automation gives the frame the size of the screen and not of what is on it.
+        var column = new StackPanel { Background = background, Spacing = 24, Padding = new Thickness(16) };
         foreach (var part in screen["content"]!.AsArray())
             column.Children.Add((string?)part!["component"] switch
             {
