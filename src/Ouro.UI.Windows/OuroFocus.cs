@@ -47,17 +47,22 @@ internal sealed class OuroFocus
 
     /// <summary>
     /// Says where Tab and Shift+Tab land in a list that is one stop: on what <paramref name="stop"/> gives for the way focus is going, or where WinUI puts it when that is null.
+    /// A list whose row can't take focus yet gives <paramref name="unbuilt"/>: focus stays where it is, and that lays the row out and focuses it.
     /// </summary>
     /// <remarks>
     /// WinUI's ListView sends that focus to the row that had it last and marks the event handled, and every change of target raises the event again. A handler that doesn't
     /// hear handled events is heard only every other time: it and the ListView then send focus back and forth until the stack runs out and the app is gone (#109).
     /// This one hears them all, after the ListView, so its target is the same each time and the second time changes nothing.
     /// </remarks>
-    internal static void EnterAt(ListViewBase list, Func<FocusNavigationDirection, Control?> stop) =>
+    internal static void EnterAt(ListViewBase list, Func<FocusNavigationDirection, Control?> stop, Action? unbuilt = null) =>
         list.AddHandler(UIElement.GettingFocusEvent, new TypedEventHandler<UIElement, GettingFocusEventArgs>((_, e) =>
         {
             if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous) || Holds(list, e.OldFocusedElement)) return;
-            if (stop(e.Direction) is { } target && !ReferenceEquals(target, e.NewFocusedElement)) e.TrySetNewFocusedElement(target);
+            if (stop(e.Direction) is { } target)
+            {
+                if (!ReferenceEquals(target, e.NewFocusedElement)) e.TrySetNewFocusedElement(target);
+            }
+            else if (unbuilt is not null && e.TryCancel()) unbuilt();
         }), true);
 
     internal static Control? First(UIElement element) =>
