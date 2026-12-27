@@ -354,7 +354,7 @@ public sealed partial class OuroConversationList : Control
         var icon = new FontIcon { Glyph = "\uE712", FontSize = 20, FontFamily = new FontFamily("Segoe Fluent Icons"), IsTextScaleFactorEnabled = false };
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
-        AutomationProperties.SetName(button, name);
+        OuroNames.Set(button, name);
         return button;
     }
 

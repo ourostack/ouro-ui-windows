@@ -212,7 +212,7 @@ public sealed partial class OuroSwipeActions : Control
         MinHeight = MenuTarget;
         button.Background = OuroUI.Brush(0);
         button.Foreground = OuroUI.Brush(p.Muted);
-        AutomationProperties.SetName(button, ButtonName);
+        OuroNames.Set(button, ButtonName);
         var words = FirstText(content);
         OuroUI.Report(this, "", "swipe-actions",
             ("action", OuroPaint.Hex(primary.Label)), ("actionFill", OuroPaint.Hex(primary.Fill)), ("menu", OuroPaint.Hex(p.Muted)), ("behind", OuroPaint.Hex(p.Behind)),

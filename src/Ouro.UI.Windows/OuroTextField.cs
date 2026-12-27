@@ -304,7 +304,7 @@ public sealed partial class OuroTextField : Control
         button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         button.Width = button.Height = size;
         if (button.Content is FontIcon icon) icon.Foreground = OuroUI.Brush(colour);
-        AutomationProperties.SetName(button, name);
+        OuroNames.Set(button, name);
     }
 
     private static void Show(TextBlock? block, string text, uint colour)

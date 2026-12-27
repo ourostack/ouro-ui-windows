@@ -363,7 +363,7 @@ public sealed partial class OuroReorderable : Control
             handle.Foreground = OuroUI.Brush(p.Muted);
             foreach (var key in new[] { "ButtonBackground", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" }) handle.Resources[key] = OuroUI.Brush(0);
             foreach (var key in new[] { "ButtonForegroundPointerOver", "ButtonForegroundPressed" }) handle.Resources[key] = OuroUI.Brush(p.Muted);
-            AutomationProperties.SetName(handle, OuroListRules.HandleName(source.Label, reason));
+            OuroNames.Set(handle, OuroListRules.HandleName(source.Label, reason));
             if (row.Children[0] is TextBlock words) words.Foreground = OuroUI.Brush(p.Text);
         }
         var firstWords = list.Items.OfType<Grid>().FirstOrDefault() is { } first ? FirstText(first.Children[0]) : null;

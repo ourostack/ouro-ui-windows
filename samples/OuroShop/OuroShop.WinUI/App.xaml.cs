@@ -31,6 +31,7 @@ public partial class App : Application
         if (theme == "dark") RequestedTheme = ApplicationTheme.Dark;
         else if (theme == "light") RequestedTheme = ApplicationTheme.Light;
         if (Arg("--ouro-theme") is { } look) OuroUI.Theme = OuroTokens.Theme(Enum.Parse<OuroThemeName>(look, ignoreCase: true));
+        OuroUI.ChecksNames = true;
         OuroUI.SelfReport = Args.Contains("--self-report");
         InitializeComponent();
     }
