@@ -257,6 +257,12 @@ internal sealed class SpecCases
             Label = "Work", SelectedId = "2",
             Rows = new[] { new OuroConversationRow("1", "Mia", "Tue", "The oven is fixed"), new OuroConversationRow("2", "Noor", "Tue", "See you there"), new OuroConversationRow("3", "Theo", "Mon", "Two crates of lemons"), OuroConversationRow.Section("old", "Older"), new OuroConversationRow("4", "Ines", "May", "Thanks") },
         }));
+        // Long enough that the first row isn't built while the last one shows.
+        Extra("conversation-list", "long", Chats("long", new()
+        {
+            Label = "Everyone", SelectedId = "1", Height = 320,
+            Rows = Enumerable.Range(1, 500).Select(n => new OuroConversationRow($"{n}", $"Guest {n}", "Mon", "See you there")).ToList(),
+        }));
     }
 
     private void Chat()

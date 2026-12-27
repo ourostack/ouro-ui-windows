@@ -121,8 +121,11 @@ public sealed partial class OuroConversationList : Control
                 more.Focus(FocusState.Keyboard);
             }
         };
-        // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last.
-        OuroFocus.EnterAt(list, _ => (Current ?? shown.FirstOrDefault()) is { } row ? list.ContainerFromItem(row) as ListViewItem : null);
+        // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last. In a long list that row may be too far away to be built.
+        OuroFocus.EnterAt(list, _ => Entry is { } row ? list.ContainerFromItem(row) as ListViewItem : null, () =>
+        {
+            if (Entry is { } row) FocusRow(row);
+        });
         // Shift+F10, the Menu key or a right click on a row, or on its more button.
         list.ContextRequested += (_, e) =>
         {
@@ -222,6 +225,8 @@ public sealed partial class OuroConversationList : Control
 
     private OuroConversationRow? Current => shown.FirstOrDefault(r => !r.IsSection && r.Id == selectedId);
 
+    private OuroConversationRow? Entry => Current ?? shown.FirstOrDefault();
+
     private bool IsOpen(OuroConversationRow row) => !closed.Contains(row.Id);
 
     private OuroConversationRow? FocusedRow() => XamlRoot is null ? null : RowOf(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
@@ -306,12 +311,13 @@ public sealed partial class OuroConversationList : Control
             ? $"{row.Title}, {(IsOpen(row) ? "expanded" : "collapsed")}"
             : OuroListRules.ConversationName(row.Title, row.Unread, unreadLabel, row.Time, row.Preview, row.Id == selectedId));
 
-    // A rebuilt list keeps focus: the row that had it takes it again, or when it left, the one that took its place.
+    // Focuses a row, building it first when it is out of view. A rebuilt list keeps focus this way: the row that had it takes it again, or when it left, the one that took its place.
     private void FocusRow(OuroConversationRow row)
     {
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             list.ScrollIntoView(row);
+            list.UpdateLayout();
             (list.ContainerFromItem(row) as Control)?.Focus(FocusState.Keyboard);
         });
     }
