@@ -151,7 +151,7 @@ internal sealed class Keys(string app)
             case "says":
             {
                 var found = Wait.For(() => shop.Said.Contains(what) ? "" : null, wait);
-                got = string.Join("; ", shop.Said);
+                got = shop.Said.Count > 0 ? string.Join("; ", shop.Said) : $"nothing, while {shop.Heard} focus changes were heard";
                 return found is not null;
             }
             default:

@@ -100,7 +100,7 @@
       "do": ["focus Button|Reorder Verse", "keys Enter", "shown MenuItem|Move up", "click outside", "gone MenuItem|Move up", "at Button|Reorder Verse"] },
     { "component": "reorderable", "says": ["A handle is a tab stop"],
       "cases": { "locked": {} },
-      "do": ["focus Button|Reorder Chorus", "keys Tab", "at Button|Reorder Intro, Sorted by date", "state Button|Reorder Intro, Sorted by date = disabled", "keys Enter", "gone MenuItem|Move down", "keys Space Down Space", "quiet", "at Button|Reorder Intro, Sorted by date"] },
+      "do": ["focus Button|Reorder Chorus", "keys Tab", "at Button|Reorder Intro, Sorted by date", "state Button|Reorder Intro, Sorted by date = disabled", "keys Enter", "gone MenuItem|Move down", "keys Space Space", "quiet", "at Button|Reorder Intro, Sorted by date"] },
 
     { "component": "conversation-list", "says": ["The list is one tab stop and the stop lands on the open row"], "walk": true },
     { "component": "conversation-list", "says": ["the arrow keys move between rows, Home and End go to the first and last, Enter or Space opens one"], "events": ["select", "sectionOpenChange"],

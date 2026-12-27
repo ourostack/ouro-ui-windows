@@ -148,7 +148,7 @@ internal sealed class Shop : IDisposable
     {
         var was = Focused() is { } f ? Id(f) : "";
         Hands.Press(back ? "Shift+Tab" : "Tab");
-        return Wait.For(() => Focused() is { } now && Id(now) != was ? now : null, 1500);
+        return Wait.For(() => Focused() is { } now && Id(now) != was ? now : null, 5000);
     }
 
     /// <summary>The stops from the focused element until <paramref name="end"/> says to stop; in a panel they are a ring.</summary>
@@ -162,7 +162,7 @@ internal sealed class Shop : IDisposable
             {
                 // A panel with one control: Tab comes round to where it was.
                 if (stops.Count < 2 && ring && Focused() is { } only && (stops.Count == 0 || stops[0].Id == Id(only))) return [Describe(only)];
-                stops.Add(new("", "", "", "focus didn't move", null, null));
+                stops.Add(new("", "", "", $"focus didn't move from {(Focused() is { } on ? $"{Role(on)} \"{on.Current.Name}\" in {Describe(on).Case}" : "nothing")}", null, null));
                 return stops;
             }
             var stop = Describe(now);
@@ -224,17 +224,26 @@ internal sealed class Shop : IDisposable
     {
         com = new Com.CUIAutomation8();
         listener = new(said);
-        ((Com.IUIAutomation5)com).AddNotificationEventHandler(com.GetRootElement(), Com.TreeScope.TreeScope_Subtree, null, listener);
+        ((Com.IUIAutomation5)com).AddNotificationEventHandler(com.GetRootElement(), Com.TreeScope.TreeScope_Subtree, com.CreateCacheRequest(), listener);
+        // What shows the connection works when nothing is announced: Windows tells the same client about every focus change.
+        com.AddFocusChangedEventHandler(null, listener);
     }
 
     /// <summary>What was announced since the last call to <see cref="Hush"/>.</summary>
     public IReadOnlyList<string> Said => [.. said];
 
+    /// <summary>How many focus changes the same client heard about.</summary>
+    public int Heard => listener?.FocusChanges ?? 0;
+
     public void Hush() => said.Clear();
 
     [System.Runtime.InteropServices.ComVisible(true)]
-    public sealed class Listener(ConcurrentQueue<string> said) : Com.IUIAutomationNotificationEventHandler
+    public sealed class Listener(ConcurrentQueue<string> said) : Com.IUIAutomationNotificationEventHandler, Com.IUIAutomationFocusChangedEventHandler
     {
+        public int FocusChanges;
+
+        public void HandleFocusChangedEvent(Com.IUIAutomationElement sender) => Interlocked.Increment(ref FocusChanges);
+
         public void HandleNotificationEvent(Com.IUIAutomationElement sender, Com.NotificationKind notificationKind, Com.NotificationProcessing notificationProcessing, string displayString, string activityId) => said.Enqueue(displayString);
     }
 

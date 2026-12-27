@@ -184,11 +184,21 @@ public sealed partial class OuroReorderable : Control
     private void FocusHandle(string id)
     {
         moving++;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        void Land(int tries) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (parts.TryGetValue(id, out var part)) part.Handle.Focus(FocusState.Keyboard);
+            if (parts.TryGetValue(id, out var part))
+            {
+                list.UpdateLayout();
+                // The list may not have made the row's container yet, and then the handle can't take focus; ten passes is far more than it has needed.
+                if (!part.Handle.Focus(FocusState.Keyboard) && tries > 1)
+                {
+                    Land(tries - 1);
+                    return;
+                }
+            }
             moving--;
         });
+        Land(10);
     }
 
     private void Place(string id, int to, bool raise)
@@ -262,6 +272,8 @@ public sealed partial class OuroReorderable : Control
     private MenuFlyout Menu(string id)
     {
         var menu = new MenuFlyout();
+        // However it closes (a move, Escape or a press outside), focus is back on the row's handle, wherever the row went.
+        menu.Closed += (_, _) => FocusHandle(id);
         var at = list.Items.IndexOf(parts[id].Row);
         foreach (var (text, move) in new[] { ("Move up", OuroMove.Up), ("Move down", OuroMove.Down), ("Move to top", OuroMove.Top), ("Move to bottom", OuroMove.Bottom) })
         {
