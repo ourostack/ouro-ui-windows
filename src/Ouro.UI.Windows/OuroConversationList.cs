@@ -121,8 +121,8 @@ public sealed partial class OuroConversationList : Control
                 more.Focus(FocusState.Keyboard);
             }
         };
-        // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last. In a long list that row may be too far away to be built.
-        OuroFocus.EnterAt(list, _ => Entry is { } row ? list.ContainerFromItem(row) as ListViewItem : null, () =>
+        // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last. In a long list that row may be out of WinUI's reach.
+        OuroFocus.EnterAt(list, _ => Entry is { } row && InReach(row) ? list.ContainerFromItem(row) as ListViewItem : null, () =>
         {
             if (Entry is { } row) FocusRow(row);
         });
@@ -133,8 +133,6 @@ public sealed partial class OuroConversationList : Control
             e.Handled = true;
             Menu(row, e.TryGetPosition(list, out var at) ? at : null);
         };
-        list.LostFocus += (_, e) => OuroFocus.Say($"lost {OuroFocus.Name(e.OriginalSource as DependencyObject)}");
-        list.GotFocus += (_, e) => OuroFocus.Say($"got {OuroFocus.Name(e.OriginalSource as DependencyObject)}");
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
     }
@@ -229,6 +227,10 @@ public sealed partial class OuroConversationList : Control
 
     private OuroConversationRow? Entry => Current ?? shown.FirstOrDefault();
 
+    // Whether a row is laid out, in view or near it. The panel drops a row that isn't, or, when it is the open one, keeps it parked far off the page, where it
+    // can't take focus: WinUI then drops the move and Tab does nothing (#110).
+    private bool InReach(OuroConversationRow row) => list.ItemsPanelRoot is not ItemsStackPanel panel || (shown.IndexOf(row) is var at && at >= panel.FirstCacheIndex && at <= panel.LastCacheIndex);
+
     private bool IsOpen(OuroConversationRow row) => !closed.Contains(row.Id);
 
     private OuroConversationRow? FocusedRow() => XamlRoot is null ? null : RowOf(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
@@ -313,15 +315,14 @@ public sealed partial class OuroConversationList : Control
             ? $"{row.Title}, {(IsOpen(row) ? "expanded" : "collapsed")}"
             : OuroListRules.ConversationName(row.Title, row.Unread, unreadLabel, row.Time, row.Preview, row.Id == selectedId));
 
-    // Focuses a row, building it first when it is out of view. A rebuilt list keeps focus this way: the row that had it takes it again, or when it left, the one that took its place.
+    // Focuses a row, laying it out first when it is out of reach. A rebuilt list keeps focus this way: the row that had it takes it again, or when it left, the one that took its place.
     private void FocusRow(OuroConversationRow row)
     {
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             list.ScrollIntoView(row);
             list.UpdateLayout();
-            var got = list.ContainerFromItem(row) as Control;
-            OuroFocus.Say($"row {OuroFocus.Name(got)} focus={got?.Focus(FocusState.Keyboard)}");
+            (list.ContainerFromItem(row) as Control)?.Focus(FocusState.Keyboard);
         });
     }
 

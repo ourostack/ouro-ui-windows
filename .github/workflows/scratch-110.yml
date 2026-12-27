@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kit: [after]
+        kit: [before, after]
         n: [1]
     defaults:
       run:
@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 0
       - name: The kit without this change
         if: matrix.kit == 'before'
-        run: git checkout e2e86c5 -- src
+        run: git checkout c6784a6 -- src
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
