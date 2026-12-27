@@ -76,31 +76,34 @@ const TREE_DIRS = {
 };
 const REPO = "ourostack/ouro-ui-core";
 const gh = (args) => execFileSync("gh", args, { maxBuffer: 64 * 1024 * 1024 });
-const raw = (tag, from) => `https://raw.githubusercontent.com/${REPO}/${tag}/${from}`;
 const WAITS = [1000, 4000, 10000];
-let down = false;
-/** Fetches a URL, trying again when GitHub is briefly unavailable (429, 5xx or a dropped connection). Any other answer, such as 404, comes back at once. Once one URL has used every try, the rest get one each, so an outage fails quickly. */
+/** Fetches a URL, trying again when GitHub is briefly unavailable (429, 5xx or a dropped connection). Any other answer, such as 404, comes back at once. */
 const get = async (url, options) => {
   for (let tries = 0; ; tries++) {
     const response = await fetch(url, options).catch((error) => ({ ok: false, status: error.cause?.code ?? error.message, dropped: true }));
     response.unavailable = !!response.dropped || response.status === 429 || response.status >= 500;
-    if (!response.unavailable) return response;
-    if (tries === WAITS.length) down = true;
-    if (down) return response;
+    if (!response.unavailable || tries === WAITS.length) return response;
     await new Promise((resolve) => setTimeout(resolve, WAITS[tries]));
   }
 };
 /** What to do about a download that failed: `missing` when GitHub answered that it isn't there. */
 const fix = (response, missing) => (response.unavailable ? "GitHub is unavailable. Fix: run this check again later" : `Fix: ${missing}`);
-/** The .json files in a folder of core's tree at a tag, by name. */
 /** The .json files in a vendored folder here. */
 const onDisk = (here) => (existsSync(join(root, here)) ? readdirSync(join(root, here)).filter((n) => n.endsWith(".json")).sort() : []);
-const listed = async (tag, dir) => {
+/** Every file in core's tree at a tag, by path, with git's hash of its bytes. One request, as GitHub's raw file server answers 503 too often for a download per file. */
+const treeAt = async (tag) => {
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
-  const response = await get(`https://api.github.com/repos/${REPO}/contents/${dir}?ref=${tag}`, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
-  if (!response.ok) throw new Error(`listing ${dir} at ${tag}: ${response.status}`);
-  return (await response.json()).filter((e) => e.type === "file" && e.name.endsWith(".json")).map((e) => e.name).sort();
+  const url = `https://api.github.com/repos/${REPO}/git/trees/${tag}?recursive=1`;
+  const response = await get(url, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  if (!response.ok) throw new Error(`${url}: ${response.status}. ${fix(response, `is ${tag} a tag of ${REPO}? Without GH_TOKEN, GitHub also refuses after 60 requests an hour`)}`);
+  const { tree, truncated } = await response.json();
+  if (truncated) throw new Error(`${url}: GitHub left files out of its answer. Fix: list each folder on its own`);
+  return new Map(tree.filter((e) => e.type === "blob").map((e) => [e.path, e.sha]));
 };
+/** The .json files directly in a folder of that tree, by name. */
+const listed = (tree, dir) => [...tree.keys()].filter((path) => dirname(path) === dir && path.endsWith(".json")).map((path) => path.slice(dir.length + 1)).sort();
+/** The hash git gives a file with these bytes. */
+const gitSha = (bytes) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 
 if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
   const dir = mkdtempSync(join(tmpdir(), "ouro-core-"));
@@ -113,10 +116,11 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
     files[here] = { from, sha256: sha(readFileSync(join(root, here))) };
   }
   const tree = { ...TREE };
+  const core = await treeAt(tag);
   for (const [here, from] of Object.entries(TREE_DIRS)) {
     // A case core dropped or renamed goes too: the folder holds exactly the tag's cases.
     for (const name of onDisk(here)) rmSync(join(root, here, name));
-    for (const name of await listed(tag, from)) tree[`${here}/${name}`] = `${from}/${name}`;
+    for (const name of listed(core, from)) tree[`${here}/${name}`] = `${from}/${name}`;
   }
   for (const [here, from] of Object.entries(tree)) {
     mkdirSync(dirname(join(root, here)), { recursive: true });
@@ -130,12 +134,10 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
   const problems = [];
   // Where each file must come from: a release's dist/, or the tag's tree. A record can't move a file to another path or source.
   const expected = Object.fromEntries([...Object.entries(MAP).map(([h, from]) => [h, { from }]), ...Object.entries(TREE).map(([h, from]) => [h, { from, source: "tag" }])]);
+  // Without the tree nothing below can be judged, so stop there.
+  const core = await treeAt(recorded.coreTag).catch((e) => { console.error(`provenance: ${e.message}`); process.exit(1); });
   for (const [here, from] of Object.entries(TREE_DIRS)) {
-    try {
-      for (const name of await listed(recorded.coreTag, from)) expected[`${here}/${name}`] = { from: `${from}/${name}`, source: "tag" };
-    } catch (e) {
-      problems.push(`${here}: ${e.message}. Fix: set GH_TOKEN, or try again.`);
-    }
+    for (const name of listed(core, from)) expected[`${here}/${name}`] = { from: `${from}/${name}`, source: "tag" };
     for (const name of onDisk(here)) if (!recorded.files[`${here}/${name}`]) problems.push(`${here}/${name}: not from core. Fix: delete it; vendored folders hold only core's files.`);
   }
   for (const [here, want] of Object.entries(expected)) {
@@ -143,11 +145,13 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
     if (!got) problems.push(`${here}: not recorded. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
     else if (got.from !== want.from || got.source !== want.source) problems.push(`${here}: recorded as ${got.source ?? "dist"} ${got.from}, and comes from ${want.source ?? "dist"} ${want.from}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
   }
-  for (const here of Object.keys(recorded.files)) if (!expected[here] && !problems.some((p) => p.startsWith(`${dirname(here)}:`))) problems.push(`${here}: recorded, and nothing here comes from it. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
-  for (const [here, { from, sha256 }] of Object.entries(recorded.files)) {
+  for (const here of Object.keys(recorded.files)) if (!expected[here]) problems.push(`${here}: recorded, and nothing here comes from it. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
+  for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) {
     let bytes;
     try { bytes = readFileSync(join(root, here)); } catch { problems.push(`${here}: missing. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`); continue; }
     if (sha(bytes) !== sha256) problems.push(`${here}: differs from ${recorded.coreTag}'s ${from}. Vendored files are never edited. Fix: change core, release it, then update.`);
+    // The file matches its record, so git's hash of it shows whether the record matches the tag.
+    else if (source === "tag" && gitSha(bytes) !== core.get(from)) problems.push(`${here}: recorded hash isn't ${from} at ${recorded.coreTag}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
   }
   const url = `https://github.com/ourostack/ouro-ui-core/releases/download/${recorded.coreTag}/dist-manifest.json`;
   const response = await get(url);
@@ -155,12 +159,6 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
   else {
     const manifest = await response.json();
     for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) if (source !== "tag" && manifest.files[from] !== sha256) problems.push(`${here}: recorded hash isn't ${recorded.coreTag}'s ${from}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
-  }
-  for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) {
-    if (source !== "tag") continue;
-    const at = await get(raw(recorded.coreTag, from));
-    if (!at.ok) problems.push(`${raw(recorded.coreTag, from)}: ${at.status}. ${fix(at, `node scripts/provenance.mjs update ${recorded.coreTag}`)}`);
-    else if (sha(Buffer.from(await at.arrayBuffer())) !== sha256) problems.push(`${here}: recorded hash isn't ${from} at ${recorded.coreTag}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
   }
   for (const p of problems) console.error(`provenance: ${p}`);
   if (problems.length) process.exit(1);
