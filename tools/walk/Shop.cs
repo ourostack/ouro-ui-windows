@@ -55,7 +55,7 @@ internal sealed class Shop : IDisposable
             if (i % 2 == 1) try { Window.SetFocus(); } catch (InvalidOperationException) { }
             var r = Window.Current.BoundingRectangle;
             Hands.Click((int)(r.X + r.Width / 2), (int)r.Y + 14);
-            if (Wait.For(() => Hands.GetForegroundWindow() == Window.Current.NativeWindowHandle ? "" : null, 1000) is not null) return;
+            if (Wait.For(() => Hands.InFront() == process.Id ? "" : null, 1000) is not null) return;
         }
         var front = AutomationElement.FromHandle(Hands.GetForegroundWindow()).Current;
         throw new InvalidOperationException($"Ouro Shop's window didn't come to the front; \"{front.Name}\" ({front.ClassName}, process {front.ProcessId}) is there and Ouro Shop is process {process.Id}");
@@ -151,8 +151,8 @@ internal sealed class Shop : IDisposable
         return Wait.For(() => Focused() is { } now && Id(now) != was ? now : null, 1500);
     }
 
-    /// <summary>The stops from the focused element until <paramref name="end"/> says to stop.</summary>
-    public static List<Stop> Walk(bool back, Func<Stop, List<Stop>, bool> end)
+    /// <summary>The stops from the focused element until <paramref name="end"/> says to stop; in a panel they are a ring.</summary>
+    public static List<Stop> Walk(bool back, Func<Stop, List<Stop>, bool> end, bool ring = false)
     {
         var stops = new List<Stop>();
         // More stops than the page has, so a walk that never gets back ends and says so.
@@ -160,6 +160,8 @@ internal sealed class Shop : IDisposable
         {
             if (Tab(back) is not { } now)
             {
+                // A panel with one control: Tab comes round to where it was.
+                if (stops.Count < 2 && ring && Focused() is { } only && (stops.Count == 0 || stops[0].Id == Id(only))) return [Describe(only)];
                 stops.Add(new("", "", "", "focus didn't move", null, null));
                 return stops;
             }
@@ -222,8 +224,7 @@ internal sealed class Shop : IDisposable
     {
         com = new Com.CUIAutomation8();
         listener = new(said);
-        var root = com.ElementFromHandle(Window.Current.NativeWindowHandle);
-        ((Com.IUIAutomation5)com).AddNotificationEventHandler(root, Com.TreeScope.TreeScope_Subtree, null, listener);
+        ((Com.IUIAutomation5)com).AddNotificationEventHandler(com.GetRootElement(), Com.TreeScope.TreeScope_Subtree, null, listener);
     }
 
     /// <summary>What was announced since the last call to <see cref="Hush"/>.</summary>
@@ -231,7 +232,8 @@ internal sealed class Shop : IDisposable
 
     public void Hush() => said.Clear();
 
-    private sealed class Listener(ConcurrentQueue<string> said) : Com.IUIAutomationNotificationEventHandler
+    [System.Runtime.InteropServices.ComVisible(true)]
+    public sealed class Listener(ConcurrentQueue<string> said) : Com.IUIAutomationNotificationEventHandler
     {
         public void HandleNotificationEvent(Com.IUIAutomationElement sender, Com.NotificationKind notificationKind, Com.NotificationProcessing notificationProcessing, string displayString, string activityId) => said.Enqueue(displayString);
     }

@@ -65,7 +65,7 @@ public sealed partial class OuroReorderable : Control
     /// <summary>Core's metrics, in effective pixels: the handle's target and its icon.</summary>
     public const double HandleTarget = 44, HandleIcon = 20;
 
-    private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = false, AllowDrop = true, CanReorderItems = true, CanDragItems = true };
+    private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = false, AllowDrop = true, CanReorderItems = true, CanDragItems = true, TabNavigation = KeyboardNavigationMode.Local };
     private readonly Dictionary<string, (Grid Row, OuroReorderHandle Handle, OuroReorderableRow Source)> parts = new();
     private Grid? root;
     private string label = "", reason = "";
@@ -87,6 +87,7 @@ public sealed partial class OuroReorderable : Control
         list.ContainerContentChanging += (_, e) =>
         {
             e.ItemContainer.IsTabStop = false;
+            if (e.Item is Grid { Tag: string id } && parts.TryGetValue(id, out var part)) AutomationProperties.SetName(e.ItemContainer, part.Source.Label);
             e.ItemContainer.Padding = new Thickness(0);
             e.ItemContainer.MinHeight = 0;
             e.ItemContainer.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -347,6 +348,7 @@ public sealed partial class OuroReorderable : Control
         var p = OuroUI.SurfacePaint(this);
         var locked = Locked;
         MinHeight = HandleTarget;
+        AutomationProperties.SetName(list, label);
         list.CanReorderItems = !locked;
         list.CanDragItems = !locked;
         list.Background = OuroUI.Brush(0);

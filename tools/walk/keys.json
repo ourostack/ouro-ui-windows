@@ -8,8 +8,8 @@
 
     { "component": "checkbox", "says": ["One tab stop"], "walk": true },
     { "component": "checkbox", "says": ["Space toggles it"], "events": ["press", "change"],
-      "cases": { "terms": { "n": "I agree to the terms, required" }, "mixed": { "n": "Whole basket" } },
-      "do": ["focus CheckBox|{n}", "keys Space", "hears change checked", "state CheckBox|{n} = toggle On", "keys Space", "hears change unchecked", "state CheckBox|{n} = toggle Off", "at CheckBox|{n}"] },
+      "cases": { "terms": { "n": "I agree to the terms, required", "e": "checked", "s": "On", "f": "unchecked", "t": "Off" }, "mixed": { "n": "Whole basket", "e": "unchecked", "s": "Off", "f": "checked", "t": "On" } },
+      "do": ["focus CheckBox|{n}", "keys Space", "hears change {e}", "state CheckBox|{n} = toggle {s}", "keys Space", "hears change {f}", "state CheckBox|{n} = toggle {t}", "at CheckBox|{n}"] },
 
     { "component": "switch", "says": ["One tab stop"], "walk": true },
     { "component": "switch", "says": ["Space toggles it"], "events": ["press", "change"],
@@ -71,7 +71,7 @@
       "do": ["focus ListItem|{a}", "keys Enter", "hears press {b}", "focus ListItem|Cookbooks", "keys Space", "hears press Cookbooks", "at ListItem|Cookbooks"] },
     { "component": "sidebar", "says": ["a group's button shows or hides its nested items and reports whether it is expanded"],
       "cases": { "group": {} },
-      "do": ["focus ListItem|Shopping", "state ListItem|Shopping = Collapsed", "keys Enter", "state ListItem|Shopping = Expanded", "keys Tab", "at ListItem|This week", "keys Enter", "hears press This week", "keys Shift+Tab", "at ListItem|Shopping", "keys Space", "state ListItem|Shopping = Collapsed", "at ListItem|Shopping", "keys Tab", "at Button|*"] },
+      "do": ["focus ListItem|Shopping", "state ListItem|Shopping = Collapsed", "keys Enter", "state ListItem|Shopping = Expanded", "keys Tab", "at ListItem|This week", "keys Enter", "hears press This week", "keys Shift+Tab", "at ListItem|Shopping", "keys Space", "state ListItem|Shopping = Collapsed", "at ListItem|Shopping", "gone ListItem|This week"] },
     { "component": "sidebar", "says": [], "events": ["collapsedChange"], "unobserved": "the sidebar has no control that collapses it; the app sets Collapsed, so there is nothing for a key or a pointer to press" },
 
     { "component": "swipe-actions", "says": ["The menu button is a tab stop"], "walk": true },
@@ -91,16 +91,16 @@
     { "component": "reorderable", "says": ["A handle is a tab stop"], "walk": true },
     { "component": "reorderable", "says": ["Space picks the row up, the arrow keys move it, Space drops it and Escape puts it back", "a handle is named \"Reorder\" and its row, with no position", "the position is announced as the row moves"], "events": ["reorder"],
       "cases": { "three-rows": {} },
-      "do": ["focus Button|Reorder Intro", "keys Space", "says Intro picked up. Position 1 of 3", "keys Down", "says Playlist: Intro. Position 2 of 3", "at Button|Reorder Intro", "keys Down", "says Playlist: Intro. Position 3 of 3", "keys Up", "says Playlist: Intro. Position 2 of 3", "quiet", "keys Space", "hears reorder Verse, Intro, Chorus", "says Intro dropped. Position 2 of 3", "at Button|Reorder Intro", "keys Space Down Escape", "says Intro put back. Position 2 of 3", "quiet", "at Button|Reorder Intro"] },
+      "do": ["focus Button|Reorder Intro", "keys Space", "says Intro picked up. Position 1 of 3", "keys Down", "says Playlist: Intro. Position 2 of 3", "at Button|Reorder Intro", "keys Down", "says Playlist: Intro. Position 3 of 3", "keys Up", "says Playlist: Intro. Position 2 of 3", "quiet", "keys Space", "hears reorder Verse, Intro, Chorus", "says Intro dropped. Position 2 of 3", "at Button|Reorder Intro", "keys Space Down Escape", "says Intro put back. Position 2 of 3", "quiet", "at Button|Reorder Intro", "keys Space Up Space", "hears reorder Intro, Verse, Chorus", "at Button|Reorder Intro"] },
     { "component": "reorderable", "says": ["Enter opens a menu with Move up, Move down, Move to top and Move to bottom", "choosing a move or pressing Escape closes it and puts focus back on the handle"], "events": ["reorder"], "closes": ["Escape", "choice"],
       "cases": { "three-rows": {} },
-      "do": ["focus Button|Reorder Intro", "keys Enter", "at MenuItem|Move up", "shown MenuItem|Move down", "shown MenuItem|Move to top", "shown MenuItem|Move to bottom", "keys Escape", "gone MenuItem|Move up", "quiet", "at Button|Reorder Intro", "keys Enter", "at MenuItem|Move up", "keys Enter", "hears reorder Intro, Verse, Chorus", "at Button|Reorder Intro"] },
+      "do": ["focus Button|Reorder Verse", "keys Enter", "at MenuItem|Move up", "shown MenuItem|Move down", "shown MenuItem|Move to top", "shown MenuItem|Move to bottom", "keys Escape", "gone MenuItem|Move up", "quiet", "at Button|Reorder Verse", "keys Enter", "at MenuItem|Move up", "keys Enter", "hears reorder Verse, Intro, Chorus", "at Button|Reorder Verse", "keys Enter", "at MenuItem|Move down", "keys Enter", "hears reorder Intro, Verse, Chorus", "at Button|Reorder Verse"] },
     { "component": "reorderable", "says": [], "closes": ["outside"],
       "cases": { "three-rows": {} },
       "do": ["focus Button|Reorder Verse", "keys Enter", "shown MenuItem|Move up", "click outside", "gone MenuItem|Move up", "at Button|Reorder Verse"] },
     { "component": "reorderable", "says": ["A handle is a tab stop"],
       "cases": { "locked": {} },
-      "do": ["focus Button|Reorder Intro, Sorted by date", "state Button|Reorder Intro, Sorted by date = disabled", "keys Enter", "gone MenuItem|Move down", "keys Space Down Space", "quiet", "at Button|Reorder Intro, Sorted by date"] },
+      "do": ["focus Button|Reorder Chorus", "keys Tab", "at Button|Reorder Intro, Sorted by date", "state Button|Reorder Intro, Sorted by date = disabled", "keys Enter", "gone MenuItem|Move down", "keys Space Down Space", "quiet", "at Button|Reorder Intro, Sorted by date"] },
 
     { "component": "conversation-list", "says": ["The list is one tab stop and the stop lands on the open row"], "walk": true },
     { "component": "conversation-list", "says": ["the arrow keys move between rows, Home and End go to the first and last, Enter or Space opens one"], "events": ["select", "sectionOpenChange"],
@@ -161,7 +161,7 @@
       "cases": { "sorted": {} },
       "do": ["focus HeaderItem|Serves*", "keys Space", "hears sort Serves ascending", "at HeaderItem|Serves*", "keys Enter", "hears sort Serves descending", "at HeaderItem|Serves*"] },
     { "component": "table", "says": ["Enter follows a row's link"], "events": ["press"],
-      "cases": { "row-links": {} },
+      "cases": { "row-links": { "r": "Button" } },
       "do": ["focus {r}|Herb salad", "keys Enter", "hears press 1", "at {r}|Herb salad"] },
     { "component": "table", "says": ["Buttons and links inside cells keep their own tab stops"], "unobserved": "the kit's cells hold words only, so there is no button or link inside one" },
 

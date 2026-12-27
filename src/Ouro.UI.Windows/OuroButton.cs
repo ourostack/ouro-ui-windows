@@ -186,4 +186,8 @@ public sealed partial class OuroButton : Button
 public sealed partial class OuroButtonAutomationPeer(OuroButton owner) : ButtonAutomationPeer(owner)
 {
     protected override bool IsEnabledCore() => !owner.IsBusy && base.IsEnabledCore();
+
+    // The spinner is decoration, as its template says, but WinUI still lists the picture inside it, which has no name; the button says Busy itself.
+    protected override IList<AutomationPeer> GetChildrenCore() =>
+        base.GetChildrenCore() is { } parts ? [.. parts.Where(p => p is not FrameworkElementAutomationPeer { Owner: ProgressRing })] : [];
 }

@@ -160,5 +160,5 @@ internal sealed class Keys(string app)
     }
 
     // Two cases can hold controls of one name, so an element in a case must be in this one; a menu's or a panel's own is in none.
-    private static bool Mine(AutomationElement e, string scope) => Shop.Describe(e).Case is not { } at || at == scope || at.StartsWith("open.", StringComparison.Ordinal);
+    private static bool Mine(AutomationElement e, string scope) => Shop.Describe(e).Case is not { } at || at.StartsWith(scope, StringComparison.Ordinal) || at.StartsWith(scope.Replace("extra.", "case."), StringComparison.Ordinal) || at is "start" or "end" || at.StartsWith("open.", StringComparison.Ordinal);
 }

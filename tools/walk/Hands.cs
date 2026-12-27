@@ -22,6 +22,14 @@ internal static class Hands
     [DllImport("user32.dll")] private static extern uint MapVirtualKeyW(uint code, uint kind);
     [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] internal static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+
+    /// <summary>The process whose window is in front, which is where keys go.</summary>
+    public static int InFront()
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out var process);
+        return (int)process;
+    }
 
     private const uint Up = 2, Extended = 1, Unicode = 4;
 

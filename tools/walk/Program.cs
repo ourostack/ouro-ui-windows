@@ -73,7 +73,7 @@ internal static class Program
         var inside = first.Case == $"case.{id}";
         List<Stop> Round(bool back)
         {
-            if (inside) return Shop.Walk(back, (now, so) => so.Any(s => s.Id == now.Id));
+            if (inside) return Shop.Walk(back, (now, so) => so.Any(s => s.Id == now.Id), ring: true);
             // A panel beside the page has its place in the page's own order: after everything on it.
             Shop.Focus(back ? start : end);
             return Shop.Walk(back, (now, _) => now.Case is "start" or "end");
