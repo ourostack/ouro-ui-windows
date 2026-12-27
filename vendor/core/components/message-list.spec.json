@@ -79,7 +79,7 @@
   ],
   "accessibility": {
     "name": "The group's label; each message is read as Message does, in the order sent.",
-    "keyboard": "Messages are read in order; Tab reaches the load-older and jump buttons, which appear only when they apply.",
+    "keyboard": "Messages are read in order; Tab reaches the load-older and jump buttons, which appear only when they apply. Pressing the jump button from the keyboard removes it, so focus moves to the newest message, or to the list where messages take no focus; Tab goes on from there.",
     "web": "A region named by its label, with a separate polite live region for each new message.",
     "apple": "A container with a label whose messages are elements in order; a new message posts one polite announcement.",
     "windows": "UI Automation ControlType.List named by its label, its items ListItems in order; a new message raises one UIA notification with Importance=Other (polite, as the web's).",
