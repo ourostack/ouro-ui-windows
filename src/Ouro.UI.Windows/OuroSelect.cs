@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Ouro.UI.Windows;
 
@@ -100,6 +101,13 @@ public sealed partial class OuroSelect : Control
                 if (chosen == Value) return;
                 Value = chosen;
                 Changed?.Invoke(this, chosen);
+            };
+            // A closed ComboBox changes its choice on an arrow key, before the person has seen the list. Core's keys open the list instead.
+            box.PreviewKeyDown += (_, e) =>
+            {
+                if (box.IsDropDownOpen || e.Key is not (VirtualKey.Down or VirtualKey.Up)) return;
+                box.IsDropDownOpen = true;
+                e.Handled = true;
             };
             box.GotFocus += (_, _) => Refresh();
             box.LostFocus += (_, _) => Refresh();
