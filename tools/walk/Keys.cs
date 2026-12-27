@@ -146,6 +146,7 @@ internal sealed class Keys(string app)
                 {
                     string Now() => $"focus {(Shop.Focused() is { } f ? $"{Shop.Role(f)}|{f.Current.Name}" : "nothing")}; menu {(shop.Find("MenuItem|Mute", scope) is null ? "shut" : "open")}; line {(Shop.ById(shop.Window, "case.events") is { } l ? l.Current.Name.Replace("\n", " / ") : "missing")}";
                     got += $"[before {before}; {Now()}]";
+                    got += Shop.Tree(shop.Window);
                     Hands.Press("Escape");
                     Thread.Sleep(1000);
                     got += $"[after Escape: {Now()}]";

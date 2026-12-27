@@ -87,6 +87,25 @@ internal sealed class Shop : IDisposable
         Hands.Click((int)r.X + 20, (int)r.Y + 140);
     }
 
+    public static string Tree(AutomationElement window)
+    {
+        string All(string name, AutomationElement root)
+        {
+            var ids = new List<string>();
+            foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, Condition.TrueCondition)) { var id = e.Current.AutomationId; if (id.Length > 0) ids.Add(id); }
+            return $"{name}: {ids.Count} ids, {string.Join(",", ids.Take(12))}, line at {ids.IndexOf("case.events")}; ";
+        }
+        var fresh = AutomationElement.FromHandle(new IntPtr(window.Current.NativeWindowHandle));
+        var raw = new List<string>();
+        void Walk(AutomationElement e, int depth)
+        {
+            if (raw.Count > 40 || depth > 9) return;
+            for (var c = TreeWalker.RawViewWalker.GetFirstChild(e); c is not null && raw.Count <= 40; c = TreeWalker.RawViewWalker.GetNextSibling(c)) { raw.Add($"{depth}:{c.Current.ControlType.ProgrammaticName.Split('.')[^1]}#{c.Current.AutomationId}"); Walk(c, depth + 1); }
+        }
+        Walk(fresh, 0);
+        return $"[{All("window", window)}{All("fresh", fresh)}raw {string.Join(" ", raw)}]";
+    }
+
     public static AutomationElement? ById(AutomationElement root, string id) => root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
 
     public AutomationElement Need(string id) => ById(Window, id) ?? throw new InvalidOperationException($"No element with the automation id {id}");

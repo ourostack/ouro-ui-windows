@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kit: [before, after]
+        kit: [after]
         n: [1, 2, 3]
     defaults:
       run:
