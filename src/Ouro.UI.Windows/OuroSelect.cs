@@ -113,9 +113,28 @@ public sealed partial class OuroSelect : Control
             box.LostFocus += (_, _) => Refresh();
             box.DropDownOpened += (_, _) => Refresh();
             box.DropDownClosed += (_, _) => Refresh();
+            box.DropDownOpened += (_, _) => Say("opened");
+            box.DropDownClosed += (_, _) => Say("closed");
+            box.RegisterPropertyChangedCallback(ComboBox.IsDropDownOpenProperty, (_, _) => Say($"IsDropDownOpen={box.IsDropDownOpen}"));
+            Loaded += (_, _) =>
+            {
+                if (watched || XamlRoot?.Content is not UIElement root) return;
+                watched = true;
+                root.AddHandler(PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) => Say($"press on {Kind(e.OriginalSource)} handled={e.Handled}")), true);
+                root.AddHandler(PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) => Say($"release on {Kind(e.OriginalSource)} handled={e.Handled}")), true);
+                Microsoft.UI.Xaml.Input.FocusManager.GettingFocus += (_, e) => Say($"getting {Kind(e.OldFocusedElement)} -> {Kind(e.NewFocusedElement)} state={e.FocusState} by={e.InputDevice} cancel={e.Cancel}");
+                Microsoft.UI.Xaml.Input.FocusManager.LostFocus += (_, e) => Say($"lost {Kind(e.OldFocusedElement)} now={Kind(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root.XamlRoot))}");
+                Microsoft.UI.Xaml.Input.FocusManager.GotFocus += (_, e) => Say($"got {Kind(e.NewFocusedElement)}");
+            };
         }
         Fill();
     }
+
+    private static bool watched;
+
+    private static void Say(string what) => Console.Error.WriteLine($"DIAG {Environment.TickCount64} {what}");
+
+    private static string Kind(object? d) => d is null ? "null" : $"{d.GetType().Name}[{(d is DependencyObject o ? Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(o) + "|" + Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(o) : "")}]";
 
     private void Fill()
     {
