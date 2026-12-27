@@ -115,6 +115,19 @@ internal sealed class SpecCases
         Extra("item", "actions", soup);
         OuroItem Row(string title) => new() { Title = title };
         Case("item-group", "divided-three-rows", new OuroItemGroup { Label = "Recipes", Items = new FrameworkElement[] { Row("Braised short ribs"), Row("Lemon orzo"), Row("Miso soup") } });
+        var changes = new OuroItemGroup { Label = "A list that changes" };
+        OuroItem Acting(string title, Func<OuroItem, IEnumerable<FrameworkElement>> press)
+        {
+            var row = Row(title);
+            row.Click += (_, _) => changes.Items = press(row).ToArray();
+            return row;
+        }
+        changes.Items = new FrameworkElement[]
+        {
+            Acting("Add a recipe", _ => changes.Items.Append(Acting("Untitled recipe", _ => changes.Items))), Acting("Move to the top", row => changes.Items.Where(i => i != row).Prepend(row)),
+            Acting("Remove this row", row => changes.Items.Where(i => i != row)), Acting("Miso soup", _ => changes.Items),
+        };
+        Extra("item-group", "changes", changes);
         Case("item-group", "empty-message", new OuroItemGroup { Label = "Recipes", Empty = "No recipes yet" });
     }
 

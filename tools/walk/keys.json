@@ -49,6 +49,10 @@
       "cases": { "actions": {} },
       "do": ["focus Button|Miso soup", "keys Tab", "at Button|Cook", "keys Enter", "hears action", "keys Shift+Tab", "at Button|Miso soup", "keys Enter", "hears press"] },
 
+    { "component": "item-group", "says": [],
+      "cases": { "changes": {} },
+      "do": ["focus Button|Add a recipe", "keys Enter", "shown Button|Untitled recipe", "at Button|Add a recipe", "keys Tab", "at Button|Move to the top", "keys Enter", "at Button|Move to the top", "keys Tab", "at Button|Add a recipe", "keys Tab", "at Button|Remove this row", "keys Enter", "gone Button|Remove this row", "at Button|Miso soup", "keys Tab", "at Button|Untitled recipe"] },
+
     { "component": "tabs", "says": ["One tab stop for the list, on the selected tab"], "walk": true },
     { "component": "tabs", "says": ["the arrow keys that follow the orientation move to the next enabled tab and select it", "Home and End go to the first and last"], "events": ["press", "change"],
       "cases": { "recipe-sections": {} },
