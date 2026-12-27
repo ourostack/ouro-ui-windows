@@ -100,10 +100,10 @@
       "do": ["focus Button|Reorder Verse", "keys Enter", "shown MenuItem|Move up", "click outside", "gone MenuItem|Move up", "at Button|Reorder Verse"] },
     { "component": "reorderable", "says": ["A handle is a tab stop"],
       "cases": { "three-rows": {} },
-      "do": ["focus Button|Reorder Intro", "focus Button|Reorder Intro, Sorted by date", "keys Shift+Tab", "at Button|Reorder Chorus", "keys Shift+Tab", "at Button|Reorder Verse", "keys Shift+Tab", "at Button|Reorder Intro"] },
+      "do": ["focus Button|Reorder Intro", "focus ListItem|Sam*", "keys Shift+Tab Shift+Tab Shift+Tab Shift+Tab", "at Button|Reorder Chorus", "keys Shift+Tab", "at Button|Reorder Verse", "keys Shift+Tab", "at Button|Reorder Intro"] },
     { "component": "reorderable", "says": ["A handle is a tab stop"],
       "cases": { "locked": {} },
-      "do": ["focus Button|Reorder Chorus, Sorted by date", "focus Button|Reorder Chorus", "keys Tab", "at Button|Reorder Intro, Sorted by date", "state Button|Reorder Intro, Sorted by date = disabled", "keys Enter", "gone MenuItem|Move down", "keys Space Space", "quiet", "at Button|Reorder Intro, Sorted by date"] },
+      "do": ["focus Button|Reorder Chorus", "keys Tab", "at Button|Reorder Intro, Sorted by date", "state Button|Reorder Intro, Sorted by date = disabled", "keys Enter", "gone MenuItem|Move down", "keys Space Space", "quiet", "at Button|Reorder Intro, Sorted by date", "focus ListItem|Sam*", "keys Shift+Tab", "at Button|Reorder Chorus, Sorted by date"] },
 
     { "component": "conversation-list", "says": ["The list is one tab stop and the stop lands on the open row"], "walk": true },
     { "component": "conversation-list", "says": ["The list is one tab stop and the stop lands on the open row"],
