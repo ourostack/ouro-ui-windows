@@ -4,7 +4,7 @@ name: Release
 # takes the newest commit on main whose own CI run passed, works out the version (scripts/next-release.mts), builds that commit with it,
 # tags it, and publishes the two NuGet packages and the Ouro Shop sample to GitHub, GitHub Packages and nuget.org. So nobody holds a
 # merge for a release, starts one or tags one. The schedule catches a start that GitHub missed, and says so on an issue when merged work
-# has waited too long. A failure opens the same issue.
+# has waited too long, or when nuget.org accepted a release and hasn't listed it. A failure opens the same issue.
 #
 # nuget.org trusts this file by name (Trusted Publishing), so publishing stays in it, and the repository holds no NuGet API key.
 on:
@@ -41,6 +41,8 @@ jobs:
       notes: ${{ steps.next.outputs.notes }}
       overdue: ${{ steps.next.outputs.overdue }}
       why: ${{ steps.next.outputs.why }}
+      unlisted: ${{ steps.next.outputs.unlisted }}
+      settled: ${{ steps.next.outputs.settled }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,7 +60,7 @@ jobs:
           next="$(node scripts/next-release.mts decide)"
           jq . <<< "$next" | tee -a "$GITHUB_STEP_SUMMARY"
           end="$(uuidgen)"
-          for key in action sha tag newest notes overdue why; do
+          for key in action sha tag newest notes overdue why unlisted settled; do
             { echo "$key<<$end"; jq -r ".$key" <<< "$next"; echo "$end"; } >> "$GITHUB_OUTPUT"
           done
 
@@ -189,19 +191,34 @@ jobs:
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       OVERDUE: ${{ needs.decide.outputs.overdue }}
       WHY: ${{ needs.decide.outputs.why }}
+      UNLISTED: ${{ needs.decide.outputs.unlisted }}
+      SETTLED: ${{ needs.decide.outputs.settled }}
       RESULTS: ${{ needs.decide.result }} ${{ needs.release.result }}
     steps:
       - run: |
           set -eu
           issue="$(gh issue list --state open --limit 300 --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          body=""
           case "$RESULTS" in
-            "success success")
-              if [ -n "$issue" ]; then gh issue close "$issue" --comment "The release went out: $RUN"; fi
-              exit 0 ;;
+            "success success") ;;
             "success skipped")
-              if [ "$OVERDUE" = 0 ]; then exit 0; fi
-              body="Merged work apps get has waited $OVERDUE hours, because $WHY. The release then follows by itself ([this check]($RUN))." ;;
+              if [ "$OVERDUE" != 0 ]; then body="Merged work apps get has waited $OVERDUE hours, because $WHY. The release then follows by itself ([this check]($RUN))."; fi ;;
             *) body="The run says which step stopped: $RUN. If GitHub, nuget.org or the network failed, start it again with \`gh run rerun <run id> --failed\`. If the kit failed, fix it on main, and the next passed commit is released by itself." ;;
           esac
-          # One issue is enough while it waits: every start comes back here.
-          if [ -z "$issue" ]; then gh issue create --title "$TITLE" --body "$body"; fi
+          if [ -n "$UNLISTED" ]; then
+            unlisted="nuget.org hasn't listed $UNLISTED or anything newer, hours after it was released, so apps can't install it ([this check]($RUN)). It accepts a package first and checks it afterwards. If that check failed, it emailed the reason to the packages' owner, \`arimendelow\`. RELEASING.md says what to do."
+            # An issue open for another reason hears of this once.
+            if [ -n "$issue" ]; then
+              said="$(gh issue view "$issue" --json body,comments --jq '.body, .comments[].body')"
+              case "$said" in *"hasn't listed $UNLISTED "*) ;; *) gh issue comment "$issue" --body "$unlisted" ;; esac
+            fi
+            if [ -n "$body" ]; then body="$body"$'\n\n'"$unlisted"; else body="$unlisted"; fi
+          fi
+          if [ -n "$body" ]; then
+            # One issue is enough while it waits: every start comes back here.
+            if [ -z "$issue" ]; then gh issue create --title "$TITLE" --body "$body"; fi
+          elif [ -n "$issue" ] && [ "$RESULTS" = "success success" ]; then
+            gh issue close "$issue" --comment "The release went out: $RUN"
+          elif [ -n "$issue" ] && [ "$SETTLED" = true ]; then
+            gh issue close "$issue" --comment "Nothing waits any more, and nuget.org lists the newest release: $RUN"
+          fi
