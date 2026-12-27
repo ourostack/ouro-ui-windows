@@ -1,9 +1,9 @@
 {
-  "coreTag": "v1.17.7",
+  "coreTag": "v1.17.8",
   "files": {
     "vendor/core/ouro-actions.mts": {
       "from": "dist/actions/ouro-actions.mts",
-      "sha256": "06261bd1fa7771daeae0f410c366b38503c66831d6ea487be155339f3390f4f6"
+      "sha256": "3b159417365554b7237678d011d6f965d5fef7fa3093b08564d74bc830bdac5f"
     },
     "vendor/core/ouro-actions-windows.mts": {
       "from": "dist/actions/ouro-actions-windows.mts",
@@ -11,7 +11,7 @@
     },
     "vendor/core/components.claims.json": {
       "from": "dist/hx/components.claims.json",
-      "sha256": "c9c75127fe970995a5afa9bdfc12e8ec2e8af6b74addfe722d8a80ac018696ef"
+      "sha256": "a3c9e45cf41c78ef385be96f18b21be883b7c54e5e8dd630839525fd606a1f72"
     },
     "vendor/core/ouro-same-tree.mts": {
       "from": "dist/hx/ouro-same-tree.mts",
@@ -155,20 +155,20 @@
     },
     "vendor/core/a2ui/catalog.json": {
       "from": "dist/hx/a2ui/catalog.json",
-      "sha256": "f36ab2a640d9524ae66a1fe42956265b3621e3ec3cd5324970f29a1aa078a01a"
+      "sha256": "020fd6b48e1fadec99db7cc9985a5262ebe480c2995bf06781ec7c3d61099a15"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.cs": {
       "from": "dist/windows/OuroTokens.cs",
-      "sha256": "34dc88090b48f72396520d4e53c81ffcc1bd95ab5970f90819d64e28409d6b7c"
+      "sha256": "59fdf5b2872756dbb9bf9e9b4595bc7c9efb32e373107ed491cf9bdb9bdfe392"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.xaml": {
       "from": "dist/windows/OuroTokens.xaml",
-      "sha256": "4ce3611a4fdb18c1a30880c2e0f1e85780fb5459ccddd85e94852d510d91bc3f"
+      "sha256": "8661f5a16d560ff9c41890914277e2f7b8273945e1c87c827683d64decfabda7"
     },
     "vendor/core/a2ui/conformance/recipe.catalog.json": {
       "from": "standard/hx/a2ui/conformance/recipe.catalog.json",
       "source": "tag",
-      "sha256": "ba5e0a77d8808d8cafa285ef037080617e17487a866b51e8e98274fa1a2e2949"
+      "sha256": "dab8251c6a7bdb5772ae9a39f5b124f8196dc1cc999d465c1a46cc9d5c086af7"
     },
     "vendor/core/a2ui/conformance/cases/action-buttons.json": {
       "from": "standard/hx/a2ui/conformance/cases/action-buttons.json",
