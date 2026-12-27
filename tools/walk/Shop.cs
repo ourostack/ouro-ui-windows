@@ -207,7 +207,7 @@ internal sealed class Shop : IDisposable
         }
         if (e.Cached.IsRequiredForForm) states.Add("required");
         if (e.Cached.IsPassword) states.Add("password");
-        if (e.Cached.HeadingLevel != AutomationHeadingLevel.None) states.Add($"heading {e.Cached.HeadingLevel}");
+        if (e.GetCachedPropertyValue(AutomationElement.HeadingLevelProperty) is { } level && $"{level}" is not ("None" or "0")) states.Add($"heading {level}");
         if (e.Cached.HelpText is { Length: > 0 } help) states.Add($"help \"{help}\"");
         if (e.Cached.ItemStatus is { Length: > 0 } status) states.Add($"status \"{status}\"");
         var id = e.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty) as int[] ?? [];
