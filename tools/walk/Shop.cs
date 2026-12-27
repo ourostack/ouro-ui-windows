@@ -89,21 +89,30 @@ internal sealed class Shop : IDisposable
 
     public static string Tree(AutomationElement window)
     {
-        string All(string name, AutomationElement root)
+        var said = new System.Text.StringBuilder("[");
+        string Try(Func<string> what) { try { return what(); } catch (Exception x) { return $"!{x.GetType().Name} {x.HResult:x8} {x.Message}"; } }
+        string Name(AutomationElement e) => Try(() => $"{e.Current.ControlType.ProgrammaticName.Split('.')[^1]}#{e.Current.AutomationId}'{e.Current.Name.Split('\n')[0]}'{(e.Current.IsOffscreen ? "off" : "")}");
+        said.Append("all: ").Append(Try(() => window.FindAll(TreeScope.Descendants, Condition.TrueCondition).Count.ToString()));
+        said.Append("; line by raw: ");
+        void Walk(TreeWalker by, AutomationElement e, int depth, ref int left)
         {
-            var ids = new List<string>();
-            foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, Condition.TrueCondition)) { var id = e.Current.AutomationId; if (id.Length > 0) ids.Add(id); }
-            return $"{name}: {ids.Count} ids, {string.Join(",", ids.Take(12))}, line at {ids.IndexOf("case.events")}; ";
+            AutomationElement? c = null;
+            var up = Try(() => { c = by.GetFirstChild(e); return ""; });
+            if (up != "") said.Append($" {depth}:FIRST{up} under {Name(e)}");
+            while (c is not null && left-- > 0)
+            {
+                var name = Name(c);
+                if (depth < 7 || name.Contains('!')) said.Append($" {depth}:{name}");
+                if (depth < 14) Walk(by, c, depth + 1, ref left);
+                var now = c;
+                var next = Try(() => { c = by.GetNextSibling(now); return ""; });
+                if (next != "") { said.Append($" {depth}:NEXT{next} after {name}"); break; }
+            }
         }
-        var fresh = AutomationElement.FromHandle(new IntPtr(window.Current.NativeWindowHandle));
-        var raw = new List<string>();
-        void Walk(AutomationElement e, int depth)
-        {
-            if (raw.Count > 40 || depth > 9) return;
-            for (var c = TreeWalker.RawViewWalker.GetFirstChild(e); c is not null && raw.Count <= 40; c = TreeWalker.RawViewWalker.GetNextSibling(c)) { raw.Add($"{depth}:{c.Current.ControlType.ProgrammaticName.Split('.')[^1]}#{c.Current.AutomationId}"); Walk(c, depth + 1); }
-        }
-        Walk(fresh, 0);
-        return $"[{All("window", window)}{All("fresh", fresh)}raw {string.Join(" ", raw)}]";
+        var n = 600;
+        Walk(TreeWalker.ControlViewWalker, window, 0, ref n);
+        said.Append($"; walked {600 - n}; again: ").Append(Try(() => (ById(window, "case.events") is null ? "missing" : "there")));
+        return said.Append(']').ToString();
     }
 
     public static AutomationElement? ById(AutomationElement root, string id) => root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
