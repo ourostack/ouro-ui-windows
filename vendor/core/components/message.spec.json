@@ -155,19 +155,38 @@
       "type": "Message (registry/ouro/components/ouro/message)",
       "deviations": [
         "Web also has the post and reply variants, avatars, quotes, attachments, footers and actions; native kits draw the chat variant's text, author, time and state, and take the rest as later slots.",
-        "Web draws failed as a Not sent marker with Retry and Delete buttons, read as the message's description, not its name; native kits fold Not sent into the spoken name and draw no buttons yet.",
-        "Web shows pending only after a send has taken more than a second; native kits show it as soon as it is set.",
-        "Web names the author through `name` and the picture through `avatar`; native kits draw no picture yet."
-      ]
+        "Web draws failed as a Not sent marker, read as the message's description, not its name, with a Retry button and, when the app can delete it, a Delete button, so Tab reaches them; Windows and Android fold Not sent into the spoken name and draw no buttons, so Tab passes the message by.",
+        "Web shows pending only after a send has taken more than a second; Apple waits as web does, and Windows and Android show it as soon as it is set.",
+        "Web names the author through `name` and the picture through `avatar`; Apple draws its avatar, and Windows and Android draw no picture yet."
+      ],
+      "focusOrder": {
+        "own-failed": [
+          {
+            "role": "button",
+            "name": "Retry"
+          }
+        ]
+      }
     },
     "apple": {
-      "type": "OuroMessage (not yet built)"
+      "type": "OuroMessage",
+      "deviations": [
+        "Apple draws failed as a Not sent line under the message with a Retry button, and Edit and Delete buttons when the app offers them, so the keyboard reaches them, as on web."
+      ],
+      "focusOrder": {
+        "own-failed": [
+          {
+            "role": "button",
+            "name": "Retry"
+          }
+        ]
+      }
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroMessage, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroMessage, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroMessage, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroMessage, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }
