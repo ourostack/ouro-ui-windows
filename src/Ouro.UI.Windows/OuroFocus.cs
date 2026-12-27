@@ -65,6 +65,38 @@ internal sealed class OuroFocus
             else if (unbuilt is not null && e.TryCancel()) unbuilt();
         }), true);
 
+    [ThreadStatic]
+    private static Action? letGo;
+
+    /// <summary>
+    /// Call when a menu or a list opens that a press outside it closes: the page can't take the keyboard when that press is let go.
+    /// </summary>
+    /// <remarks>
+    /// The press closes the menu, and focus goes back to what opened it, but the page behind still gets the press's release. WinUI's ScrollViewer takes focus on a release when
+    /// it believes a button is down, and an earlier click whose release something else handled leaves it believing so (still in Windows App SDK 2.7.2, #116). This refuses that
+    /// one move. It ends there, or at the next press on the page, which is a new click.
+    /// </remarks>
+    internal static void KeepFromPage(XamlRoot? root)
+    {
+        letGo?.Invoke();
+        if (root?.Content is not { } page) return;
+        PointerEventHandler pressed = (_, _) => letGo?.Invoke();
+        EventHandler<LosingFocusEventArgs> losing = (_, e) =>
+        {
+            if (e.FocusState != FocusState.Pointer || e.NewFocusedElement is not ScrollViewer) return;
+            letGo?.Invoke();
+            e.TryCancel();
+        };
+        letGo = () =>
+        {
+            letGo = null;
+            page.RemoveHandler(UIElement.PointerPressedEvent, pressed);
+            FocusManager.LosingFocus -= losing;
+        };
+        page.AddHandler(UIElement.PointerPressedEvent, pressed, true);
+        FocusManager.LosingFocus += losing;
+    }
+
     internal static Control? First(UIElement element) =>
         element is Control { IsTabStop: true, IsEnabled: true, Visibility: Visibility.Visible } control ? control : FocusManager.FindFirstFocusableElement(element) as Control;
 

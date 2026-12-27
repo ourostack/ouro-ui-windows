@@ -111,7 +111,11 @@ public sealed partial class OuroSelect : Control
             };
             box.GotFocus += (_, _) => Refresh();
             box.LostFocus += (_, _) => Refresh();
-            box.DropDownOpened += (_, _) => Refresh();
+            box.DropDownOpened += (_, _) =>
+            {
+                OuroFocus.KeepFromPage(XamlRoot);
+                Refresh();
+            };
             box.DropDownClosed += (_, _) => Refresh();
         }
         Fill();
