@@ -3,6 +3,7 @@
 // spec's windows deviation): Close and Escape always work.
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Input;
 
 namespace Ouro.UI.Windows;
 
@@ -10,7 +11,7 @@ namespace Ouro.UI.Windows;
 public sealed partial class OuroSheet : OuroPanel
 {
     public static readonly DependencyProperty SideProperty = DependencyProperty.Register(nameof(Side), typeof(OuroSheetSide), typeof(OuroSheet), new PropertyMetadata(OuroSheetSide.Bottom, (d, _) => ((OuroSheet)d).Refresh()));
-    public static readonly DependencyProperty ModalProperty = DependencyProperty.Register(nameof(Modal), typeof(bool), typeof(OuroSheet), new PropertyMetadata(true));
+    public static readonly DependencyProperty ModalProperty = DependencyProperty.Register(nameof(Modal), typeof(bool), typeof(OuroSheet), new PropertyMetadata(true, (d, _) => ((OuroSheet)d).Held()));
     public static readonly DependencyProperty CloseOnOutsidePressProperty = DependencyProperty.Register(nameof(CloseOnOutsidePress), typeof(bool?), typeof(OuroSheet), new PropertyMetadata(null));
 
     /// <summary>The edge it comes from. Default bottom.</summary>
@@ -29,6 +30,14 @@ public sealed partial class OuroSheet : OuroPanel
     protected override AutomationControlType Role => AutomationControlType.Pane;
 
     protected override bool TakesFocus => Modal;
+
+    // Beside the page it is no focus trap: Tab passes through its controls and on, and the panel itself is no stop.
+    private void Held()
+    {
+        IsTabStop = Modal;
+        TabFocusNavigation = Modal ? KeyboardNavigationMode.Cycle : KeyboardNavigationMode.Local;
+        Refresh();
+    }
 
     internal override (string, object?)[] Facts() => [("side", Side), ("modal", Modal), ("outsidePress", ClosesOnOutsidePress)];
 
