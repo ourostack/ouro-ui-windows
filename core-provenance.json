@@ -13,6 +13,10 @@
       "from": "dist/hx/components.claims.json",
       "sha256": "68f36a3572d59739c377c0755e391f5c83e5c833f1613d6f53a90d58cb06f58c"
     },
+    "vendor/core/accessible-names.cases.json": {
+      "from": "dist/hx/accessible-names.cases.json",
+      "sha256": "29373254818962a897d739ee494d6c22a84f69bbf815c1fad4af385f7bc03d3d"
+    },
     "vendor/core/components/component.schema.json": {
       "from": "dist/hx/components/component.schema.json",
       "sha256": "b390f17721ae8110c35d1366c57c5afb0ebf1713071a04ef3a6b55bc8162a1da"

@@ -876,7 +876,7 @@ public static class OuroA2UI
         _ => v.DeepClone(),
     };
 
-    private static string Quote(string s)
+    internal static string Quote(string s)
     {
         var b = new StringBuilder(s.Length + 2).Append('"');
         for (var i = 0; i < s.Length; i++)
