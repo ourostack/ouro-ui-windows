@@ -57,6 +57,25 @@
         { "node": { "role": "text", "name": "Untitled recipe" }, "field": "node", "why": "UI Automation reads the words a control shows as text inside the control, beside the control's own name." }
       ],
       "gaps": []
+    },
+    "android": {
+      "conventions": [
+        { "node": { "role": "button", "name": "New recipe" }, "field": "box", "edges": ["right", "bottom"], "why": "Android's smallest target is 48 dp where web's button is 44 points tall, and Roboto sets the same words narrower." },
+        { "node": { "role": "text", "name": "This week" }, "field": "node", "why": "The label is the list's name for TalkBack, so it is read as that and not a second time as text." },
+        { "node": { "role": "group", "name": "This week" }, "field": "box", "edges": ["top", "bottom"], "why": "The label is part of the list it names, so the list's box starts at its label; the rest follows from the 48 dp button above it and Android's line heights." },
+        { "node": { "role": "listitem" }, "field": "box", "edges": ["top", "bottom"], "why": "Android's text is Roboto and its smallest target is 48 dp, where web's button is 44 points, so what follows the button sits lower, and rows, set to Android's own line heights, are a little shorter." },
+        { "node": { "role": "button", "name": "Braised short ribs" }, "field": "name", "why": "Android merges a pressable row into one node, so TalkBack reads its title and its description in one stop." },
+        { "node": { "role": "button", "name": "Braised short ribs" }, "field": "box", "why": "A pressable row is one node on Android and its box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "button", "name": "Lemon orzo" }, "field": "name", "why": "Android merges a pressable row into one node, so TalkBack reads its title and its description in one stop." },
+        { "node": { "role": "button", "name": "Lemon orzo" }, "field": "box", "why": "A pressable row is one node on Android and its box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "button", "name": "Miso soup" }, "field": "name", "why": "Android merges a pressable row into one node, so TalkBack reads its title and its description in one stop." },
+        { "node": { "role": "button", "name": "Miso soup" }, "field": "box", "why": "A pressable row is one node on Android and its box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "button", "name": "Untitled recipe" }, "field": "box", "why": "A pressable row is one node on Android and its box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "text", "name": "3 hours" }, "field": "node", "why": "The description is part of its row's name, so it isn't read a second time as text." },
+        { "node": { "role": "text", "name": "25 minutes" }, "field": "node", "why": "The description is part of its row's name, so it isn't read a second time as text." },
+        { "node": { "role": "text", "name": "15 minutes" }, "field": "node", "why": "The description is part of its row's name, so it isn't read a second time as text." }
+      ],
+      "gaps": []
     }
   }
 }
