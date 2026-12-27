@@ -1,0 +1,1 @@
+{"scenarios": [{"component": "select", "says": [], "closes": ["outside"], "cases": {"course": {"n": "Course, required"}, "chosen-with-error": {"n": "Course"}}, "do": ["focus ComboBox|{n}", "keys Enter", "shown ListItem|Main", "click outside", "gone ListItem|Starter", "at ComboBox|{n}"]}]}
