@@ -51,38 +51,57 @@ internal static class Program
             foreach (AutomationElement e in shop.Window.FindAll(TreeScope.Descendants, Condition.TrueCondition))
             {
                 var id = e.Current.AutomationId;
-                if (id.StartsWith("case.", StringComparison.Ordinal) && id != "case.events" || id.StartsWith("extra.", StringComparison.Ordinal)) trees[id] = Shop.Read(e);
+                if (id.StartsWith("case.", StringComparison.Ordinal) && id != "case.events" || id.StartsWith("extra.", StringComparison.Ordinal))
+                {
+                    try { trees[id] = Shop.Read(e); }
+                    catch (Exception x) { faults[id.StartsWith("case.", StringComparison.Ordinal) ? id["case.".Length..] : id] = x.Message; }
+                }
                 else if (id.StartsWith("open.", StringComparison.Ordinal) && !id.Contains(".removes-") && id != "open.sheet.leaves") openers.Add(id["open.".Length..]);
             }
             // Shift+Tab goes back from where Tab started, so it meets the last stop first.
             List<Stop> Page(bool back)
             {
-                Shop.Focus(shop.Need("start"));
-                var stops = shop.Walk(back, (now, _) => now.Case == "start");
-                if (shop.Died() is { } how) faults[back ? "Shift+Tab" : "Tab"] = $"{how}; {stops[^1].Name}";
+                List<Stop> stops = [];
+                string? cut;
+                try
+                {
+                    Shop.Focus(shop.Need("start"));
+                    stops = shop.Walk(back, (now, _) => now.Case == "start");
+                    cut = stops.LastOrDefault() is { Id: "" } last ? last.Name : null;
+                }
+                catch (Exception x) { cut = x.Message; }
+                if ((shop.Died() is { } how ? cut is null ? how : $"{how}; {cut}" : cut) is { } why) faults[back ? "Shift+Tab" : "Tab"] = why;
                 return stops;
             }
-            // An app that died leaves nothing to read, so what comes next gets a new one.
-            void Alive()
-            {
-                if (shop.Died() is null) return;
-                shop.Dispose();
-                shop = new Shop(app, arguments);
-            }
             var forward = Page(false);
-            Alive();
-            var back = Page(true);
+            // A new app's elements have other ids, so stops walked in one couldn't be matched to these trees.
+            var back = new List<Stop>();
+            if (shop.Died() is null) back = Page(true);
+            else faults["Shift+Tab"] = "not walked, because Ouro Shop stopped running during Tab";
             var panels = new SortedDictionary<string, object>(StringComparer.Ordinal);
-            foreach (var id in openers)
+            for (var i = 0; i < openers.Count; i++)
             {
-                Alive();
-                try { panels[id] = Panel(shop, id); }
-                catch (Exception x)
+                var id = openers[i];
+                // A panel is read whole in one app, so after a crash the next one gets a new app. The crash itself is already in faults.
+                if (shop.Died() is not null)
                 {
-                    faults[id] = shop.Died() is { } how ? $"{how}; {x.Message}" : x.Message;
-                    // What it left open would be in the next one's way.
                     shop.Dispose();
+                    try { shop = new Shop(app, arguments); }
+                    catch (Exception x)
+                    {
+                        foreach (var left in openers.Skip(i)) faults[left] = $"Ouro Shop didn't open again: {x.Message}";
+                        break;
+                    }
                 }
+                string? wrong = null;
+                try { panels[id] = Panel(shop, id); }
+                catch (Exception x) { wrong = x.Message; }
+                if (shop.Died() is { } how) wrong = wrong is null ? how : $"{how}; {wrong}";
+                if (wrong is null) continue;
+                faults[id] = wrong;
+                panels.Remove(id);
+                // What it left open would be in the next one's way.
+                shop.Dispose();
             }
             return new { setting, arguments, trees, forward, back, panels, faults };
         }
