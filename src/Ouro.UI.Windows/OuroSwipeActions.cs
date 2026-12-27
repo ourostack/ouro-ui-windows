@@ -129,6 +129,7 @@ public sealed partial class OuroSwipeActions : Control
     private MenuFlyout Menu()
     {
         var menu = new MenuFlyout();
+        menu.Opened += (_, _) => OuroFocus.KeepFromPage(XamlRoot);
         menu.Opening += (_, _) =>
         {
             Fill(menu);
