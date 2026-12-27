@@ -91,7 +91,10 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroSeparator (not yet built)"
+      "type": "Ouro.UI.Windows.OuroSeparator"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroSeparator, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

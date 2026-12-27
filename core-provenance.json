@@ -1,9 +1,9 @@
 {
-  "coreTag": "v1.17.5",
+  "coreTag": "v1.17.7",
   "files": {
     "vendor/core/ouro-actions.mts": {
       "from": "dist/actions/ouro-actions.mts",
-      "sha256": "7c2cd0c75bec34100660de057821b6b19c01c658edf3a542d5696cfdacfa3087"
+      "sha256": "06261bd1fa7771daeae0f410c366b38503c66831d6ea487be155339f3390f4f6"
     },
     "vendor/core/ouro-actions-windows.mts": {
       "from": "dist/actions/ouro-actions-windows.mts",
@@ -51,31 +51,31 @@
     },
     "vendor/core/components/checkbox.spec.json": {
       "from": "dist/hx/components/checkbox.spec.json",
-      "sha256": "47827f0cd218c6af01a5444b50ea8b2aa8d06cee97a01587a71979cb70c4fc8b"
+      "sha256": "43c9b5ee4a4abf4bfe463c31a8da7c852537e00ea43b03ad40c450f6bbc72fd8"
     },
     "vendor/core/components/text-field.spec.json": {
       "from": "dist/hx/components/text-field.spec.json",
-      "sha256": "ceeb6ccb642728ad0745ab2d425aee4b479fa654393c4a1bf0f462b59240085b"
+      "sha256": "a8648e2e7ea8efbd1eb79191b77915ac9f15e84a63623ec49cfc3515c2016caa"
     },
     "vendor/core/components/separator.spec.json": {
       "from": "dist/hx/components/separator.spec.json",
-      "sha256": "2f79812f8c1e2702839619c4bb0565d2d43695a577bb8ce905bacc5dd9e919e7"
+      "sha256": "4ce2f12c9e7f967ef133841107cb77c8d4bfc843a8817be3ac0ecf7e95e4570a"
     },
     "vendor/core/components/description-list.spec.json": {
       "from": "dist/hx/components/description-list.spec.json",
-      "sha256": "9569a8a4490ad1730f578ca7248145d890fe5bf251facc080ca8d7d4d763d043"
+      "sha256": "c6a752f12870ea99c0a46073cdcf00ba28a7032f70a3ad3dfa86bb48ead29c34"
     },
     "vendor/core/components/tabs.spec.json": {
       "from": "dist/hx/components/tabs.spec.json",
-      "sha256": "2d2f8286cadf9509eb3857bdcdfb3af7e4054ab07dd10e3c3d2f7b748a8ed72f"
+      "sha256": "d0b782817cd729f6cc1f60f0d9620debf06989400f7e743b94236cfc29302bed"
     },
     "vendor/core/components/tab-bar.spec.json": {
       "from": "dist/hx/components/tab-bar.spec.json",
-      "sha256": "afa5424d07772151550fd6ec1bb35e265b6f189d09799d108ce430990760a8bc"
+      "sha256": "3dcf6220b93c3a5e9c47e87a4080b305a48143928357f52e9c97f064a84edb0f"
     },
     "vendor/core/components/sidebar.spec.json": {
       "from": "dist/hx/components/sidebar.spec.json",
-      "sha256": "3b905a9e22068821372a99b869a282778aecf39114889a60bc7c3958101371e4"
+      "sha256": "b7402271aa36a90e80b593c7a73a8e35b86d0b173a3e60a91c7fd6099c4e88bf"
     },
     "vendor/core/components/dialog.spec.json": {
       "from": "dist/hx/components/dialog.spec.json",
@@ -83,27 +83,27 @@
     },
     "vendor/core/components/sheet.spec.json": {
       "from": "dist/hx/components/sheet.spec.json",
-      "sha256": "83b538dd8417600e429afce56ba695a9b4e1bf8bf02884c4a082805a471f2035"
+      "sha256": "9b706793ec90564f0c553f74fa77e757d00217b259a0e53f0506df8dd8c89aa7"
     },
     "vendor/core/components/confirm-dialog.spec.json": {
       "from": "dist/hx/components/confirm-dialog.spec.json",
-      "sha256": "f4e0143132f8f4a074f8d0f406b19b99b544f476d726526c6342be035100f8ab"
+      "sha256": "153cb415c57fd8b72e8eb0b4cffca32f6c708093f0fd315c42cda22c6bd02d1b"
     },
     "vendor/core/components/item-group.spec.json": {
       "from": "dist/hx/components/item-group.spec.json",
-      "sha256": "34e1b85a745dab46976cb2a82ebd3f46ee9815a7d78a145929b67076d75a447d"
+      "sha256": "93f8a4677f939bb0722bfad9b4c2dc77482def23fef69350600406b5f106833e"
     },
     "vendor/core/components/swipe-actions.spec.json": {
       "from": "dist/hx/components/swipe-actions.spec.json",
-      "sha256": "11513fdc98e23b9317865e3c53905324a13767b90eb01d952cd0fb3a6034993a"
+      "sha256": "81fc0cedba23696a44d5fb4eae3a128404a76fe922aef54e6922739c92f168c1"
     },
     "vendor/core/components/reorderable.spec.json": {
       "from": "dist/hx/components/reorderable.spec.json",
-      "sha256": "f3a1b451c12691f1aaffe99e95dcc1a77ec3112a01a378dff8f673caf181d919"
+      "sha256": "2c63855e2be258b094e95be5e984ebeb95bfada6489e5d097cc8a165b25b9039"
     },
     "vendor/core/components/conversation-list.spec.json": {
       "from": "dist/hx/components/conversation-list.spec.json",
-      "sha256": "6c4ff124534630c8bd51d7cd3c7a2d9235dd9bb1fee3418543195950f7db2bdb"
+      "sha256": "7528a9d86690ccfc954ec15911dbe24a0082f423723873cb9ab662a6dce09872"
     },
     "vendor/core/components/message.spec.json": {
       "from": "dist/hx/components/message.spec.json",
@@ -111,7 +111,7 @@
     },
     "vendor/core/components/reaction-bar.spec.json": {
       "from": "dist/hx/components/reaction-bar.spec.json",
-      "sha256": "e9aca94a2ef7b779448fc4a5e7c176de1271e514ee9a05bab892f024a7444b84"
+      "sha256": "8d8e55860739573c82ff8c608d56fd9f16b4da0be6673cc843a72a23828aa8d2"
     },
     "vendor/core/components/message-list.spec.json": {
       "from": "dist/hx/components/message-list.spec.json",
@@ -119,11 +119,11 @@
     },
     "vendor/core/components/composer.spec.json": {
       "from": "dist/hx/components/composer.spec.json",
-      "sha256": "eafbfb9bb0aa164955b1c144c3ad4bc2f361f61d1863ef70f508cf5d47356eda"
+      "sha256": "a7673426c96e7a7b1e8331652201b6b079b80abaad21d6253926f2c2adaea17a"
     },
     "vendor/core/components/table.spec.json": {
       "from": "dist/hx/components/table.spec.json",
-      "sha256": "0b0bc63197052f515b409be7982f74b977a8c60402939d612664fd85a53e0cfa"
+      "sha256": "38ed16455781dd175d6338b6df3167f9e0d963c4d8863c5832d28fe53568bfce"
     },
     "vendor/core/components/select.spec.json": {
       "from": "dist/hx/components/select.spec.json",
@@ -135,7 +135,7 @@
     },
     "vendor/core/components/field.spec.json": {
       "from": "dist/hx/components/field.spec.json",
-      "sha256": "7c8df81aa04eb6e2ec28c9407ef5bc02133f6e1b479763a2fc586225a37d5970"
+      "sha256": "8a60ae6e2d2fd3dbb08f3823b95c4417a8e990c14e9ccca90fe5718b091676aa"
     },
     "vendor/core/ouro-composed.mts": {
       "from": "dist/composed/ouro-composed.mts",
@@ -155,20 +155,20 @@
     },
     "vendor/core/a2ui/catalog.json": {
       "from": "dist/hx/a2ui/catalog.json",
-      "sha256": "428709ea3dd4184fb6708bac825f6c8479ddda73b867b5ce11f1cbbb53faaf76"
+      "sha256": "f36ab2a640d9524ae66a1fe42956265b3621e3ec3cd5324970f29a1aa078a01a"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.cs": {
       "from": "dist/windows/OuroTokens.cs",
-      "sha256": "0a609b774dd0fdff5683b87faf36c69db60de4902fa6d5e9eb8337bea73ec3cb"
+      "sha256": "34dc88090b48f72396520d4e53c81ffcc1bd95ab5970f90819d64e28409d6b7c"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.xaml": {
       "from": "dist/windows/OuroTokens.xaml",
-      "sha256": "8437be70a2fc30427e12d9a22754ec5172ee104aa43ad37ee4b90f123735846b"
+      "sha256": "4ce3611a4fdb18c1a30880c2e0f1e85780fb5459ccddd85e94852d510d91bc3f"
     },
     "vendor/core/a2ui/conformance/recipe.catalog.json": {
       "from": "standard/hx/a2ui/conformance/recipe.catalog.json",
       "source": "tag",
-      "sha256": "1b03ca13863065c8aa2b7bdfdda9694fea9a69764b3d938c5192924057674718"
+      "sha256": "ba5e0a77d8808d8cafa285ef037080617e17487a866b51e8e98274fa1a2e2949"
     },
     "vendor/core/a2ui/conformance/cases/action-buttons.json": {
       "from": "standard/hx/a2ui/conformance/cases/action-buttons.json",

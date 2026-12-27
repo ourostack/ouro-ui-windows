@@ -123,13 +123,13 @@
       "type": "ItemGroup (registry/ouro/components/ouro/item)"
     },
     "apple": {
-      "type": "OuroItemGroup (not yet built)"
+      "type": "OuroItemGroup"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroItemGroup, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroItemGroup, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroItemGroup, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroItemGroup, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

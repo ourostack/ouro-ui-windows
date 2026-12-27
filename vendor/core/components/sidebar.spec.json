@@ -194,19 +194,19 @@
       ]
     },
     "apple": {
-      "type": "OuroSidebar (not yet built)",
+      "type": "OuroSidebar",
       "deviations": [
         "On iPhone the app uses OuroTabBar; on iPad and Mac this is the sidebar column. Items are buttons with the selected trait, as SwiftUI has no link role."
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroSidebar (not yet built)",
+      "type": "Ouro.UI.Windows.OuroSidebar",
       "deviations": [
         "Built on WinUI's NavigationView semantics, whose compact pane is the collapsed rail."
       ]
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroSidebar (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroSidebar",
       "deviations": [
         "Drawn as a list of Role.Button nodes rather than Material's NavigationDrawerItem, which has no link role either; used on tablets and foldables, where a phone uses OuroTabBar."
       ]

@@ -198,13 +198,13 @@
       ]
     },
     "apple": {
-      "type": "OuroReactionBar (not yet built)"
+      "type": "OuroReactionBar"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroReactionBar, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroReactionBar, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroReactionBar, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroReactionBar, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

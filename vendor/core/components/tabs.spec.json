@@ -19,7 +19,10 @@
     {
       "name": "orientation",
       "type": "enum",
-      "values": ["horizontal", "vertical"],
+      "values": [
+        "horizontal",
+        "vertical"
+      ],
       "default": "horizontal",
       "description": "Horizontal puts the tabs in a row above the panel; vertical in a column beside it. Where the screen is narrow it stays a row."
     }
@@ -171,19 +174,19 @@
       ]
     },
     "apple": {
-      "type": "OuroTabs (not yet built)",
+      "type": "OuroTabs",
       "deviations": [
         "Tabs are buttons with the selected trait, as SwiftUI has no tab-list role."
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroTabs (not yet built)",
+      "type": "Ouro.UI.Windows.OuroTabs",
       "deviations": [
         "Drawn as a templated control on WinUI's TabView or Pivot semantics without its close and add buttons, which web's Tabs has no equivalent for."
       ]
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroTabs (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroTabs",
       "deviations": [
         "Drawn rather than Material's TabRow, whose indicator and heights differ; its tabs carry Role.Tab as TabRow's do."
       ]

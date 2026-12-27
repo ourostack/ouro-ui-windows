@@ -191,16 +191,16 @@
       ]
     },
     "apple": {
-      "type": "OuroSheet (not yet built)"
+      "type": ".ouroSheet(isPresented:title:description:hideTitle:detents:closeLabel:onDismiss:content:footer:) (ouro-ui-apple)"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroSheet (not yet built)",
+      "type": "Ouro.UI.Windows.OuroSheet",
       "deviations": [
         "No drag to dismiss with a mouse; a touch screen drags it, and the close button and Escape always close it."
       ]
     },
     "android": {
-      "type": "OuroSheet (not yet built)"
+      "type": "OuroSheet"
     }
   }
 }
