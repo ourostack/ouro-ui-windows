@@ -11,7 +11,7 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\Ouro.Actions\Ouro.Actions.csproj" />
+    <PackageReference Include="Ouro.Actions" Version="0.13.0" />
     <Compile Include="..\Generated\OuroActions.g.cs" Link="Generated\OuroActions.g.cs" />
     <Compile Include="..\Shared\ShoppingHandler.cs" Link="Shared\ShoppingHandler.cs" />
   </ItemGroup>

@@ -23,7 +23,7 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\Ouro.UI.Windows\Ouro.UI.Windows.csproj" />
+    <PackageReference Include="Ouro.UI.Windows" Version="0.13.0" />
     <Compile Include="..\Generated\OuroActions.g.cs" Link="Generated\OuroActions.g.cs" />
     <Compile Include="..\Shared\ShoppingHandler.cs" Link="Shared\ShoppingHandler.cs" />
     <!-- The composed page's catalog, the card the agent composed and its two updates (shopping.composed.mts writes them). -->

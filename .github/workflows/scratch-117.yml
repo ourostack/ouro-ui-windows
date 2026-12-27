@@ -1,0 +1,39 @@
+name: Scratch 117
+on:
+  push:
+    branches: [scratch/issue-117-from-nuget]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Wait for nuget.org to list 0.13.0
+        run: |
+          foreach ($i in 1..60) {
+            $ok = @("ouro.actions", "ouro.ui.windows") | Where-Object { try { (Invoke-RestMethod "https://api.nuget.org/v3-flatcontainer/$_/index.json").versions -contains "0.13.0" } catch { $false } }
+            if (@($ok).Count -eq 2) { "Listed"; exit 0 }
+            Start-Sleep 30
+          }
+          throw "Not listed after 30 minutes"
+      - name: Build Ouro Shop from nuget.org, with the kit's source gone
+        run: |
+          Remove-Item -Recurse -Force src
+          dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish tools/walk -c Release -o out/walk
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem out/app/Ouro.*.dll | ForEach-Object { "$($_.Name) $($_.VersionInfo.ProductVersion)" }
+      - name: Every key scenario
+        run: |
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+          out\walk\OuroShop.Walk.exe keys out\app\OuroShop.WinUI.exe out\keys.json tools\walk\keys.json
+          exit $LASTEXITCODE
