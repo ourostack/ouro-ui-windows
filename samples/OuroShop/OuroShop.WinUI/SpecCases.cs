@@ -1,7 +1,8 @@
 // The page the keyboard and same-tree checks read (--page cases): every case of every component spec in vendor/core/components, in
 // core's own words, one under another. Each case sits in a group with the automation id case.<component>.<case>; a dialog, a sheet or a
 // confirm dialog opens from its button, open.<component>.<case>, and carries the id itself. A slot the spec's focusOrder lists holds a button
-// with the id slot.<slot>. The line at the top, case.events, says every event a control raised, so a check hears what the app hears.
+// with the id slot.<slot>. The line at the top, case.events, says every event a control raised, so a check hears what the app hears; it is
+// never empty, so a check that reads nothing there knows it didn't read the page (#128).
 // Below the cases are the lists, panels and long contents a case has no room for, extra.<component>.<what>. tools/walk reads all of it.
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -32,7 +33,7 @@ internal sealed class SpecCases
 {
     private readonly Grid host = new();
     private readonly StackPanel page = new() { Spacing = 24, Padding = new Thickness(32), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock events = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+    private readonly TextBlock events = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, Text = "0 page: no events yet" };
     private readonly List<string> heard = [];
 
     public static Grid Page(Brush background)

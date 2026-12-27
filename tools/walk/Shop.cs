@@ -94,16 +94,26 @@ internal sealed class Shop : IDisposable
     public static AutomationElement? ById(AutomationElement root, string id) => root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
 
     /// <summary>
-    /// The element with this automation id, or null when the page has none. Windows sometimes drops the window's element for a moment, and a search
-    /// under it then finds nothing: asking the window itself throws in that case, so "not there" is never said of a page that wasn't read (#116).
+    /// The element with this automation id, or null when the page has none. A search sometimes finds nothing in a page that is there, for a moment (#116),
+    /// while the window itself still answers (#128). So each search looks for the events line too, which is always on the page: without it the page wasn't
+    /// read, and this throws for <see cref="Wait.For"/> to ask again instead of saying "not there".
     /// </summary>
     public AutomationElement? InPage(string id)
     {
-        var window = Window;
-        if (ById(window, id) is { } found) return found;
-        _ = window.Current.ProcessId;
-        return null;
+        var found = Window.FindAll(TreeScope.Descendants, new OrCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, id), Line)).Cast<AutomationElement>().ToList();
+        if (!found.Any(IsLine)) throw Unread();
+        return found.FirstOrDefault(e => e.Current.AutomationId == id);
     }
+
+    private const string LineId = "case.events";
+    private static readonly Condition Line = new PropertyCondition(AutomationElement.AutomationIdProperty, LineId);
+
+    private static bool IsLine(AutomationElement e) => e.Current.AutomationId == LineId;
+
+    private static ElementNotAvailableException Unread() => new("Ouro Shop's page couldn't be read");
+
+    /// <summary>What the events line says. It is never empty, so an empty one wasn't read either.</summary>
+    public string Events() => InPage(LineId)!.Current.Name is { Length: > 0 } said ? said : throw Unread();
 
     public AutomationElement Need(string id) => ById(Window, id) ?? throw new InvalidOperationException($"No element with the automation id {id}");
 
@@ -115,19 +125,20 @@ internal sealed class Shop : IDisposable
     {
         if (what.StartsWith('#')) return InPage(what[1..]);
         if (InPage(scope) is { } at && Within(at, what) is { } here) return here;
+        var read = false;
         foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, Mine))
-            if (Within(top, what) is { } found) return found;
-        _ = Window.Current.ProcessId;
-        return null;
+            foreach (AutomationElement e in top.FindAll(TreeScope.Descendants, new OrCondition(Like(what), Line)))
+            {
+                if (Matches(e, what)) return e;
+                read |= IsLine(e);
+            }
+        return read ? null : throw Unread();
     }
 
-    private static AutomationElement? Within(AutomationElement root, string what)
-    {
-        var (role, name) = Named(what);
-        if (!name.EndsWith('*'))
-            return root.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name)).Cast<AutomationElement>().FirstOrDefault(e => role == "*" || Role(e) == role);
-        return root.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().FirstOrDefault(e => Matches(e, what));
-    }
+    private static AutomationElement? Within(AutomationElement root, string what) => root.FindAll(TreeScope.Descendants, Like(what)).Cast<AutomationElement>().FirstOrDefault(e => Matches(e, what));
+
+    // What UI Automation can look for by itself: a whole name. The start of one is matched here, element by element.
+    private static Condition Like(string what) => what.EndsWith('*') ? Condition.TrueCondition : new PropertyCondition(AutomationElement.NameProperty, Named(what).Name);
 
     private static (string Role, string Name) Named(string what) => what.IndexOf('|') is var bar and > 0 ? (what[..bar], what[(bar + 1)..]) : throw new ArgumentException($"{what} is no role|name");
 
