@@ -1,0 +1,926 @@
+{
+  "journey": "list",
+  "version": "1.0.0",
+  "platform": "web",
+  "screen": {
+    "width": 390,
+    "height": 600
+  },
+  "steps": {
+    "open": [
+      {
+        "role": "heading",
+        "name": "Recipes",
+        "box": {
+          "x": 16,
+          "y": 16,
+          "width": 358,
+          "height": 36
+        }
+      },
+      {
+        "role": "button",
+        "name": "New recipe",
+        "box": {
+          "x": 16,
+          "y": 68,
+          "width": 116.56,
+          "height": 44
+        },
+        "focus": 1
+      },
+      {
+        "role": "text",
+        "name": "This week",
+        "box": {
+          "x": 28,
+          "y": 137,
+          "width": 64.22,
+          "height": 18
+        }
+      },
+      {
+        "role": "group",
+        "name": "This week",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 212
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Braised short ribs",
+        "box": {
+          "x": 28,
+          "y": 176,
+          "width": 127.73,
+          "height": 24
+        },
+        "focus": 2
+      },
+      {
+        "role": "text",
+        "name": "3 hours",
+        "box": {
+          "x": 28,
+          "y": 203,
+          "width": 48.02,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 235,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Lemon orzo",
+        "box": {
+          "x": 28,
+          "y": 247,
+          "width": 85.5,
+          "height": 24
+        },
+        "focus": 3
+      },
+      {
+        "role": "text",
+        "name": "25 minutes",
+        "box": {
+          "x": 28,
+          "y": 274,
+          "width": 72.47,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 306,
+          "width": 358,
+          "height": 70
+        }
+      },
+      {
+        "role": "button",
+        "name": "Miso soup",
+        "box": {
+          "x": 28,
+          "y": 318,
+          "width": 74.69,
+          "height": 24
+        },
+        "focus": 4
+      },
+      {
+        "role": "text",
+        "name": "15 minutes",
+        "box": {
+          "x": 28,
+          "y": 345,
+          "width": 69.19,
+          "height": 18
+        }
+      }
+    ],
+    "tab-to-new-recipe": [
+      {
+        "role": "heading",
+        "name": "Recipes",
+        "box": {
+          "x": 16,
+          "y": 16,
+          "width": 358,
+          "height": 36
+        }
+      },
+      {
+        "role": "button",
+        "name": "New recipe",
+        "box": {
+          "x": 16,
+          "y": 68,
+          "width": 116.56,
+          "height": 44
+        },
+        "states": [
+          "focused"
+        ],
+        "focus": 1
+      },
+      {
+        "role": "text",
+        "name": "This week",
+        "box": {
+          "x": 28,
+          "y": 137,
+          "width": 64.22,
+          "height": 18
+        }
+      },
+      {
+        "role": "group",
+        "name": "This week",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 212
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Braised short ribs",
+        "box": {
+          "x": 28,
+          "y": 176,
+          "width": 127.73,
+          "height": 24
+        },
+        "focus": 2
+      },
+      {
+        "role": "text",
+        "name": "3 hours",
+        "box": {
+          "x": 28,
+          "y": 203,
+          "width": 48.02,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 235,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Lemon orzo",
+        "box": {
+          "x": 28,
+          "y": 247,
+          "width": 85.5,
+          "height": 24
+        },
+        "focus": 3
+      },
+      {
+        "role": "text",
+        "name": "25 minutes",
+        "box": {
+          "x": 28,
+          "y": 274,
+          "width": 72.47,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 306,
+          "width": 358,
+          "height": 70
+        }
+      },
+      {
+        "role": "button",
+        "name": "Miso soup",
+        "box": {
+          "x": 28,
+          "y": 318,
+          "width": 74.69,
+          "height": 24
+        },
+        "focus": 4
+      },
+      {
+        "role": "text",
+        "name": "15 minutes",
+        "box": {
+          "x": 28,
+          "y": 345,
+          "width": 69.19,
+          "height": 18
+        }
+      }
+    ],
+    "add-a-recipe": [
+      {
+        "role": "heading",
+        "name": "Recipes",
+        "box": {
+          "x": 16,
+          "y": 16,
+          "width": 358,
+          "height": 36
+        }
+      },
+      {
+        "role": "button",
+        "name": "New recipe",
+        "box": {
+          "x": 16,
+          "y": 68,
+          "width": 116.56,
+          "height": 44
+        },
+        "states": [
+          "focused"
+        ],
+        "focus": 1
+      },
+      {
+        "role": "text",
+        "name": "This week",
+        "box": {
+          "x": 28,
+          "y": 137,
+          "width": 64.22,
+          "height": 18
+        }
+      },
+      {
+        "role": "group",
+        "name": "This week",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 261
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Braised short ribs",
+        "box": {
+          "x": 28,
+          "y": 176,
+          "width": 127.73,
+          "height": 24
+        },
+        "focus": 2
+      },
+      {
+        "role": "text",
+        "name": "3 hours",
+        "box": {
+          "x": 28,
+          "y": 203,
+          "width": 48.02,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 235,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Lemon orzo",
+        "box": {
+          "x": 28,
+          "y": 247,
+          "width": 85.5,
+          "height": 24
+        },
+        "focus": 3
+      },
+      {
+        "role": "text",
+        "name": "25 minutes",
+        "box": {
+          "x": 28,
+          "y": 274,
+          "width": 72.47,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 306,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Miso soup",
+        "box": {
+          "x": 28,
+          "y": 318,
+          "width": 74.69,
+          "height": 24
+        },
+        "focus": 4
+      },
+      {
+        "role": "text",
+        "name": "15 minutes",
+        "box": {
+          "x": 28,
+          "y": 345,
+          "width": 69.19,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 377,
+          "width": 358,
+          "height": 48
+        }
+      },
+      {
+        "role": "button",
+        "name": "Untitled recipe",
+        "box": {
+          "x": 28,
+          "y": 389,
+          "width": 106.91,
+          "height": 24
+        },
+        "focus": 5
+      }
+    ],
+    "tab-to-first-recipe": [
+      {
+        "role": "heading",
+        "name": "Recipes",
+        "box": {
+          "x": 16,
+          "y": 16,
+          "width": 358,
+          "height": 36
+        }
+      },
+      {
+        "role": "button",
+        "name": "New recipe",
+        "box": {
+          "x": 16,
+          "y": 68,
+          "width": 116.56,
+          "height": 44
+        },
+        "focus": 1
+      },
+      {
+        "role": "text",
+        "name": "This week",
+        "box": {
+          "x": 28,
+          "y": 137,
+          "width": 64.22,
+          "height": 18
+        }
+      },
+      {
+        "role": "group",
+        "name": "This week",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 261
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Braised short ribs",
+        "box": {
+          "x": 28,
+          "y": 176,
+          "width": 127.73,
+          "height": 24
+        },
+        "states": [
+          "focused"
+        ],
+        "focus": 2
+      },
+      {
+        "role": "text",
+        "name": "3 hours",
+        "box": {
+          "x": 28,
+          "y": 203,
+          "width": 48.02,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 235,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Lemon orzo",
+        "box": {
+          "x": 28,
+          "y": 247,
+          "width": 85.5,
+          "height": 24
+        },
+        "focus": 3
+      },
+      {
+        "role": "text",
+        "name": "25 minutes",
+        "box": {
+          "x": 28,
+          "y": 274,
+          "width": 72.47,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 306,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Miso soup",
+        "box": {
+          "x": 28,
+          "y": 318,
+          "width": 74.69,
+          "height": 24
+        },
+        "focus": 4
+      },
+      {
+        "role": "text",
+        "name": "15 minutes",
+        "box": {
+          "x": 28,
+          "y": 345,
+          "width": 69.19,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 377,
+          "width": 358,
+          "height": 48
+        }
+      },
+      {
+        "role": "button",
+        "name": "Untitled recipe",
+        "box": {
+          "x": 28,
+          "y": 389,
+          "width": 106.91,
+          "height": 24
+        },
+        "focus": 5
+      }
+    ],
+    "tab-to-second-recipe": [
+      {
+        "role": "heading",
+        "name": "Recipes",
+        "box": {
+          "x": 16,
+          "y": 16,
+          "width": 358,
+          "height": 36
+        }
+      },
+      {
+        "role": "button",
+        "name": "New recipe",
+        "box": {
+          "x": 16,
+          "y": 68,
+          "width": 116.56,
+          "height": 44
+        },
+        "focus": 1
+      },
+      {
+        "role": "text",
+        "name": "This week",
+        "box": {
+          "x": 28,
+          "y": 137,
+          "width": 64.22,
+          "height": 18
+        }
+      },
+      {
+        "role": "group",
+        "name": "This week",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 261
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Braised short ribs",
+        "box": {
+          "x": 28,
+          "y": 176,
+          "width": 127.73,
+          "height": 24
+        },
+        "focus": 2
+      },
+      {
+        "role": "text",
+        "name": "3 hours",
+        "box": {
+          "x": 28,
+          "y": 203,
+          "width": 48.02,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 235,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Lemon orzo",
+        "box": {
+          "x": 28,
+          "y": 247,
+          "width": 85.5,
+          "height": 24
+        },
+        "states": [
+          "focused"
+        ],
+        "focus": 3
+      },
+      {
+        "role": "text",
+        "name": "25 minutes",
+        "box": {
+          "x": 28,
+          "y": 274,
+          "width": 72.47,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 306,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Miso soup",
+        "box": {
+          "x": 28,
+          "y": 318,
+          "width": 74.69,
+          "height": 24
+        },
+        "focus": 4
+      },
+      {
+        "role": "text",
+        "name": "15 minutes",
+        "box": {
+          "x": 28,
+          "y": 345,
+          "width": 69.19,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 377,
+          "width": 358,
+          "height": 48
+        }
+      },
+      {
+        "role": "button",
+        "name": "Untitled recipe",
+        "box": {
+          "x": 28,
+          "y": 389,
+          "width": 106.91,
+          "height": 24
+        },
+        "focus": 5
+      }
+    ],
+    "back-to-first-recipe": [
+      {
+        "role": "heading",
+        "name": "Recipes",
+        "box": {
+          "x": 16,
+          "y": 16,
+          "width": 358,
+          "height": 36
+        }
+      },
+      {
+        "role": "button",
+        "name": "New recipe",
+        "box": {
+          "x": 16,
+          "y": 68,
+          "width": 116.56,
+          "height": 44
+        },
+        "focus": 1
+      },
+      {
+        "role": "text",
+        "name": "This week",
+        "box": {
+          "x": 28,
+          "y": 137,
+          "width": 64.22,
+          "height": 18
+        }
+      },
+      {
+        "role": "group",
+        "name": "This week",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 261
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Braised short ribs",
+        "box": {
+          "x": 28,
+          "y": 176,
+          "width": 127.73,
+          "height": 24
+        },
+        "states": [
+          "focused"
+        ],
+        "focus": 2
+      },
+      {
+        "role": "text",
+        "name": "3 hours",
+        "box": {
+          "x": 28,
+          "y": 203,
+          "width": 48.02,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 235,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Lemon orzo",
+        "box": {
+          "x": 28,
+          "y": 247,
+          "width": 85.5,
+          "height": 24
+        },
+        "focus": 3
+      },
+      {
+        "role": "text",
+        "name": "25 minutes",
+        "box": {
+          "x": 28,
+          "y": 274,
+          "width": 72.47,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 306,
+          "width": 358,
+          "height": 71
+        }
+      },
+      {
+        "role": "button",
+        "name": "Miso soup",
+        "box": {
+          "x": 28,
+          "y": 318,
+          "width": 74.69,
+          "height": 24
+        },
+        "focus": 4
+      },
+      {
+        "role": "text",
+        "name": "15 minutes",
+        "box": {
+          "x": 28,
+          "y": 345,
+          "width": 69.19,
+          "height": 18
+        }
+      },
+      {
+        "role": "listitem",
+        "name": "",
+        "box": {
+          "x": 16,
+          "y": 377,
+          "width": 358,
+          "height": 48
+        }
+      },
+      {
+        "role": "button",
+        "name": "Untitled recipe",
+        "box": {
+          "x": 28,
+          "y": 389,
+          "width": 106.91,
+          "height": 24
+        },
+        "focus": 5
+      }
+    ]
+  }
+}

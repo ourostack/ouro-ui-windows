@@ -1,0 +1,704 @@
+{
+  "version": "1.0.0",
+  "tolerance": 2,
+  "cases": [
+    {
+      "why": "The same reading on both has nothing to report.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 3, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Miso soup", "focus": 4, "box": { "x": 16, "y": 226, "width": 358, "height": 64 } }
+        ],
+        "tab-to-new-recipe": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 3, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Miso soup", "focus": 4, "box": { "x": 16, "y": 226, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 3, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Miso soup", "focus": 4, "box": { "x": 16, "y": 226, "width": 358, "height": 64 } }
+        ],
+        "tab-to-new-recipe": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 3, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Miso soup", "focus": 4, "box": { "x": 16, "y": 226, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": []
+    },
+    {
+      "why": "A node only the native kit has is one difference, at its place in the native reading, and it moves no other node.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "text", "name": "3 recipes", "box": { "x": 16, "y": 52, "width": 80, "height": 18 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": [{ "step": "open", "field": "node", "native": 1 }]
+    },
+    {
+      "why": "A node only web has is one difference, at its place in web's reading, and the nodes after it keep their neighbours.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": [{ "step": "open", "field": "node", "web": 1 }]
+    },
+    {
+      "why": "Nodes with the same role and name pair in order, the first with the first, so only the one that moved differs.",
+      "web": {
+        "open": [
+          { "role": "text", "name": "25 minutes", "box": { "x": 16, "y": 130, "width": 82, "height": 20 } },
+          { "role": "text", "name": "25 minutes", "box": { "x": 16, "y": 194, "width": 82, "height": 20 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "text", "name": "25 minutes", "box": { "x": 16, "y": 130, "width": 82, "height": 20 } },
+          { "role": "text", "name": "25 minutes", "box": { "x": 16, "y": 198, "width": 82, "height": 20 } }
+        ]
+      },
+      "differences": [{ "step": "open", "field": "box", "web": 1, "native": 1, "edges": ["top", "bottom"] }]
+    },
+    {
+      "why": "A node whose role differs pairs with the native node in its place that has its name.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "listitem", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": [{ "step": "open", "field": "role", "web": 1, "native": 1 }]
+    },
+    {
+      "why": "A node whose name differs pairs with the native node in its place that has its role.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "Add recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }
+        ]
+      },
+      "differences": [{ "step": "open", "field": "name", "web": 1, "native": 1 }]
+    },
+    {
+      "why": "Two nodes that share a role but not a place are two differences: a node only web has, and a node only the native kit has.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "Add recipe", "focus": 1, "box": { "x": 16, "y": 540, "width": 358, "height": 44 } }
+        ]
+      },
+      "differences": [
+        { "step": "open", "field": "node", "web": 1 },
+        { "step": "open", "field": "node", "native": 1 }
+      ]
+    },
+    {
+      "why": "A node with neither the role nor the name of a web node is another node, even in the same place.",
+      "web": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }]
+      },
+      "native": {
+        "open": [{ "role": "listitem", "name": "Short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }]
+      },
+      "differences": [
+        { "step": "open", "field": "node", "web": 0 },
+        { "step": "open", "field": "node", "native": 0 }
+      ]
+    },
+    {
+      "why": "In a place, the native node with the web node's name is chosen over one with its role.",
+      "web": {
+        "open": [{ "role": "button", "name": "New recipe", "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }]
+      },
+      "native": {
+        "open": [
+          { "role": "button", "name": "Add", "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "text", "name": "New recipe", "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }
+        ]
+      },
+      "differences": [
+        { "step": "open", "field": "role", "web": 0, "native": 1 },
+        { "step": "open", "field": "node", "native": 0 }
+      ]
+    },
+    {
+      "why": "In a place, the native node that shares more of the web node's box is chosen.",
+      "web": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }]
+      },
+      "native": {
+        "open": [
+          { "role": "button", "name": "Short ribs", "box": { "x": 16, "y": 130, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Ribs", "box": { "x": 16, "y": 100, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": [
+        { "step": "open", "field": "name", "web": 0, "native": 1 },
+        { "step": "open", "field": "node", "native": 0 }
+      ]
+    },
+    {
+      "why": "States compare as a set, so their order doesn't matter.",
+      "web": {
+        "tab-to-new-recipe": [{ "role": "button", "name": "New recipe", "states": ["focused", "busy"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }]
+      },
+      "native": {
+        "tab-to-new-recipe": [{ "role": "button", "name": "New recipe", "states": ["busy", "focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }]
+      },
+      "differences": []
+    },
+    {
+      "why": "A state one reading reports and the other doesn't is a difference.",
+      "web": {
+        "tab-to-new-recipe": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }
+        ]
+      },
+      "native": {
+        "tab-to-new-recipe": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }
+        ]
+      },
+      "differences": [{ "step": "tab-to-new-recipe", "field": "states", "web": 1, "native": 1 }]
+    },
+    {
+      "why": "A value compares exactly, capitals included.",
+      "web": {
+        "open": [{ "role": "textbox", "name": "Search recipes", "value": "orzo", "focus": 1, "box": { "x": 16, "y": 60, "width": 358, "height": 40 } }]
+      },
+      "native": {
+        "open": [{ "role": "textbox", "name": "Search recipes", "value": "Orzo", "focus": 1, "box": { "x": 16, "y": 60, "width": 358, "height": 40 } }]
+      },
+      "differences": [{ "step": "open", "field": "value", "web": 0, "native": 0 }]
+    },
+    {
+      "why": "An empty value is no value.",
+      "web": {
+        "open": [{ "role": "textbox", "name": "Search recipes", "value": "", "focus": 1, "box": { "x": 16, "y": 60, "width": 358, "height": 40 } }]
+      },
+      "native": {
+        "open": [{ "role": "textbox", "name": "Search recipes", "focus": 1, "box": { "x": 16, "y": 60, "width": 358, "height": 40 } }]
+      },
+      "differences": []
+    },
+    {
+      "why": "A node only one reading can focus is a focus difference, and the node after it in the focus order keeps its neighbour.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": [{ "step": "open", "field": "focus", "web": 1, "native": 1 }]
+    },
+    {
+      "why": "A node one reading adds to the focus order moves no other node in it, because only each node's neighbour counts.",
+      "web": {
+        "open": [
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 3, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "button", "name": "Search", "focus": 1, "box": { "x": 16, "y": 14, "width": 44, "height": 40 } },
+          { "role": "button", "name": "New recipe", "focus": 2, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 3, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 4, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": [{ "step": "open", "field": "node", "native": 0 }]
+    },
+    {
+      "why": "Two nodes whose places in the focus order are swapped each give focus.",
+      "web": {
+        "open": [
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 2, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 3, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "button", "name": "New recipe", "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Braised short ribs", "focus": 3, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } },
+          { "role": "button", "name": "Lemon orzo", "focus": 2, "box": { "x": 16, "y": 162, "width": 358, "height": 64 } }
+        ]
+      },
+      "differences": [
+        { "step": "open", "field": "focus", "web": 1, "native": 1 },
+        { "step": "open", "field": "focus", "web": 2, "native": 2 }
+      ]
+    },
+    {
+      "why": "A node read in another place gives order where it left and where it arrived.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "text", "name": "3 recipes", "box": { "x": 16, "y": 52, "width": 80, "height": 18 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } },
+          { "role": "text", "name": "Updated today", "box": { "x": 16, "y": 300, "width": 110, "height": 18 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } },
+          { "role": "text", "name": "Updated today", "box": { "x": 16, "y": 300, "width": 110, "height": 18 } },
+          { "role": "text", "name": "3 recipes", "box": { "x": 16, "y": 52, "width": 80, "height": 18 } }
+        ]
+      },
+      "differences": [
+        { "step": "open", "field": "order", "web": 1, "native": 3 },
+        { "step": "open", "field": "order", "web": 2, "native": 1 }
+      ]
+    },
+    {
+      "why": "Every edge 2 points apart is within the tolerance.",
+      "web": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }]
+      },
+      "native": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 18, "y": 100, "width": 358, "height": 64 } }]
+      },
+      "differences": []
+    },
+    {
+      "why": "An edge 2.005 points apart is within the tolerance too, because frames come back in fractions of a point.",
+      "web": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }]
+      },
+      "native": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 100.005, "width": 358, "height": 64 } }]
+      },
+      "differences": []
+    },
+    {
+      "why": "An edge 2.02 points apart is a difference, which names the edges that moved.",
+      "web": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 98, "width": 358, "height": 64 } }]
+      },
+      "native": {
+        "open": [{ "role": "button", "name": "Braised short ribs", "focus": 1, "box": { "x": 16, "y": 100.02, "width": 358, "height": 64 } }]
+      },
+      "differences": [{ "step": "open", "field": "box", "web": 0, "native": 0, "edges": ["top", "bottom"] }]
+    },
+    {
+      "why": "A wider node moves only its right edge.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 141, "height": 34 } }]
+      },
+      "differences": [{ "step": "open", "field": "box", "web": 0, "native": 0, "edges": ["right"] }]
+    },
+    {
+      "why": "One node can differ in several fields, each its own difference, in the order the fields are compared.",
+      "web": {
+        "tab-to-new-recipe": [{ "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }]
+      },
+      "native": {
+        "tab-to-new-recipe": [{ "role": "button", "name": "Add recipe", "focus": 1, "box": { "x": 256, "y": 14, "width": 112, "height": 40 } }]
+      },
+      "differences": [
+        { "step": "tab-to-new-recipe", "field": "name", "web": 0, "native": 0 },
+        { "step": "tab-to-new-recipe", "field": "states", "web": 0, "native": 0 },
+        { "step": "tab-to-new-recipe", "field": "box", "web": 0, "native": 0, "edges": ["left", "right"] }
+      ]
+    },
+    {
+      "why": "A step only web read is one difference, and its nodes aren't.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }],
+        "tab-to-new-recipe": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } }
+        ]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "differences": [{ "step": "tab-to-new-recipe", "field": "step" }]
+    },
+    {
+      "why": "A step only the native kit read is one difference, after web's steps.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }],
+        "add-a-recipe": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "tab-to-new-recipe": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }],
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }],
+        "add-a-recipe": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 18, "width": 132, "height": 38 } }]
+      },
+      "differences": [
+        { "step": "add-a-recipe", "field": "box", "web": 0, "native": 0, "edges": ["bottom"] },
+        { "step": "tab-to-new-recipe", "field": "step" }
+      ]
+    },
+    {
+      "why": "A step is a reading's own key, so a step named like a property every object inherits, such as constructor, is still a step.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }],
+        "constructor": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "differences": [{ "step": "constructor", "field": "step" }]
+    },
+    {
+      "why": "A convention allows the field it names, for the node it names, and nothing else.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "heading", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 24 } }
+        ]
+      },
+      "allow": {
+        "conventions": [
+          { "node": { "role": "group", "name": "This week" }, "field": "role", "why": "The native kit reads a list's label as a heading, and has no named group around the list." }
+        ],
+        "gaps": []
+      },
+      "today": "2026-12-13",
+      "differences": [
+        { "step": "open", "field": "role", "web": 1, "native": 1, "allowedBy": { "convention": 0 } },
+        { "step": "open", "field": "box", "web": 1, "native": 1, "edges": ["bottom"] }
+      ],
+      "unused": []
+    },
+    {
+      "why": "A convention narrowed by node allows that node's difference, and the same difference on another node fails.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "text", "name": "3 recipes", "box": { "x": 16, "y": 52, "width": 80, "height": 18 } }
+        ]
+      },
+      "native": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 141, "height": 34 } },
+          { "role": "text", "name": "3 recipes", "box": { "x": 16, "y": 52, "width": 86, "height": 18 } }
+        ]
+      },
+      "allow": {
+        "conventions": [
+          { "node": { "role": "heading" }, "field": "box", "edges": ["right"], "why": "The native kit sets headings in another font, so a heading's line ends in a different place." }
+        ],
+        "gaps": []
+      },
+      "today": "2026-12-13",
+      "differences": [
+        { "step": "open", "field": "box", "web": 0, "native": 0, "edges": ["right"], "allowedBy": { "convention": 0 } },
+        { "step": "open", "field": "box", "web": 1, "native": 1, "edges": ["right"] }
+      ],
+      "unused": []
+    },
+    {
+      "why": "A box convention allows only the edges it lists, so a difference in another edge fails and the convention is unused.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 141, "height": 41 } }]
+      },
+      "allow": {
+        "conventions": [
+          { "node": { "role": "heading" }, "field": "box", "edges": ["right"], "why": "The native kit sets headings in another font, so a heading's line ends in a different place." }
+        ],
+        "gaps": []
+      },
+      "today": "2026-12-13",
+      "differences": [{ "step": "open", "field": "box", "web": 0, "native": 0, "edges": ["right", "bottom"] }],
+      "unused": [{ "convention": 0 }]
+    },
+    {
+      "why": "A convention narrowed to a step allows nothing in another step.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }],
+        "tab-to-new-recipe": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 141, "height": 34 } }],
+        "tab-to-new-recipe": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 141, "height": 34 } }]
+      },
+      "allow": {
+        "conventions": [
+          { "step": "open", "node": { "role": "heading", "name": "Recipes" }, "field": "box", "why": "The native kit sets headings in another font, so a heading's line ends in a different place." }
+        ],
+        "gaps": []
+      },
+      "today": "2026-12-13",
+      "differences": [
+        { "step": "open", "field": "box", "web": 0, "native": 0, "edges": ["right"], "allowedBy": { "convention": 0 } },
+        { "step": "tab-to-new-recipe", "field": "box", "web": 0, "native": 0, "edges": ["right"] }
+      ],
+      "unused": []
+    },
+    {
+      "why": "A gap allows its difference before its last day.",
+      "web": {
+        "add-a-recipe": [
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Untitled recipe", "focus": 2, "box": { "x": 16, "y": 290, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "add-a-recipe": [
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Untitled recipe", "focus": 2, "box": { "x": 16, "y": 306, "width": 358, "height": 64 } }
+        ]
+      },
+      "allow": {
+        "conventions": [],
+        "gaps": [
+          { "step": "add-a-recipe", "node": { "name": "Untitled recipe" }, "field": "box", "why": "The native kit reads the screen before a new row's animation ends.", "until": "2027-01-31", "issue": "https://example.com/issues/1" }
+        ]
+      },
+      "today": "2026-12-13",
+      "differences": [{ "step": "add-a-recipe", "field": "box", "web": 1, "native": 1, "edges": ["top", "bottom"], "allowedBy": { "gap": 0 } }],
+      "unused": []
+    },
+    {
+      "why": "A gap allows its difference on its last day too.",
+      "web": {
+        "add-a-recipe": [
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Untitled recipe", "focus": 2, "box": { "x": 16, "y": 290, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "add-a-recipe": [
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Untitled recipe", "focus": 2, "box": { "x": 16, "y": 306, "width": 358, "height": 64 } }
+        ]
+      },
+      "allow": {
+        "conventions": [],
+        "gaps": [
+          { "step": "add-a-recipe", "node": { "name": "Untitled recipe" }, "field": "box", "why": "The native kit reads the screen before a new row's animation ends.", "until": "2027-01-31", "issue": "https://example.com/issues/1" }
+        ]
+      },
+      "today": "2027-01-31",
+      "differences": [{ "step": "add-a-recipe", "field": "box", "web": 1, "native": 1, "edges": ["top", "bottom"], "allowedBy": { "gap": 0 } }],
+      "unused": []
+    },
+    {
+      "why": "From the day after its last day a gap allows nothing: the difference fails and names the ended gap, and the gap is unused.",
+      "web": {
+        "add-a-recipe": [
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Untitled recipe", "focus": 2, "box": { "x": 16, "y": 290, "width": 358, "height": 64 } }
+        ]
+      },
+      "native": {
+        "add-a-recipe": [
+          { "role": "button", "name": "New recipe", "states": ["focused"], "focus": 1, "box": { "x": 262, "y": 14, "width": 112, "height": 40 } },
+          { "role": "button", "name": "Untitled recipe", "focus": 2, "box": { "x": 16, "y": 306, "width": 358, "height": 64 } }
+        ]
+      },
+      "allow": {
+        "conventions": [],
+        "gaps": [
+          { "step": "add-a-recipe", "node": { "name": "Untitled recipe" }, "field": "box", "why": "The native kit reads the screen before a new row's animation ends.", "until": "2027-01-31", "issue": "https://example.com/issues/1" }
+        ]
+      },
+      "today": "2027-02-01",
+      "differences": [{ "step": "add-a-recipe", "field": "box", "web": 1, "native": 1, "edges": ["top", "bottom"], "endedGap": 0 }],
+      "unused": [{ "gap": 0 }]
+    },
+    {
+      "why": "Of two gaps for one difference, the one whose last day hasn't passed allows it, and the ended one is unused.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 141, "height": 34 } }]
+      },
+      "allow": {
+        "conventions": [],
+        "gaps": [
+          { "field": "box", "why": "The native kit's heading font was too large.", "until": "2026-11-30", "issue": "https://example.com/issues/2" },
+          { "field": "box", "why": "The native kit's heading font is still too large.", "until": "2027-01-31", "issue": "https://example.com/issues/3" }
+        ]
+      },
+      "today": "2026-12-13",
+      "differences": [{ "step": "open", "field": "box", "web": 0, "native": 0, "edges": ["right"], "allowedBy": { "gap": 1 } }],
+      "unused": [{ "gap": 0 }]
+    },
+    {
+      "why": "A convention is chosen before a gap, the first allowance that allows a difference is the one that does, and the others are unused.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 141, "height": 34 } }]
+      },
+      "allow": {
+        "conventions": [
+          { "field": "role", "why": "The native kit reads a list's label as a heading, and has no named group around the list." },
+          { "field": "box", "edges": ["right"], "why": "The native kit sets text in another font, so a line of text ends in a different place." },
+          { "node": { "role": "heading" }, "field": "box", "why": "The native kit sets headings in another font, so a heading's line ends in a different place." }
+        ],
+        "gaps": [
+          { "field": "box", "why": "The native kit's heading font is too large.", "until": "2027-01-31", "issue": "https://example.com/issues/3" }
+        ]
+      },
+      "today": "2026-12-13",
+      "differences": [{ "step": "open", "field": "box", "web": 0, "native": 0, "edges": ["right"], "allowedBy": { "convention": 1 } }],
+      "unused": [{ "convention": 0 }, { "convention": 2 }, { "gap": 0 }]
+    },
+    {
+      "why": "An allowance names web's node, so one for a role difference that names the native kit's role allows nothing.",
+      "web": {
+        "open": [{ "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } }]
+      },
+      "allow": {
+        "conventions": [
+          { "node": { "role": "heading", "name": "This week" }, "field": "role", "why": "The native kit reads a list's label as a heading, and has no named group around the list." }
+        ],
+        "gaps": []
+      },
+      "today": "2026-12-13",
+      "differences": [{ "step": "open", "field": "role", "web": 0, "native": 0 }],
+      "unused": [{ "convention": 0 }]
+    },
+    {
+      "why": "An allowance for a node only the native kit has names it by the native kit's role and name.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [
+          { "role": "group", "name": "Recipes", "box": { "x": 0, "y": 0, "width": 390, "height": 60 } },
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }
+        ]
+      },
+      "allow": {
+        "conventions": [
+          { "node": { "role": "group", "name": "Recipes" }, "field": "node", "why": "The native kit puts a screen's title in a navigation bar, which its screen reader reads as a group named by the title." }
+        ],
+        "gaps": []
+      },
+      "today": "2026-12-13",
+      "differences": [{ "step": "open", "field": "node", "native": 0, "allowedBy": { "convention": 0 } }],
+      "unused": []
+    },
+    {
+      "why": "An allowance for a node only web has names it by web's role and name.",
+      "web": {
+        "open": [
+          { "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } },
+          { "role": "group", "name": "This week", "box": { "x": 16, "y": 74, "width": 358, "height": 216 } }
+        ]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "allow": {
+        "conventions": [],
+        "gaps": [
+          { "node": { "role": "group", "name": "This week" }, "field": "node", "why": "The native kit's item group doesn't name its list yet.", "until": "2027-01-31", "issue": "https://example.com/issues/4" }
+        ]
+      },
+      "today": "2026-12-13",
+      "differences": [{ "step": "open", "field": "node", "web": 1, "allowedBy": { "gap": 0 } }],
+      "unused": []
+    },
+    {
+      "why": "An allowance that allows nothing is unused, and fails nothing.",
+      "web": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "native": {
+        "open": [{ "role": "heading", "name": "Recipes", "box": { "x": 16, "y": 16, "width": 132, "height": 34 } }]
+      },
+      "allow": {
+        "conventions": [
+          { "field": "box", "edges": ["right"], "why": "The native kit sets text in another font, so a line of text ends in a different place." }
+        ],
+        "gaps": [
+          { "field": "node", "why": "The native kit's item group doesn't name its list yet.", "until": "2027-01-31", "issue": "https://example.com/issues/4" }
+        ]
+      },
+      "today": "2026-12-13",
+      "differences": [],
+      "unused": [{ "convention": 0 }, { "gap": 0 }]
+    }
+  ]
+}
