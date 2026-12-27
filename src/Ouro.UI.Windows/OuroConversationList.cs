@@ -133,6 +133,8 @@ public sealed partial class OuroConversationList : Control
             e.Handled = true;
             Menu(row, e.TryGetPosition(list, out var at) ? at : null);
         };
+        list.LostFocus += (_, e) => OuroFocus.Say($"lost {OuroFocus.Name(e.OriginalSource as DependencyObject)}");
+        list.GotFocus += (_, e) => OuroFocus.Say($"got {OuroFocus.Name(e.OriginalSource as DependencyObject)}");
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
     }
@@ -318,7 +320,8 @@ public sealed partial class OuroConversationList : Control
         {
             list.ScrollIntoView(row);
             list.UpdateLayout();
-            (list.ContainerFromItem(row) as Control)?.Focus(FocusState.Keyboard);
+            var got = list.ContainerFromItem(row) as Control;
+            OuroFocus.Say($"row {OuroFocus.Name(got)} focus={got?.Focus(FocusState.Keyboard)}");
         });
     }
 

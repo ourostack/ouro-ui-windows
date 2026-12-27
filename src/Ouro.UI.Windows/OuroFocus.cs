@@ -57,13 +57,18 @@ internal sealed class OuroFocus
     internal static void EnterAt(ListViewBase list, Func<FocusNavigationDirection, Control?> stop, Action? unbuilt = null) =>
         list.AddHandler(UIElement.GettingFocusEvent, new TypedEventHandler<UIElement, GettingFocusEventArgs>((_, e) =>
         {
+            Say($"getting {e.Direction} old={Name(e.OldFocusedElement)} new={Name(e.NewFocusedElement)} target={Name(stop(e.Direction))} handled={e.Handled} cancel={e.Cancel}");
             if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous) || Holds(list, e.OldFocusedElement)) return;
             if (stop(e.Direction) is { } target)
             {
-                if (!ReferenceEquals(target, e.NewFocusedElement)) e.TrySetNewFocusedElement(target);
+                if (!ReferenceEquals(target, e.NewFocusedElement)) Say($"set {e.TrySetNewFocusedElement(target)}");
             }
-            else if (unbuilt is not null && e.TryCancel()) unbuilt();
+            else if (unbuilt is not null) { var ok = e.TryCancel(); Say($"cancel {ok}"); if (ok) unbuilt(); }
         }), true);
+
+    internal static void Say(string what) => Console.Error.WriteLine($"DIAG {Environment.TickCount64} {what}");
+
+    internal static string Name(DependencyObject? d) => d is null ? "null" : $"{d.GetType().Name}[{Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(d)}]" + (d is Control c ? $"(loaded={c.IsLoaded} vis={c.Visibility} tab={c.IsTabStop} parent={VisualTreeHelper.GetParent(c) is not null} at={c.ActualOffset} h={c.ActualHeight})" : "");
 
     internal static Control? First(UIElement element) =>
         element is Control { IsTabStop: true, IsEnabled: true, Visibility: Visibility.Visible } control ? control : FocusManager.FindFirstFocusableElement(element) as Control;

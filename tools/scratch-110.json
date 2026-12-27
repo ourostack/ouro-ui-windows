@@ -1,0 +1,50 @@
+{
+ "scenarios": [
+  {
+   "component": "conversation-list",
+   "says": [],
+   "cases": {
+    "long": {}
+   },
+   "do": [
+    "focus ListItem|Guest 1,*",
+    "keys End",
+    "at ListItem|Guest 500,*",
+    "keys Tab",
+    "at Button|Like, 3",
+    "keys Shift+Tab",
+    "at ListItem|Guest 1,*"
+   ]
+  },
+  {
+   "component": "conversation-list",
+   "says": [],
+   "cases": {
+    "long": {}
+   },
+   "do": [
+    "focus ListItem|Guest 1,*",
+    "keys End",
+    "at ListItem|Guest 500,*",
+    "keys Shift+Tab",
+    "at ListItem|Noor*",
+    "keys Tab",
+    "at ListItem|Guest 1,*"
+   ]
+  },
+  {
+   "component": "conversation-list",
+   "says": [],
+   "cases": {
+    "long": {}
+   },
+   "do": [
+    "focus ListItem|Guest 1,*",
+    "keys End",
+    "at ListItem|Guest 500,*",
+    "keys Tab Shift+Tab",
+    "at ListItem|Guest 1,*"
+   ]
+  }
+ ]
+}
