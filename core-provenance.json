@@ -29,6 +29,22 @@
       "from": "dist/hx/replay.cases.json",
       "sha256": "3d898fc557b7178bd7d366f05b88142156577e39461ad86f6492c1e36efd62f8"
     },
+    "vendor/core/ouro-same-screen.mts": {
+      "from": "dist/hx/ouro-same-screen.mts",
+      "sha256": "ff5fe6df2083b22b4d284602829f4962f77b02a36a326a1b235969b4d7c609ce"
+    },
+    "vendor/core/same-screen.cases.json": {
+      "from": "dist/hx/same-screen.cases.json",
+      "sha256": "12b47a68e3180b57525d763c9de9be2a63fa1351e53a77e3560c5019f403fd7b"
+    },
+    "vendor/core/journeys/list.journey.json": {
+      "from": "dist/hx/journeys/list.journey.json",
+      "sha256": "ec273d3b882f2c11a4f504e35fa0d36e0a324e5679fd60d3fcfc792e04af6320"
+    },
+    "vendor/core/journeys/list.web.json": {
+      "from": "dist/hx/journeys/list.web.json",
+      "sha256": "f989379e901a6cc2431373d41b52e0ab920010806a55e22df243a40ca08bf764"
+    },
     "vendor/core/ouro-accessible-name.mts": {
       "from": "dist/hx/ouro-accessible-name.mts",
       "sha256": "e109f6c8d254909597c1f3a4175d6c252200978fdc27c10e65faa50d226dc221"

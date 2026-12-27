@@ -1,0 +1,40 @@
+{
+  "name": "list",
+  "version": "1.0.0",
+  "summary": "A person opens a list of recipes, adds one from the keyboard, and moves between the rows.",
+  "screen": {
+    "width": 390,
+    "height": 600,
+    "content": [
+      {
+        "component": "page-header",
+        "props": { "title": "Recipes", "level": "h1" },
+        "slots": {
+          "actions": [{ "component": "button", "props": { "label": "New recipe" }, "events": ["press"] }]
+        }
+      },
+      {
+        "component": "item-group",
+        "props": { "label": "This week" },
+        "slots": {
+          "items": [
+            { "component": "item", "props": { "title": "Braised short ribs", "description": "3 hours" }, "events": ["press"] },
+            { "component": "item", "props": { "title": "Lemon orzo", "description": "25 minutes" }, "events": ["press"] },
+            { "component": "item", "props": { "title": "Miso soup", "description": "15 minutes" }, "events": ["press"] }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    { "id": "open", "person": "The title Recipes with a New recipe button beside it, and under them three recipes in a list labelled This week." },
+    { "id": "tab-to-new-recipe", "key": "Tab", "person": "The New recipe button shows the focus ring." },
+    { "id": "add-a-recipe", "key": "Enter", "person": "A fourth row, Untitled recipe, joins the end of the list, and the focus ring stays on New recipe." },
+    { "id": "tab-to-first-recipe", "key": "Tab", "person": "The focus ring moves to the Braised short ribs row." },
+    { "id": "tab-to-second-recipe", "key": "Tab", "person": "The focus ring moves to the Lemon orzo row." },
+    { "id": "back-to-first-recipe", "key": "Shift+Tab", "person": "The focus ring moves back to the Braised short ribs row." }
+  ],
+  "platforms": {
+    "apple": { "conventions": [], "gaps": [] }
+  }
+}
