@@ -121,8 +121,11 @@ public sealed partial class OuroConversationList : Control
                 more.Focus(FocusState.Keyboard);
             }
         };
-        // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last.
-        OuroFocus.EnterAt(list, _ => (Current ?? shown.FirstOrDefault()) is { } row ? list.ContainerFromItem(row) as ListViewItem : null);
+        // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last. In a long list that row may be out of WinUI's reach.
+        OuroFocus.EnterAt(list, _ => Entry is { } row && InReach(row) ? list.ContainerFromItem(row) as ListViewItem : null, () =>
+        {
+            if (Entry is { } row) FocusRow(row);
+        });
         // Shift+F10, the Menu key or a right click on a row, or on its more button.
         list.ContextRequested += (_, e) =>
         {
@@ -222,6 +225,12 @@ public sealed partial class OuroConversationList : Control
 
     private OuroConversationRow? Current => shown.FirstOrDefault(r => !r.IsSection && r.Id == selectedId);
 
+    private OuroConversationRow? Entry => Current ?? shown.FirstOrDefault();
+
+    // Whether a row is laid out, in view or near it. The panel drops a row that isn't, or, when it is the open one, keeps it parked far off the page, where it
+    // can't take focus: WinUI then drops the move and Tab does nothing (#110).
+    private bool InReach(OuroConversationRow row) => list.ItemsPanelRoot is not ItemsStackPanel panel || (shown.IndexOf(row) is var at && at >= panel.FirstCacheIndex && at <= panel.LastCacheIndex);
+
     private bool IsOpen(OuroConversationRow row) => !closed.Contains(row.Id);
 
     private OuroConversationRow? FocusedRow() => XamlRoot is null ? null : RowOf(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
@@ -306,12 +315,13 @@ public sealed partial class OuroConversationList : Control
             ? $"{row.Title}, {(IsOpen(row) ? "expanded" : "collapsed")}"
             : OuroListRules.ConversationName(row.Title, row.Unread, unreadLabel, row.Time, row.Preview, row.Id == selectedId));
 
-    // A rebuilt list keeps focus: the row that had it takes it again, or when it left, the one that took its place.
+    // Focuses a row, laying it out first when it is out of reach. A rebuilt list keeps focus this way: the row that had it takes it again, or when it left, the one that took its place.
     private void FocusRow(OuroConversationRow row)
     {
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             list.ScrollIntoView(row);
+            list.UpdateLayout();
             (list.ContainerFromItem(row) as Control)?.Focus(FocusState.Keyboard);
         });
     }
