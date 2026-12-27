@@ -23,11 +23,15 @@ The site's Windows pages follow by themselves, through
 ## When one doesn't go out
 
 An issue titled "An Ouro UI for Windows release didn't go out by itself" says why. It opens when a step fails, or when merged work has
-waited 3 hours without a commit to release. It closes when a release goes out.
+waited 3 hours without a commit to release, or when nuget.org hasn't listed a release 3 hours after it went out. It closes when a release
+goes out, or when nothing waits and nuget.org lists the newest one.
 
 - If the kit failed, fix it on `main`, and the next passed commit is released.
 - If GitHub, nuget.org or the network failed, start the failed jobs again: `gh run rerun <run id> --failed`. It carries on where the
   release stopped, with the same packages.
+- If nuget.org doesn't list a release, its own check of the package failed or stalled. If it failed, nuget.org emailed the reason to the
+  owner: fix the cause on `main`, and any newer version that nuget.org lists settles it. If it stalled, look at
+  [status.nuget.org](https://status.nuget.org), then use "Contact support" on the package's page.
 - A version tag with no release stops the next one: delete the tag.
 
 To start a release without waiting for CI to end: `gh workflow run release.yml`. It still releases only a commit that passed.

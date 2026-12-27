@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { addsApi, decide, nextVersion } from "../scripts/next-release.mts";
+import { addsApi, decide, listing, nextVersion } from "../scripts/next-release.mts";
 
 const HOUR = 3600_000;
 const START = Date.parse("2026-01-01T00:00:00Z");
@@ -88,4 +88,28 @@ test("a moved line, a new body or an override isn't new API; a new parameter is"
   assert.equal(addsApi("-    public const string V = \"1\";\n+    public const string V = \"2\";\n"), false);
   assert.equal(addsApi("+    public override string ToString() => name;\n"), false);
   assert.equal(addsApi("-    public void F(int a = 1)\n+    public void F(int a = 1, int b = 2)\n"), true);
+});
+
+const out = (tag: string, hours: number) => ({ tag, published: START + hours * HOUR });
+const both = (...versions: string[]) => [versions, versions];
+
+test("a release nuget.org hasn't listed is named after 3 hours, not after one", () => {
+  const releases = [out("v0.2.0", 0), out("v0.1.0", -50)];
+  assert.deepEqual(listing(releases, both("0.1.0"), START + HOUR), { unlisted: "", settled: false });
+  assert.deepEqual(listing(releases, both("0.1.0"), START + 3 * HOUR), { unlisted: "v0.2.0", settled: false });
+  assert.deepEqual(listing(releases, both("0.1.0", "0.2.0"), START + 9 * HOUR), { unlisted: "", settled: true });
+});
+
+test("one package listed isn't enough, and a newer version listed is", () => {
+  assert.equal(listing([out("v0.2.0", 0)], [["0.2.0"], ["0.1.0"]], START + 4 * HOUR).unlisted, "v0.2.0");
+  assert.deepEqual(listing([out("v0.2.0", 0)], both("0.1.0", "0.10.0"), START + 4 * HOUR), { unlisted: "", settled: true });
+});
+
+test("releases that keep coming don't hide that none is listed", () => {
+  const releases = [out("v0.4.0", 4), out("v0.3.0", 2), out("v0.2.0", 0)];
+  assert.equal(listing(releases, both("0.1.0"), START + 4 * HOUR).unlisted, "v0.2.0");
+});
+
+test("a nuget.org that doesn't answer says nothing either way", () => {
+  assert.deepEqual(listing([out("v0.2.0", 0)], null, START + 9 * HOUR), { unlisted: "", settled: false });
 });
