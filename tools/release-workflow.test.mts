@@ -7,7 +7,7 @@ const workflow = readFileSync(new URL("../.github/workflows/release.yml", import
 function attachedFiles(text: string): string[] {
   const assets = text.match(/^\s+\$assets = (.+)$/m);
   assert.ok(assets, "release.yml builds the release's files in $assets");
-  return [...assets[1].matchAll(/(?:Get-ChildItem |")([^\s",)]+)/g)].map((match) => match[1].replace("$tag", "${{ github.ref_name }}"));
+  return [...assets[1].matchAll(/(?:Get-ChildItem |")([^\s",)]+)/g)].map((match) => match[1].replace("$tag", "${{ needs.decide.outputs.tag }}"));
 }
 
 function attestedFiles(text: string): string[] {
@@ -19,8 +19,8 @@ function attestedFiles(text: string): string[] {
 test("every file the release attaches carries a build attestation, made before the release is created", () => {
   assert.deepEqual([...attestedFiles(workflow)].sort(), [...attachedFiles(workflow)].sort());
   assert.ok(workflow.indexOf("attest-build-provenance") < workflow.indexOf("gh release create"));
-  assert.match(workflow, /^permissions:\n(?: {2}.*\n)*? {2}id-token: write\n/m);
-  assert.match(workflow, /^permissions:\n(?: {2}.*\n)*? {2}attestations: write\n/m);
+  assert.match(workflow, /^    permissions:\n(?: {6}.*\n)*? {6}id-token: write\n/m);
+  assert.match(workflow, /^    permissions:\n(?: {6}.*\n)*? {6}attestations: write\n/m);
 });
 
 test("a file attached but not attested fails the check", () => {

@@ -1,7 +1,7 @@
 # Packs the WinUI app and the MCP server into one MSIX signed with a self-signed certificate made in this run, trusts
 # that certificate on this machine, and installs the package. The public .cer stays beside the MSIX (a release attaches
 # both); the private key never leaves the run's certificate store.
-param([Parameter(Mandatory)][string]$AppDir, [Parameter(Mandatory)][string]$McpDir, [Parameter(Mandatory)][string]$Generated, [Parameter(Mandatory)][string]$Manifest, [Parameter(Mandatory)][string]$Out, [string]$Name = "Ouro.Shop", [string]$Subject = "CN=Ouro Shop Sample", [string]$File = "OuroShop.msix")
+param([Parameter(Mandatory)][string]$AppDir, [Parameter(Mandatory)][string]$McpDir, [Parameter(Mandatory)][string]$Generated, [Parameter(Mandatory)][string]$Manifest, [Parameter(Mandatory)][string]$Out, [string]$Name = "Ouro.Shop", [string]$Subject = "CN=Ouro Shop Sample", [string]$File = "OuroShop.msix", [string]$Version = "")
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 $stage = Join-Path $Out "stage"
@@ -15,6 +15,12 @@ Write-Host "PRI files in the publish: $(($pris | ForEach-Object Name) -join ', '
 if (-not (Test-Path "$stage\resources.pri") -and (Test-Path "$stage\OuroShop.WinUI.pri")) { Copy-Item -Force "$stage\OuroShop.WinUI.pri" "$stage\resources.pri" }
 if (-not (Test-Path "$stage\resources.pri")) { throw "The app's publish has no resources.pri, so the kit's control templates can't load" }
 Copy-Item -Force $Manifest "$stage\AppxManifest.xml"
+if ($Version) {
+  $xml = New-Object System.Xml.XmlDocument
+  $xml.Load("$stage\AppxManifest.xml")
+  $xml.Package.Identity.Version = $Version
+  $xml.Save("$stage\AppxManifest.xml")
+}
 Copy-Item -Force "$Generated\app-actions.json" "$stage\Assets\Actions\app-actions.json"
 Copy-Item -Force "$Generated\mcpb.manifest.json" "$stage\Assets\Mcp\manifest.json"
 foreach ($logo in @(@{ n = "StoreLogo.png"; s = 50 }, @{ n = "Square150x150Logo.png"; s = 150 }, @{ n = "Square44x44Logo.png"; s = 44 })) {
