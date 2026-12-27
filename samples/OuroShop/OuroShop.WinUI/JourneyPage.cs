@@ -24,8 +24,8 @@ internal static class JourneyPage
         foreach (var part in screen["content"]!.AsArray())
             column.Children.Add((string?)part!["component"] switch
             {
-                "page-header" => Header(part, () => list!.Items = [.. list.Items, Row("Untitled recipe", "")]),
-                "item-group" => list = new OuroItemGroup { Label = (string)part["props"]!["label"]!, Items = [.. part["slots"]!["items"]!.AsArray().Select(i => Row((string)i!["props"]!["title"]!, (string?)i["props"]!["description"] ?? ""))] },
+                "page-header" => Header(part, () => list!.Items = list.Items.Append(Row("Untitled recipe", "")).ToArray()),
+                "item-group" => list = new OuroItemGroup { Label = (string)part["props"]!["label"]!, Items = part["slots"]!["items"]!.AsArray().Select(i => (FrameworkElement)Row((string)i!["props"]!["title"]!, (string?)i["props"]!["description"] ?? "")).ToArray() },
                 var other => throw new ArgumentException($"{file}: this page can't draw a {other}. Fix: add it to JourneyPage."),
             });
         var frame = new CaseFrame("journey.screen", column) { Width = width, Height = height, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
