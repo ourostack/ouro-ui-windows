@@ -1,7 +1,7 @@
 <Project>
-  <!-- Shared by every project: the kit's version (RELEASING.md), and strict nullable C#. -->
+  <!-- Shared by every project: a version that only a release replaces (RELEASING.md), and strict nullable C#. -->
   <PropertyGroup>
-    <Version>0.12.1</Version>
+    <Version>0.0.0-dev</Version>
     <Authors>Ouro</Authors>
     <Company>Ouro</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

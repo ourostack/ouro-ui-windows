@@ -1,25 +1,36 @@
 # Releasing
 
-Releases are tags `vX.Y.Z` on `main`, published as GitHub releases by `.github/workflows/release.yml`.
+**Releases go out by themselves.** Merge your pull request and stop there. Don't hold a merge for a release, start one or tag one.
 
-1. Merge everything for the release through pull requests, and wait for `main`'s CI to pass, `windows` included.
-   That job is the proof: X-ray, every component's claims in light, dark, a contrast theme, animations off and text at
-   225%, and pixels against self-reports.
-2. Set `<Version>` in `Directory.Build.props` and the sample's `AppxManifest.xml` `Version` to the new version, in a
-   pull request.
-3. Check the next free tag (`git ls-remote --tags origin`), then tag and push:
+When CI ends on `main`, [`release.yml`](.github/workflows/release.yml) looks for the newest commit whose own run passed. If something
+apps get has changed since the last release, it builds that commit, tags it and publishes:
 
-   ```sh
-   git tag -a vX.Y.Z -m "vX.Y.Z: <one line>" <commit>
-   git push origin vX.Y.Z
-   ```
+- the GitHub release, with the pull requests' titles as its notes, `Ouro.Actions` and `Ouro.UI.Windows` as `.nupkg`, core's specs and
+  tokens, and the Ouro Shop sample as an MSIX signed with a certificate made in the run (its public `.cer` beside it);
+- both packages on [nuget.org](#nugetorg) and on GitHub Packages (`https://nuget.pkg.github.com/ourostack/index.json`).
 
-   The release workflow checks the tag matches `Directory.Build.props`, runs the tests, packs `Ouro.Actions` and
-   `Ouro.UI.Windows` as `.nupkg`, builds the Ouro Shop sample MSIX signed with a certificate made in the run (its public
-   `.cer` beside it), creates the release with the notes in `docs/releases/vX.Y.Z.md`, and pushes both packages to
-   GitHub Packages (`https://nuget.pkg.github.com/ourostack/index.json`) with the run's own token and to nuget.org
-   (see below). Write the notes file in step 2.
-4. Wait for the release workflow to pass. A failure with no open issue is a bug: file it before anything is rerun.
+The site's Windows pages follow by themselves, through
+[`kit-pin.yml`](https://github.com/ourostack/ouro-ui/blob/main/.github/workflows/kit-pin.yml) in ourostack/ouro-ui.
+
+- **The version follows what changed** ([`scripts/next-release.mts`](scripts/next-release.mts)). While the kit is 0.x, new public API or a
+  pull request titled `Breaking:` raises the minor version, and anything else the patch. It can't see a new enum value, or a change in
+  what existing API does that breaks an app, so title a breaking one `Breaking:`.
+- **No file holds the version.** The run passes it to the build. `0.0.0-dev` in `Directory.Build.props` is what every other build gets.
+- **The README, a test, a tool or the sample alone releases nothing.** `SHIPPED` in the same script lists what counts.
+- **Its notes are the pull requests' titles,** so write a title an app's builder can understand. To say more, such as an upgrade step,
+  edit the release afterwards (`gh release edit vX.Y.Z --notes-file <notes>`). `docs/releases` holds the notes up to v0.12.1.
+
+## When one doesn't go out
+
+An issue titled "An Ouro UI for Windows release didn't go out by itself" says why. It opens when a step fails, or when merged work has
+waited 3 hours without a commit to release. It closes when a release goes out.
+
+- If the kit failed, fix it on `main`, and the next passed commit is released.
+- If GitHub, nuget.org or the network failed, start the failed jobs again: `gh run rerun <run id> --failed`. It carries on where the
+  release stopped, with the same packages.
+- A version tag with no release stops the next one: delete the tag.
+
+To start a release without waiting for CI to end: `gh workflow run release.yml`. It still releases only a commit that passed.
 
 ## What a release can't prove yet
 
