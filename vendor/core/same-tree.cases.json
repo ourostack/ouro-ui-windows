@@ -1,0 +1,459 @@
+{
+  "version": "1.0.0",
+  "settings": ["pearl-light", "pearl-dark", "abyss-light", "abyss-dark", "brass-light", "brass-dark", "chart-light", "chart-dark", "cookbook-light", "cookbook-dark", "coral-light", "coral-dark", "pearl-light-contrast", "pearl-dark-contrast"],
+  "cases": [
+    {
+      "why": "The same tree under every setting has nothing to report.",
+      "tree": [
+        {
+          "role": "group",
+          "name": "Delete Lunch plans?",
+          "children": [
+            { "role": "text", "name": "This can't be undone." },
+            { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+            { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 }
+          ]
+        }
+      ],
+      "differences": []
+    },
+    {
+      "why": "A kit that reads only Pearl in light, as a check of names in light mode alone does, leaves the 13 other settings unread.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "missing": ["pearl-dark", "abyss-light", "abyss-dark", "brass-light", "brass-dark", "chart-light", "chart-dark", "cookbook-light", "cookbook-dark", "coral-light", "coral-dark", "pearl-light-contrast", "pearl-dark-contrast"],
+      "differences": [
+        { "setting": "pearl-dark", "path": [], "field": "reading" },
+        { "setting": "abyss-light", "path": [], "field": "reading" },
+        { "setting": "abyss-dark", "path": [], "field": "reading" },
+        { "setting": "brass-light", "path": [], "field": "reading" },
+        { "setting": "brass-dark", "path": [], "field": "reading" },
+        { "setting": "chart-light", "path": [], "field": "reading" },
+        { "setting": "chart-dark", "path": [], "field": "reading" },
+        { "setting": "cookbook-light", "path": [], "field": "reading" },
+        { "setting": "cookbook-dark", "path": [], "field": "reading" },
+        { "setting": "coral-light", "path": [], "field": "reading" },
+        { "setting": "coral-dark", "path": [], "field": "reading" },
+        { "setting": "pearl-light-contrast", "path": [], "field": "reading" },
+        { "setting": "pearl-dark-contrast", "path": [], "field": "reading" }
+      ]
+    },
+    {
+      "why": "A setting with no reading is reported where it falls in the settings' order.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "missing": ["cookbook-dark"],
+      "differences": [
+        { "setting": "cookbook-dark", "path": [], "field": "reading" }
+      ]
+    },
+    {
+      "why": "Without Pearl in light there is nothing to compare with, so only the missing reading is reported.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "abyss-dark": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "missing": ["pearl-light"],
+      "differences": [
+        { "setting": "pearl-light", "path": [], "field": "reading" }
+      ]
+    },
+    {
+      "why": "A theme that renames a control is caught.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "brass-light": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": [
+        { "setting": "brass-light", "path": [0], "field": "name" }
+      ]
+    },
+    {
+      "why": "A name is compared exactly, so a theme that only puts it in capitals is caught too.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "cookbook-light": [
+          { "role": "checkbox", "name": "REMEMBER ME", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": [
+        { "setting": "cookbook-light", "path": [0], "field": "name" }
+      ]
+    },
+    {
+      "why": "A control that a setting turns into words is caught by its role.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "chart-dark": [
+          { "role": "text", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": [
+        { "setting": "chart-dark", "path": [0], "field": "role" }
+      ]
+    },
+    {
+      "why": "States are a set: their order doesn't matter, and a state listed twice is one state.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked", "required"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "abyss-dark": [
+          { "role": "checkbox", "name": "Remember me", "states": ["required", "checked", "checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": []
+    },
+    {
+      "why": "A state that a setting adds or takes away is caught.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "pearl-dark-contrast": [
+          { "role": "checkbox", "name": "Remember me", "states": ["checked", "disabled"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": [
+        { "setting": "pearl-dark-contrast", "path": [0], "field": "states" }
+      ]
+    },
+    {
+      "why": "Actions are compared in order, since a screen reader lists them in that order.",
+      "tree": [
+        { "role": "listitem", "name": "Sam: Lunch at noon?", "actions": ["reply", "react", "delete"] }
+      ],
+      "changes": {
+        "coral-light": [
+          { "role": "listitem", "name": "Sam: Lunch at noon?", "actions": ["reply", "delete", "react"] }
+        ]
+      },
+      "differences": [
+        { "setting": "coral-light", "path": [0], "field": "actions" }
+      ]
+    },
+    {
+      "why": "No states and an empty list of states are the same, and so are no actions and an empty list, and no children and an empty list.",
+      "tree": [
+        { "role": "text", "name": "Saved" }
+      ],
+      "changes": {
+        "abyss-light": [
+          { "role": "text", "name": "Saved", "states": [], "actions": [], "children": [] }
+        ]
+      },
+      "differences": []
+    },
+    {
+      "why": "A control that a setting takes out of the focus order is caught.",
+      "tree": [
+        {
+          "role": "group",
+          "name": "Delete Lunch plans?",
+          "children": [
+            { "role": "text", "name": "This can't be undone." },
+            { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+            { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 }
+          ]
+        }
+      ],
+      "changes": {
+        "pearl-light-contrast": [
+          {
+            "role": "group",
+            "name": "Delete Lunch plans?",
+            "children": [
+              { "role": "text", "name": "This can't be undone." },
+              { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+              { "role": "button", "name": "Delete", "actions": ["press"] }
+            ]
+          }
+        ]
+      },
+      "differences": [
+        { "setting": "pearl-light-contrast", "path": [0, 2], "field": "focus" }
+      ]
+    },
+    {
+      "why": "Two controls that swap places in the focus order are both reported.",
+      "tree": [
+        {
+          "role": "group",
+          "name": "Delete Lunch plans?",
+          "children": [
+            { "role": "text", "name": "This can't be undone." },
+            { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+            { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 }
+          ]
+        }
+      ],
+      "changes": {
+        "chart-light": [
+          {
+            "role": "group",
+            "name": "Delete Lunch plans?",
+            "children": [
+              { "role": "text", "name": "This can't be undone." },
+              { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 2 },
+              { "role": "button", "name": "Delete", "actions": ["press"], "focus": 1 }
+            ]
+          }
+        ]
+      },
+      "differences": [
+        { "setting": "chart-light", "path": [0, 1], "field": "focus" },
+        { "setting": "chart-light", "path": [0, 2], "field": "focus" }
+      ]
+    },
+    {
+      "why": "A node that a setting hides at the end is reported where it was.",
+      "tree": [
+        {
+          "role": "group",
+          "name": "Delete Lunch plans?",
+          "children": [
+            { "role": "text", "name": "This can't be undone." },
+            { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+            { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 }
+          ]
+        }
+      ],
+      "changes": {
+        "cookbook-dark": [
+          {
+            "role": "group",
+            "name": "Delete Lunch plans?",
+            "children": [
+              { "role": "text", "name": "This can't be undone." },
+              { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 }
+            ]
+          }
+        ]
+      },
+      "differences": [
+        { "setting": "cookbook-dark", "path": [0, 2], "field": "node" }
+      ]
+    },
+    {
+      "why": "A node that a setting adds is reported where it is.",
+      "tree": [
+        {
+          "role": "group",
+          "name": "Delete Lunch plans?",
+          "children": [
+            { "role": "text", "name": "This can't be undone." },
+            { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+            { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 }
+          ]
+        }
+      ],
+      "changes": {
+        "coral-dark": [
+          {
+            "role": "group",
+            "name": "Delete Lunch plans?",
+            "children": [
+              { "role": "text", "name": "This can't be undone." },
+              { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+              { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 },
+              { "role": "button", "name": "Undo", "actions": ["press"], "focus": 3 }
+            ]
+          }
+        ]
+      },
+      "differences": [
+        { "setting": "coral-dark", "path": [0, 3], "field": "node" }
+      ]
+    },
+    {
+      "why": "Trees are compared place by place, so a node hidden before others moves them up: each field that then differs is reported, and the last place has no node.",
+      "tree": [
+        {
+          "role": "group",
+          "name": "Delete Lunch plans?",
+          "children": [
+            { "role": "text", "name": "This can't be undone." },
+            { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+            { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 }
+          ]
+        }
+      ],
+      "changes": {
+        "abyss-dark": [
+          {
+            "role": "group",
+            "name": "Delete Lunch plans?",
+            "children": [
+              { "role": "button", "name": "Cancel", "actions": ["press"], "focus": 1 },
+              { "role": "button", "name": "Delete", "actions": ["press"], "focus": 2 }
+            ]
+          }
+        ]
+      },
+      "differences": [
+        { "setting": "abyss-dark", "path": [0, 0], "field": "role" },
+        { "setting": "abyss-dark", "path": [0, 0], "field": "name" },
+        { "setting": "abyss-dark", "path": [0, 0], "field": "actions" },
+        { "setting": "abyss-dark", "path": [0, 0], "field": "focus" },
+        { "setting": "abyss-dark", "path": [0, 1], "field": "name" },
+        { "setting": "abyss-dark", "path": [0, 1], "field": "focus" },
+        { "setting": "abyss-dark", "path": [0, 2], "field": "node" }
+      ]
+    },
+    {
+      "why": "A difference deep in the tree is reported at its path.",
+      "tree": [
+        {
+          "role": "group",
+          "name": "Messages",
+          "children": [
+            {
+              "role": "listitem",
+              "name": "Sam: Lunch at noon?",
+              "actions": ["reply", "react", "delete"],
+              "children": [
+                { "role": "button", "name": "Reply", "actions": ["press"], "focus": 1 }
+              ]
+            }
+          ]
+        }
+      ],
+      "changes": {
+        "brass-dark": [
+          {
+            "role": "group",
+            "name": "Messages",
+            "children": [
+              {
+                "role": "listitem",
+                "name": "Sam: Lunch at noon?",
+                "actions": ["reply", "react", "delete"],
+                "children": [
+                  { "role": "button", "name": "Respond", "actions": ["press"], "focus": 1 }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "differences": [
+        { "setting": "brass-dark", "path": [0, 0, 0], "field": "name" }
+      ]
+    },
+    {
+      "why": "A node's fields are reported in order: role, name, states, actions, then focus.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "abyss-light": [
+          { "role": "text", "name": "Remember" }
+        ]
+      },
+      "differences": [
+        { "setting": "abyss-light", "path": [0], "field": "role" },
+        { "setting": "abyss-light", "path": [0], "field": "name" },
+        { "setting": "abyss-light", "path": [0], "field": "states" },
+        { "setting": "abyss-light", "path": [0], "field": "actions" },
+        { "setting": "abyss-light", "path": [0], "field": "focus" }
+      ]
+    },
+    {
+      "why": "Settings are reported in the order of the settings list, whatever order the readings come in.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "pearl-light-contrast": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ],
+        "coral-dark": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ],
+        "abyss-light": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": [
+        { "setting": "abyss-light", "path": [0], "field": "name" },
+        { "setting": "coral-dark", "path": [0], "field": "name" },
+        { "setting": "pearl-light-contrast", "path": [0], "field": "name" }
+      ]
+    },
+    {
+      "why": "A kit may read more settings, such as every theme with increased contrast; each is compared too, after the list's, in alphabetical order.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "coral-dark-contrast": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ],
+        "brass-light-contrast": [
+          { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ],
+        "abyss-light-contrast": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ],
+        "pearl-dark": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": [
+        { "setting": "pearl-dark", "path": [0], "field": "name" },
+        { "setting": "abyss-light-contrast", "path": [0], "field": "name" },
+        { "setting": "coral-dark-contrast", "path": [0], "field": "name" }
+      ]
+    },
+    {
+      "why": "A reading with no nodes is still a reading, and it differs from one with nodes.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": { "abyss-dark": [] },
+      "differences": [
+        { "setting": "abyss-dark", "path": [0], "field": "node" }
+      ]
+    },
+    {
+      "why": "Every reading is compared with Pearl in light's, so when Pearl in light's is the one that differs, every other setting reports it.",
+      "tree": [
+        { "role": "checkbox", "name": "Remember me", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+      ],
+      "changes": {
+        "pearl-light": [
+          { "role": "checkbox", "name": "Keep me signed in", "states": ["checked"], "actions": ["toggle"], "focus": 1 }
+        ]
+      },
+      "differences": [
+        { "setting": "pearl-dark", "path": [0], "field": "name" },
+        { "setting": "abyss-light", "path": [0], "field": "name" },
+        { "setting": "abyss-dark", "path": [0], "field": "name" },
+        { "setting": "brass-light", "path": [0], "field": "name" },
+        { "setting": "brass-dark", "path": [0], "field": "name" },
+        { "setting": "chart-light", "path": [0], "field": "name" },
+        { "setting": "chart-dark", "path": [0], "field": "name" },
+        { "setting": "cookbook-light", "path": [0], "field": "name" },
+        { "setting": "cookbook-dark", "path": [0], "field": "name" },
+        { "setting": "coral-light", "path": [0], "field": "name" },
+        { "setting": "coral-dark", "path": [0], "field": "name" },
+        { "setting": "pearl-light-contrast", "path": [0], "field": "name" },
+        { "setting": "pearl-dark-contrast", "path": [0], "field": "name" }
+      ]
+    }
+  ]
+}
