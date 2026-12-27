@@ -213,7 +213,7 @@ const STACKS = ["card", "item", "description-list", "dialog", "sheet", "confirm-
 interface Node { id: string; automationId: string; role: string; name: string; states: string[]; actions: string[]; focusable: boolean; children: Node[] }
 interface Stop { id: string; role: string; name: string; case: string | null; slot: string | null }
 interface Panel { tree: Node; focusOnOpening: Stop; forward: Stop[]; back: Stop[] }
-interface Reading { trees: Record<string, Node>; forward: Stop[]; back: Stop[]; panels: Record<string, Panel> }
+interface Reading { trees: Record<string, Node>; forward: Stop[]; back: Stop[]; panels: Record<string, Panel>; faults: Record<string, string> }
 const readings = Object.fromEntries(await Promise.all(SAME_TREE_SETTINGS.map(async (s) => [s, await json(join(dir, `tree-${s}.json`))]))) as Record<string, Reading | null>;
 const BASE = SAME_TREE_SETTINGS[0];
 
@@ -237,6 +237,11 @@ const reading = (setting: string, component: string, id: string): { tree: Node; 
   }
   const tree = all?.trees[at];
   return all && tree ? { tree, stops: all.forward.filter((s) => s.case === at), back: all.back.filter((s) => s.case === at).reverse() } : undefined;
+};
+/** Why a case has no reading: what tools/walk met when it tried. */
+const unread = (setting: string, component: string, id: string) => {
+  const fault = readings[setting]?.faults[`${component}.${id}`];
+  return `${id} wasn't read${fault ? `: ${fault}` : readings[setting] ? "" : `, and nothing was under ${setting}`}`;
 };
 const under = (node: Node): Node[] => [node, ...node.children.flatMap(under)];
 /** What a role in a spec is to UI Automation here: a tab, a navigation row and a sortable header are pressed like buttons, and a switch is a Button that toggles. */
@@ -274,7 +279,7 @@ const asTree = (node: Node, stops: Stop[]): TreeNode => {
 const checks: Record<string, (kind: string) => Result> = {
   "focus.order": (kind) => all(casesOf(kind).map((c) => {
     const r = reading(BASE, kind, c.id);
-    if (!r) return { ok: false, why: `${c.id} wasn't read` };
+    if (!r) return { ok: false, why: unread(BASE, kind, c.id) };
     const want = c.focusOrder as { role?: string; name?: string; slot?: string }[];
     const ordered = r.stops.length === want.length && want.every((w, i) => (w.slot ? r.stops[i]!.slot === w.slot : !r.stops[i]!.slot && r.stops[i]!.name === w.name && ROLES[w.role!]!.includes(r.stops[i]!.role)));
     const back = r.back.length === r.stops.length && r.back.every((s, i) => same(s, r.stops[i]!));
@@ -315,7 +320,7 @@ const checks: Record<string, (kind: string) => Result> = {
   },
   "name.well-formed": (kind) => all(casesOf(kind).flatMap((c) => {
     const r = reading(BASE, kind, c.id);
-    if (!r) return [{ ok: false, why: `${c.id} wasn't read` }];
+    if (!r) return [{ ok: false, why: unread(BASE, kind, c.id) }];
     const nodes = under(r.tree).filter((n) => n.automationId !== `case.${kind}.${c.id}` || n.name);
     const words = WORDS[kind]?.(c.props);
     const shows = words === undefined ? [] : [{ ok: nodes.some((n) => n.name && nameProblems(n.name, words).length === 0), why: `${c.id}: nothing is named with the words it shows, "${words}"` }];

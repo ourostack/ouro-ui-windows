@@ -47,6 +47,19 @@ internal sealed class Shop : IDisposable
 
     public bool Running => !process.HasExited;
 
+    /// <summary>How the app died, or null while it runs. A crashed app's page is gone before Windows is done with its process, so an app whose page doesn't answer gets time to end.</summary>
+    public string? Died()
+    {
+        if (!process.HasExited && (Answers() || !process.WaitForExit(30_000))) return null;
+        return $"Ouro Shop stopped running, exit code 0x{process.ExitCode:X8}{Crash()}";
+    }
+
+    private bool Answers()
+    {
+        try { return ById(Window, "start") is not null; }
+        catch (Exception x) when (x is ElementNotAvailableException or System.Runtime.InteropServices.COMException or TimeoutException) { return false; }
+    }
+
     /// <summary>A click on the title bar puts the window in front, as a person's would; keys go to the window in front.</summary>
     private void ToFront()
     {
@@ -152,7 +165,7 @@ internal sealed class Shop : IDisposable
     }
 
     /// <summary>The stops from the focused element until <paramref name="end"/> says to stop; in a panel they are a ring.</summary>
-    public static List<Stop> Walk(bool back, Func<Stop, List<Stop>, bool> end, bool ring = false)
+    public List<Stop> Walk(bool back, Func<Stop, List<Stop>, bool> end, bool ring = false)
     {
         var stops = new List<Stop>();
         // More stops than the page has, so a walk that never gets back ends and says so.
@@ -163,6 +176,12 @@ internal sealed class Shop : IDisposable
                 // A panel with one control: Tab comes round to where it was.
                 if (stops.Count < 2 && ring && Focused() is { } only && (stops.Count == 0 || stops[0].Id == Id(only))) return [Describe(only)];
                 stops.Add(new("", "", "", $"focus didn't move from {(Focused() is { } on ? $"{Role(on)} \"{on.Current.Name}\" in {Describe(on).Case}" : "nothing")}", null, null));
+                return stops;
+            }
+            // The app died, and Windows gave focus to another window.
+            if (now.Current.ProcessId != process.Id)
+            {
+                stops.Add(new("", "", "", $"focus left Ouro Shop after {(stops.Count == 0 ? "the first stop" : $"{stops[^1].Role} \"{stops[^1].Name}\" in {stops[^1].Case}")}", null, null));
                 return stops;
             }
             var stop = Describe(now);

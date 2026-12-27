@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 namespace Ouro.UI.Windows;
 
@@ -43,6 +44,21 @@ internal sealed class OuroFocus
         }
         return null;
     }
+
+    /// <summary>
+    /// Says where Tab and Shift+Tab land in a list that is one stop: on what <paramref name="stop"/> gives for the way focus is going, or where WinUI puts it when that is null.
+    /// </summary>
+    /// <remarks>
+    /// WinUI's ListView sends that focus to the row that had it last and marks the event handled, and every change of target raises the event again. A handler that doesn't
+    /// hear handled events is heard only every other time: it and the ListView then send focus back and forth until the stack runs out and the app is gone (#109).
+    /// This one hears them all, after the ListView, so its target is the same each time and the second time changes nothing.
+    /// </remarks>
+    internal static void EnterAt(ListViewBase list, Func<FocusNavigationDirection, Control?> stop) =>
+        list.AddHandler(UIElement.GettingFocusEvent, new TypedEventHandler<UIElement, GettingFocusEventArgs>((_, e) =>
+        {
+            if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous) || Holds(list, e.OldFocusedElement)) return;
+            if (stop(e.Direction) is { } target && !ReferenceEquals(target, e.NewFocusedElement)) e.TrySetNewFocusedElement(target);
+        }), true);
 
     internal static Control? First(UIElement element) =>
         element is Control { IsTabStop: true, IsEnabled: true, Visibility: Visibility.Visible } control ? control : FocusManager.FindFirstFocusableElement(element) as Control;
