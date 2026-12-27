@@ -109,13 +109,7 @@
           },
           "focusOrder": {
             "description": "The case's tab stops, in the order Tab reaches them; Shift+Tab goes back through them (claim focus.order). Each is a node of the agent tree, by its role and name, or a slot, which stands for the tab stops the app puts in it, in their own order. Empty when Tab passes it by.",
-            "type": "array",
-            "items": {
-              "oneOf": [
-                { "type": "object", "required": ["role", "name"], "additionalProperties": false, "properties": { "role": { "description": "Something a person operates: a button, a checkbox, a text box, or a row of a list the arrow keys move through. Words, headings and pictures are read, not stopped on.", "enum": ["button", "checkbox", "textbox", "listitem"] }, "name": { "type": "string", "minLength": 1 } } },
-                { "type": "object", "required": ["slot"], "additionalProperties": false, "properties": { "slot": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" } } }
-              ]
-            }
+            "$ref": "#/$defs/stops"
           }
         }
       }
@@ -274,7 +268,23 @@
       "additionalProperties": false,
       "properties": {
         "type": { "type": "string", "minLength": 1 },
-        "deviations": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "deviations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "focusOrder": {
+          "description": "Where Tab stops elsewhere on this platform than a case's focusOrder says: by case id, every stop there, in order, in place of the case's. A button, a checkbox or a text box may be one the case's agent tree doesn't have. The deviations say why.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "$ref": "#/$defs/stops" }
+        }
+      }
+    },
+    "stops": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "object", "required": ["role", "name"], "additionalProperties": false, "properties": { "role": { "description": "Something a person operates: a button, a checkbox, a text box, or a row of a list the arrow keys move through. Words, headings and pictures are read, not stopped on.", "enum": ["button", "checkbox", "textbox", "listitem"] }, "name": { "type": "string", "minLength": 1 } } },
+          { "type": "object", "required": ["slot"], "additionalProperties": false, "properties": { "slot": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" } } }
+        ]
       }
     }
   }

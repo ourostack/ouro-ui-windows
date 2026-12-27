@@ -149,19 +149,40 @@
     "web": {
       "type": "MessageList (registry/ouro/components/ouro/message-list)",
       "deviations": [
-        "Web has no load-older button, olderLabel or loadOlder event: hasOlder only reserves room above the first message and a status line says older messages are loading. The native load-older button is a native-only addition.",
-        "Web also windows long histories, follows streaming text and takes a conversation key; native kits use their platform's lazy list and follow the same read-once rule.",
+        "Web has no load-older button, olderLabel or loadOlder event: hasOlder only reserves room above the first message and a status line says older messages are loading. Windows and Android draw the load-older button.",
+        "Web's messages are one Tab stop: Tab lands on the newest message in view, or the one focused last while it shows, and the arrow keys, Home, End, Page Up and Page Down move between messages, so a keyboard can move through the conversation. On native kits Tab passes the messages by.",
+        "Web also windows long histories, follows streaming text and takes a conversation key; Android draws only the messages in view once there are more than 20, Apple and Windows draw them all, and every kit follows the same read-once rule.",
         "Web announces through its own live region; native kits use the platform's announcement (UIA notification, live-region semantics)."
-      ]
+      ],
+      "focusOrder": {
+        "two-messages": [
+          {
+            "role": "listitem",
+            "name": "You, 9:42, On my way."
+          }
+        ],
+        "older-available": [
+          {
+            "role": "listitem",
+            "name": "Ana, 9:41, Morning."
+          }
+        ]
+      }
     },
     "apple": {
-      "type": "OuroMessageList (not yet built)"
+      "type": "OuroMessageList",
+      "deviations": [
+        "Apple has no load-older button, olderLabel or loadOlder event yet, so Tab finds nothing above the first message."
+      ],
+      "focusOrder": {
+        "older-available": []
+      }
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroMessageList, a templated WinUI Control; not yet built"
+      "type": "Ouro.UI.Windows.OuroMessageList, a templated WinUI Control"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroMessageList, in Jetpack Compose (ourostack/ouro-ui-android); not yet built"
+      "type": "bot.ouro.ui.hx.OuroMessageList, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }
