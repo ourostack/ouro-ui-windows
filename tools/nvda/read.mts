@@ -59,10 +59,10 @@ try {
     for (let i = 0; i < 10 && !heard.some((p) => p.includes("Course")); i++) heard.push(...(await press("Tab")));
     judge("select says its choice", /\bMain\b(?! is full)/.test(heard.at(-1) ?? ""), '"Main", the chosen option');
   } else if (page === "list") {
-    // A row is a list item, a button and its words to UI Automation, all with the same name; a person moving to it hears that name once.
+    // A row is a list item, a button and its words to UI Automation, all with the same name; a person who presses Tab to it hears that name once.
     for (let i = 0; i < 10 && !heard.some((p) => p.includes("Braised short ribs")); i++) heard.splice(0, heard.length, ...(await press("Tab")));
-    judge("first row says its title once", heard.join(" | ").split("Braised short ribs").length === 2, '"Braised short ribs" once');
-    judge("next row says its title once", (await press("Tab")).join(" | ").split("Lemon orzo").length === 2, '"Lemon orzo" once');
+    judge("Tab to the first row says its title once", heard.join(" | ").split("Braised short ribs").length === 2, '"Braised short ribs" once');
+    judge("Tab to the next row says its title once", (await press("Tab")).join(" | ").split("Lemon orzo").length === 2, '"Lemon orzo" once');
   } else {
   const cases: { name: string; expect: string }[] = [
     { name: "column header", expect: "Serves, header item" },
