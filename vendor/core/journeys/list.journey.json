@@ -35,6 +35,28 @@
     { "id": "back-to-first-recipe", "key": "Shift+Tab", "person": "The focus ring moves back to the Braised short ribs row." }
   ],
   "platforms": {
-    "apple": { "conventions": [], "gaps": [] }
+    "apple": { "conventions": [], "gaps": [] },
+    "windows": {
+      "conventions": [
+        { "node": { "role": "button", "name": "New recipe" }, "field": "box", "edges": ["right"], "why": "Windows sets text in Segoe UI at its own body size, 14 epx, so the same words end in a different place." },
+        { "node": { "role": "text", "name": "This week" }, "field": "node", "why": "UI Automation's List is named by its label, so the label is read as the list's name and not a second time as text." },
+        { "node": { "role": "group", "name": "This week" }, "field": "box", "edges": ["top", "bottom"], "why": "The label is part of the list it names, so the list's box starts at its label; and the rows in it are shorter, at Windows' body size." },
+        { "node": { "role": "listitem" }, "field": "name", "why": "UI Automation names each list item, by its row's title, so moving through the list says which row it is." },
+        { "node": { "role": "listitem" }, "field": "box", "edges": ["top", "bottom"], "why": "Windows sets a row's title at 14 epx, its own body size, where web sets 16 px, so rows are shorter and each row sits higher than on web." },
+        { "node": { "role": "button", "name": "Braised short ribs" }, "field": "box", "why": "UI Automation gives a pressable row one button whose box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "button", "name": "Lemon orzo" }, "field": "box", "why": "UI Automation gives a pressable row one button whose box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "button", "name": "Miso soup" }, "field": "box", "why": "UI Automation gives a pressable row one button whose box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "button", "name": "Untitled recipe" }, "field": "box", "why": "UI Automation gives a pressable row one button whose box is the whole row, which is what a press lands on; on web the button's box is only the title's words, though its press area covers the row too." },
+        { "node": { "role": "text", "name": "3 hours" }, "field": "box", "edges": ["top", "bottom"], "why": "Windows sets a row's title at 14 epx, its own body size, where web sets 16 px, so rows are shorter and each row sits higher than on web." },
+        { "node": { "role": "text", "name": "25 minutes" }, "field": "box", "edges": ["top", "right", "bottom"], "why": "Windows sets a row's title at 14 epx, its own body size, where web sets 16 px, so rows are shorter and each row sits higher than on web. Its words also end sooner, in Segoe UI." },
+        { "node": { "role": "text", "name": "15 minutes" }, "field": "box", "edges": ["top", "right", "bottom"], "why": "Windows sets a row's title at 14 epx, its own body size, where web sets 16 px, so rows are shorter and each row sits higher than on web. Its words also end sooner, in Segoe UI." },
+        { "node": { "role": "text", "name": "New recipe" }, "field": "node", "why": "UI Automation reads the words a control shows as text inside the control, beside the control's own name." },
+        { "node": { "role": "text", "name": "Braised short ribs" }, "field": "node", "why": "UI Automation reads the words a control shows as text inside the control, beside the control's own name." },
+        { "node": { "role": "text", "name": "Lemon orzo" }, "field": "node", "why": "UI Automation reads the words a control shows as text inside the control, beside the control's own name." },
+        { "node": { "role": "text", "name": "Miso soup" }, "field": "node", "why": "UI Automation reads the words a control shows as text inside the control, beside the control's own name." },
+        { "node": { "role": "text", "name": "Untitled recipe" }, "field": "node", "why": "UI Automation reads the words a control shows as text inside the control, beside the control's own name." }
+      ],
+      "gaps": []
+    }
   }
 }
