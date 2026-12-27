@@ -65,6 +65,8 @@ internal static class Journey
         var nodes = new List<(string, Dictionary<string, object>)>();
         foreach (AutomationElement e in screen.FindAll(TreeScope.Descendants, Automation.ControlViewCondition))
         {
+            // A group with no name that takes no focus, such as a page header, says nothing of its own; web's reading leaves it out too.
+            if (e.Current.ControlType == ControlType.Group && e.Current.Name.Length == 0 && !e.Current.IsKeyboardFocusable) continue;
             var (id, box) = (Shop.Id(e), e.Current.BoundingRectangle);
             var node = new Dictionary<string, object>
             {

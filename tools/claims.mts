@@ -30,7 +30,7 @@ const confirmOf = (id: string): string | undefined => {
 const vendor = new URL("../vendor/core/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const claims = (await json(join(vendor, "components.claims.json")))?.claims as { id: string; tier: string; appliesTo: string[] }[];
 /** The components this kit ships. Core specs more; each one joins here when its control does, with a check for each claim. */
-const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table"];
+const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header"];
 /** The panels that open over a page, and the bars of buttons: each holds buttons of its own (close, cancel, confirm, a reaction), which are its controls. */
 const PANELS = ["dialog", "sheet", "confirm-dialog", "reaction-bar", "message-list", "composer"];
 const specs = (await Promise.all((await readdir(join(vendor, "components"))).filter((f) => f.endsWith(".spec.json")).map((f) => json(join(vendor, "components", f))))).filter((s: any) => KIT.includes(s?.name));
@@ -87,6 +87,9 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
   button: ({ e }) => e.controlType === "ControlType.Button" && Boolean(e.name) && e.isKeyboardFocusable,
   badge: ({ e }) => e.controlType === "ControlType.Text" && Boolean(e.name) && !e.isKeyboardFocusable,
   card: ({ e }) => e.controlType === "ControlType.Group" && Boolean(e.name),
+  "page-header": ({ e, r, page }) =>
+    e.controlType === "ControlType.Group" && !e.name && !e.isKeyboardFocusable && Boolean(e.rect) &&
+    page.some((h) => h.controlType === "ControlType.Text" && h.headingLevel === Number(r.level) && Boolean(h.name) && inside(h.rect, e.rect)) && buttonsIn(page, e).length === Number(r.actions),
   item: ({ e, r }) => (r.pressable === "true" ? e.controlType === "ControlType.Button" && e.isKeyboardFocusable && Boolean(e.helpText) : e.controlType === "ControlType.Group" && !e.isKeyboardFocusable) && Boolean(e.name),
   checkbox: ({ e, r }) =>
     e.controlType === "ControlType.CheckBox" && e.isKeyboardFocusable && Boolean(e.name) && e.toggleState === { on: "On", off: "Off", mixed: "Indeterminate" }[r.state!] && (r.required !== "true" || e.name.endsWith(", required")),
@@ -171,6 +174,8 @@ const pairs = (r: Record<string, string>): [string, string, string, number][] =>
       return [["label", r.label!, r.behind!, 4.5], ["text", r.text!, r.field!, 4.5], ["description", r.description!, r.behind!, 4.5], ["placeholder", r.placeholder!, r.field!, 4.5], ["error", r.error!, r.behind!, 4.5], ["edge", r.edge!, r.behind!, 3], ["pressed", r.pressedText!, r.pressedFill!, 3]];
     case "switch":
       return [["label", r.label!, r.behind!, 4.5], ["description", r.description!, r.behind!, 4.5], ["edge", r.edge!, r.behind!, 3], ["thumb", r.thumb!, r.track!, 3]];
+    case "page-header":
+      return [["title", r.title!, r.behind!, 4.5], ["eyebrow", r.eyebrow!, r.behind!, 4.5], ["description", r.description!, r.behind!, 4.5]];
     case "separator":
       return r.labelled === "true" ? [["label", r.label!, r.behind!, 4.5]] : [];
     case "tab-bar":
@@ -206,7 +211,7 @@ const pairs = (r: Record<string, string>): [string, string, string, number][] =>
 /** The components whose pressed state is a fill, so they never scale. */
 const NO_SCALE = ["select"];
 /** The components whose side-by-side parts stack at large text sizes. */
-const STACKS = ["card", "item", "description-list", "dialog", "sheet", "confirm-dialog"];
+const STACKS = ["card", "page-header", "item", "description-list", "dialog", "sheet", "confirm-dialog"];
 
 // The cases page (samples/OuroShop/OuroShop.WinUI/SpecCases.cs), as tools/walk read it at the real window: each case's UI Automation tree and the
 // stops Tab and Shift+Tab made, in every theme and mode; and what the keys of tools/walk/keys.json did.
@@ -270,7 +275,7 @@ const done = (kind: string, of: (s: Scenario) => boolean) =>
 const NAMED = ["Button", "CheckBox", "ComboBox", "Edit", "HeaderItem", "Hyperlink", "Image", "ListItem", "MenuItem", "TabItem"];
 /** The words a component shows on its own control, from its case's props. */
 const WORDS: Record<string, (p: any) => string | undefined> = {
-  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
+  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, "page-header": (p) => p.title, item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
   field: (p) => p.label, dialog: (p) => (p.hideTitle ? undefined : p.title), sheet: (p) => p.title, "confirm-dialog": (p) => p.title,
 };
 const asTree = (node: Node, stops: Stop[]): TreeNode => {
@@ -352,7 +357,8 @@ const checks: Record<string, (kind: string) => Result> = {
     const big = of("text225", kind).filter((x) => small.has(key(x)) && x.r.accessory !== "true" && x.r.collapsed !== "true" && x.r.hideTitle !== "true");
     return all(big.map((x) => {
       const before = Number(small.get(key(x))!.r.textHeight), after = Number(x.r.textHeight);
-      const stacks = STACKS.includes(kind) ? x.r.stacked === "true" : true;
+      // The page header's case has room for its action beside the title at 100%, so stacking here comes from the text size.
+      const stacks = STACKS.includes(kind) ? x.r.stacked === "true" && (kind !== "page-header" || small.get(key(x))!.r.stacked === "false") : true;
       return { ok: Number(x.r.textScale) >= 2.2 && x.r.trimmed === "false" && after > 1.5 * before && stacks, why: `${key(x)}: text ${before}→${after} px, trimmed ${x.r.trimmed}, stacked ${x.r.stacked ?? "n/a"}` };
     }), `${kind}s at text size 225%: words not cut off, grown${STACKS.includes(kind) ? ", side parts stacked" : ""}`);
   },
@@ -378,7 +384,7 @@ const rows = specs.flatMap((spec: any) =>
   }),
 );
 /** One line per spec case, in the shape of the xUnit lines the cross-kit grid already reads: a case passes when every check that applies to it holds and at least one ran. */
-const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table"];
+const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header"];
 const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap((spec: any) =>
   (spec.cases as { id: string }[]).map((c) => {
     scope = `gallery.${spec.name}.${c.id}`;

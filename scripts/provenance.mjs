@@ -39,6 +39,7 @@ const MAP = {
   "vendor/core/components/button.spec.json": "dist/hx/components/button.spec.json",
   "vendor/core/components/badge.spec.json": "dist/hx/components/badge.spec.json",
   "vendor/core/components/card.spec.json": "dist/hx/components/card.spec.json",
+  "vendor/core/components/page-header.spec.json": "dist/hx/components/page-header.spec.json",
   "vendor/core/components/item.spec.json": "dist/hx/components/item.spec.json",
   "vendor/core/components/checkbox.spec.json": "dist/hx/components/checkbox.spec.json",
   "vendor/core/components/text-field.spec.json": "dist/hx/components/text-field.spec.json",

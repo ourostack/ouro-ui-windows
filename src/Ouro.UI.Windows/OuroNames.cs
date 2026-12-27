@@ -21,7 +21,8 @@ internal static class OuroNames
         if (!OuroUI.ChecksNames || Written.Contains(kind) || !e.IsLoaded) return;
         DispatcherQueue.GetForCurrentThread()?.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (!e.IsLoaded || FrameworkElementAutomationPeer.CreatePeerForElement(e)?.GetName() is not { } name) return;
+            // A page header's name is its title, on the heading inside it.
+            if (!e.IsLoaded || (e is OuroPageHeader h ? h.Title : FrameworkElementAutomationPeer.CreatePeerForElement(e)?.GetName()) is not { } name) return;
             if (name.Length == 0 && Nameless.Contains(kind)) return;
             Refuse(e, name, Shown(e));
         });

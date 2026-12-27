@@ -23,6 +23,9 @@ internal sealed partial class OuroWrapPanel : Panel
 
     public double Spacing { get; set; }
 
+    /// <summary>Whether children that stretch share a row's spare width.</summary>
+    public bool Grows { get; set; } = true;
+
     protected override Size MeasureOverride(Size available)
     {
         places.Clear();
@@ -48,7 +51,7 @@ internal sealed partial class OuroWrapPanel : Panel
         foreach (var r in rows)
         {
             var natural = r.Sum(c => c.Width) + Spacing * (r.Count - 1);
-            var stretchy = r.Count(c => c.Child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch });
+            var stretchy = !Grows ? 0 : r.Count(c => c.Child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch });
             var grow = width == double.MaxValue || stretchy == 0 ? 0 : (width - natural) / stretchy;
             double x = 0, tallest = 0;
             foreach (var (child, w) in r)

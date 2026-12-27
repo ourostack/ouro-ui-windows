@@ -95,7 +95,7 @@ public sealed partial class OuroItemGroup : Control
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroItemGroupAutomationPeer(this);
 
-    private static bool Holds(DependencyObject? ancestor, DependencyObject? node)
+    internal static bool Holds(DependencyObject? ancestor, DependencyObject? node)
     {
         for (; node is not null; node = VisualTreeHelper.GetParent(node))
             if (ReferenceEquals(node, ancestor)) return true;

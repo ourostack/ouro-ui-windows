@@ -69,6 +69,10 @@
       "from": "dist/hx/components/card.spec.json",
       "sha256": "e6f5b6490491960578f214bbd3665cf6669fc9b2521939492892257b1d64f764"
     },
+    "vendor/core/components/page-header.spec.json": {
+      "from": "dist/hx/components/page-header.spec.json",
+      "sha256": "fc16f66d258e6e57446d5ba862543fcc4a242b3cbd84b9d24517b4fa24807a1d"
+    },
     "vendor/core/components/item.spec.json": {
       "from": "dist/hx/components/item.spec.json",
       "sha256": "18aec5bf91abb2fe694c25a00d90be0af692839363d976115e981a5d31c0b834"
