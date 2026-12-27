@@ -1,6 +1,7 @@
 // Reads Ouro Shop's cases page (samples/OuroShop/OuroShop.WinUI/SpecCases.cs) with a real keyboard and UI Automation, for tools/claims.mts.
 // Usage: OuroShop.Walk read <app> <out.json> <setting> [<app argument>...]   each case's tree, and the stops Tab and Shift+Tab make
 //        OuroShop.Walk keys <app> <out.json> <keys.json>                     what each spec's keyboard line says, done with those keys
+//        OuroShop.Walk replay <app> <out.json> <specs folder>                what follows each input of core's behaviour cases, for tools/replay.mts
 using System.Diagnostics;
 using System.IO;
 using System.Text.Encodings.Web;
@@ -15,9 +16,9 @@ internal static class Program
     [MTAThread]
     private static int Main(string[] args)
     {
-        if (args.Length < 4 || args[0] is not ("read" or "keys"))
+        if (args.Length < 4 || args[0] is not ("read" or "keys" or "replay"))
         {
-            Console.Error.WriteLine("usage: OuroShop.Walk read <app> <out.json> <setting> [<app argument>...] | keys <app> <out.json> <keys.json>");
+            Console.Error.WriteLine("usage: OuroShop.Walk read <app> <out.json> <setting> [<app argument>...] | keys <app> <out.json> <keys.json> | replay <app> <out.json> <specs folder>");
             return 2;
         }
         Hands.SetProcessDPIAware();
@@ -25,7 +26,12 @@ internal static class Program
         var faults = new SortedDictionary<string, string>(StringComparer.Ordinal);
         try
         {
-            var evidence = args[0] == "read" ? Read(args[1], args[3], string.Join(" ", args[4..]), faults) : new Keys(args[1]).Run(JsonDocument.Parse(File.ReadAllText(args[3])).RootElement.GetProperty("scenarios"));
+            var evidence = args[0] switch
+            {
+                "read" => Read(args[1], args[3], string.Join(" ", args[4..]), faults),
+                "replay" => Replay.Run(args[1], args[3]),
+                _ => new Keys(args[1]).Run(JsonDocument.Parse(File.ReadAllText(args[3])).RootElement.GetProperty("scenarios")),
+            };
             File.WriteAllText(args[2], JsonSerializer.Serialize(evidence, Json));
         }
         catch (Exception x)

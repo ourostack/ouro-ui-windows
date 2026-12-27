@@ -51,8 +51,8 @@ public abstract partial class OuroPanel : UserControl
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
         TabFocusNavigation = KeyboardNavigationMode.Cycle;
-        // The panel takes focus itself when it opens, so a screen reader reads its title. Tab never stops on it again: it goes to the
-        // panel's first control, or with Shift to its last.
+        // A panel with nothing in it to focus takes focus itself when it opens. Tab never stops on it again: it goes to the panel's first
+        // control, or with Shift to its last.
         GettingFocus += (_, e) =>
         {
             if (!ReferenceEquals(e.NewFocusedElement, this)) return;
@@ -111,8 +111,8 @@ public abstract partial class OuroPanel : UserControl
     /// <summary>Whether Tab stays in the panel and the panel takes focus when it opens: not a non-modal sheet.</summary>
     internal bool HoldsFocus => TakesFocus;
 
-    /// <summary>The control that takes focus when the panel opens: the panel itself, or a confirm dialog's Cancel.</summary>
-    protected virtual Control InitialFocus() => this;
+    /// <summary>The control that takes focus when the panel opens: its first stop, so a person starts on what the panel is for (core's focusOrder), or a confirm dialog's Cancel.</summary>
+    protected virtual Control InitialFocus() => OuroFocus.First(frame) ?? this;
 
     /// <summary>Whether the panel takes focus when it opens: not a non-modal sheet, which leaves focus on the page.</summary>
     protected virtual bool TakesFocus => true;
@@ -203,6 +203,9 @@ public abstract partial class OuroPanel : UserControl
         footerRow.HorizontalAlignment = Stacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
         footerRow.Visibility = footerRow.Children.Count > 1 || Footer is not null ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(this, Title);
+        // Focus goes to a control in the panel, so the panel's own title and line are what a screen reader says on the way in.
+        AutomationProperties.SetHelpText(this, shown);
+        AutomationProperties.SetIsDialog(this, TakesFocus);
         var facts = new List<(string, object?)>
         {
             ("title", OuroPaint.Hex(ink)), ("description", OuroPaint.Hex(muted)), ("surface", OuroPaint.Hex(surface)), ("fill", OuroPaint.Hex(surface)), ("edge", OuroPaint.Hex(edge)),

@@ -1,0 +1,358 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "why": "What the kit observed is what the case says, so there is nothing to report.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}
+      ],
+      "differences": []
+    },
+    {
+      "why": "Every step of a longer case can pass: a select opened, moved through and chosen from by the keyboard.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "ArrowDown"}, "then": {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Starter"}, "announce": []}},
+        {"input": {"origin": "keyboard", "key": "ArrowDown"}, "then": {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Main"}, "announce": []}},
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"expanded": false, "value": "Main"}, "fires": [{"event": "change", "value": "main"}], "focus": {"role": "button", "name": "Course"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Starter"}, "announce": []},
+        {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Main"}, "announce": []},
+        {"state": {"expanded": false, "value": "Main"}, "fires": [{"event": "change", "value": "main"}], "focus": {"role": "button", "name": "Course"}, "announce": []}
+      ],
+      "differences": []
+    },
+    {
+      "why": "A kit that observes only the first step leaves the others unreplayed, and each is reported.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "ArrowDown"}, "then": {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Starter"}, "announce": []}},
+        {"input": {"origin": "keyboard", "key": "ArrowDown"}, "then": {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Main"}, "announce": []}},
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"expanded": false, "value": "Main"}, "fires": [{"event": "change", "value": "main"}], "focus": {"role": "button", "name": "Course"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Starter"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 2, "field": "step"},
+        {"step": 3, "field": "step"}
+      ]
+    },
+    {
+      "why": "A kit with no observations at all has replayed nothing.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe", "Change the name or steps."]}},
+        {"input": {"origin": "keyboard", "key": "Escape"}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}}
+      ],
+      "observed": [
+      ],
+      "differences": [
+        {"step": 1, "field": "step"},
+        {"step": 2, "field": "step"}
+      ]
+    },
+    {
+      "why": "An observation of a step the case doesn't have is reported, since the kit replayed something the case didn't ask for.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []},
+        {"state": {"checked": false}, "fires": [{"event": "change", "value": false}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 2, "field": "step"}
+      ]
+    },
+    {
+      "why": "A state that differs is reported by its key.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": false}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "state", "key": "checked"}
+      ]
+    },
+    {
+      "why": "State keys are compared in STATE_KEYS' order, whatever order the case gives them in.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"value": "Main", "expanded": false}, "fires": [{"event": "change", "value": "main"}], "focus": {"role": "button", "name": "Course"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"value": "Starter", "expanded": true}, "fires": [{"event": "change", "value": "main"}], "focus": {"role": "button", "name": "Course"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "state", "key": "expanded"},
+        {"step": 1, "field": "state", "key": "value"}
+      ]
+    },
+    {
+      "why": "A state the case leaves out isn't compared, so a kit may read more than the case asks for.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": true, "expanded": false, "value": "On"}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}
+      ],
+      "differences": []
+    },
+    {
+      "why": "A state the kit can't read is a difference, since the case says what an agent must be able to read.",
+      "steps": [
+        {"input": {"origin": "pointer", "press": {"role": "button", "name": "Course"}}, "then": {"state": {"expanded": true}, "fires": [], "announce": []}}
+      ],
+      "observed": [
+        {"state": {}, "fires": [], "focus": {"role": "button", "name": "Course"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "state", "key": "expanded"}
+      ]
+    },
+    {
+      "why": "A panel still showing after Escape is reported.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Escape"}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": true}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "state", "key": "open"}
+      ]
+    },
+    {
+      "why": "An event the app didn't hear is reported.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": true}, "fires": [], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "fires"}
+      ]
+    },
+    {
+      "why": "An event the case doesn't list is reported, such as a press heard beside a switch's change.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": true}, "fires": [{"event": "press", "origin": "keyboard"}, {"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "fires"}
+      ]
+    },
+    {
+      "why": "An event heard twice is reported, since each input makes one call.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"fires": [{"event": "press", "origin": "keyboard"}], "focus": {"role": "button", "name": "Add to list"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {}, "fires": [{"event": "press", "origin": "keyboard"}, {"event": "press", "origin": "keyboard"}], "focus": {"role": "button", "name": "Add to list"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "fires"}
+      ]
+    },
+    {
+      "why": "Events are compared in order.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"open": false}, "fires": [{"event": "confirm"}, {"event": "close", "reason": "close-button"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": false}, "fires": [{"event": "close", "reason": "close-button"}, {"event": "confirm"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "fires"}
+      ]
+    },
+    {
+      "why": "A close for another reason is reported, since the case says what each event carries.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Escape"}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": false}, "fires": [{"event": "close", "reason": "outside-press"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "fires"}
+      ]
+    },
+    {
+      "why": "A close that carries no reason fails a case that gives one.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Escape"}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": false}, "fires": [{"event": "close"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "fires"}
+      ]
+    },
+    {
+      "why": "A press must carry the origin it arrived by: a key press recorded as a pointer's is reported.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"fires": [{"event": "press", "origin": "keyboard"}], "focus": {"role": "button", "name": "Add to list"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {}, "fires": [{"event": "press", "origin": "pointer"}], "focus": {"role": "button", "name": "Add to list"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "fires"}
+      ]
+    },
+    {
+      "why": "What the case leaves out of an event isn't compared, so a kit may report more than the case asks for.",
+      "steps": [
+        {"input": {"origin": "pointer", "press": {"role": "checkbox", "name": "Wi-Fi"}}, "then": {"state": {"checked": false}, "fires": [{"event": "change", "value": false}], "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": false}, "fires": [{"event": "change", "value": false, "origin": "pointer"}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}
+      ],
+      "differences": []
+    },
+    {
+      "why": "Focus on another node is reported.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Escape"}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": false}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Close"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "focus"}
+      ]
+    },
+    {
+      "why": "Nothing focused is a difference where the case says where focus is.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe", "Change the name or steps."]}}
+      ],
+      "observed": [
+        {"state": {"open": true}, "fires": [], "focus": null, "announce": ["Edit recipe", "Change the name or steps."]}
+      ],
+      "differences": [
+        {"step": 1, "field": "focus"}
+      ]
+    },
+    {
+      "why": "Focus the case leaves out isn't compared, as after a pointer press, whose focus differs by platform.",
+      "steps": [
+        {"input": {"origin": "pointer", "press": {"role": "checkbox", "name": "Wi-Fi"}}, "then": {"state": {"checked": false}, "fires": [{"event": "change", "value": false}], "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": false}, "fires": [{"event": "change", "value": false}], "focus": null, "announce": []}
+      ],
+      "differences": []
+    },
+    {
+      "why": "The first stop in a slot isn't the item of that slot a name names.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "ArrowDown"}, "then": {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Main"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "focus"}
+      ]
+    },
+    {
+      "why": "A node of the tree isn't a slot's item, even with the same name.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "ArrowDown"}, "then": {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Main"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"expanded": true}, "fires": [], "focus": {"role": "listitem", "name": "Main"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "focus"}
+      ]
+    },
+    {
+      "why": "A slot target matches the same slot and item.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe", "Change the name or steps."]}}
+      ],
+      "observed": [
+        {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe", "Change the name or steps."]}
+      ],
+      "differences": []
+    },
+    {
+      "why": "Words announced that the case doesn't list are reported.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Space"}, "then": {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"checked": true}, "fires": [{"event": "change", "value": true}], "focus": {"role": "checkbox", "name": "Wi-Fi"}, "announce": ["Wi-Fi on"]}
+      ],
+      "differences": [
+        {"step": 1, "field": "announce"}
+      ]
+    },
+    {
+      "why": "A panel that announces its title but not its description is reported.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe", "Change the name or steps."]}}
+      ],
+      "observed": [
+        {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe"]}
+      ],
+      "differences": [
+        {"step": 1, "field": "announce"}
+      ]
+    },
+    {
+      "why": "Announced words are compared in order.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe", "Change the name or steps."]}}
+      ],
+      "observed": [
+        {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Change the name or steps.", "Edit recipe"]}
+      ],
+      "differences": [
+        {"step": 1, "field": "announce"}
+      ]
+    },
+    {
+      "why": "Every difference in a step is reported, in the order state, fires, focus and announce.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"expanded": false, "value": "Main"}, "fires": [{"event": "change", "value": "main"}], "focus": {"role": "button", "name": "Course"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"expanded": true}, "fires": [], "focus": {"slot": "options", "name": "Main"}, "announce": ["Main"]}
+      ],
+      "differences": [
+        {"step": 1, "field": "state", "key": "expanded"},
+        {"step": 1, "field": "state", "key": "value"},
+        {"step": 1, "field": "fires"},
+        {"step": 1, "field": "focus"},
+        {"step": 1, "field": "announce"}
+      ]
+    },
+    {
+      "why": "Differences come step by step.",
+      "steps": [
+        {"input": {"origin": "keyboard", "key": "Enter"}, "then": {"state": {"open": true}, "fires": [], "focus": {"slot": "content"}, "announce": ["Edit recipe", "Change the name or steps."]}},
+        {"input": {"origin": "keyboard", "key": "Escape"}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "escape"}], "focus": {"role": "button", "name": "Edit"}, "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": true}, "fires": [], "focus": {"role": "button", "name": "Close"}, "announce": ["Edit recipe", "Change the name or steps."]},
+        {"state": {"open": false}, "fires": [], "focus": {"role": "button", "name": "Edit"}, "announce": []}
+      ],
+      "differences": [
+        {"step": 1, "field": "focus"},
+        {"step": 2, "field": "fires"}
+      ]
+    }
+  ]
+}
