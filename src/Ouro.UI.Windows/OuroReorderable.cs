@@ -96,12 +96,7 @@ public sealed partial class OuroReorderable : Control
         };
         // Tab stops at every handle. The list is one stop to WinUI, so it is entered at the first handle, or going back at the last, and Tabs goes between them:
         // asked to make each its own stop (TabNavigation Local), WinUI's ListView sometimes kept focus on a middle row.
-        list.GettingFocus += (_, e) =>
-        {
-            if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous) || OuroFocus.Holds(list, e.OldFocusedElement) || list.Items.Count == 0) return;
-            var row = (Grid)list.Items[e.Direction == FocusNavigationDirection.Next ? 0 : list.Items.Count - 1];
-            if (parts.TryGetValue((string)row.Tag, out var part)) e.TrySetNewFocusedElement(part.Handle);
-        };
+        OuroFocus.EnterAt(list, way => list.Items.Count > 0 && list.Items[way == FocusNavigationDirection.Next ? 0 : list.Items.Count - 1] is Grid { Tag: string id } && parts.TryGetValue(id, out var part) ? part.Handle : null);
         // The list sees every press, because its row takes the pointer; a press and release on a handle's own square opens that handle's menu.
         list.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
         {

@@ -213,7 +213,7 @@ const STACKS = ["card", "item", "description-list", "dialog", "sheet", "confirm-
 interface Node { id: string; automationId: string; role: string; name: string; states: string[]; actions: string[]; focusable: boolean; children: Node[] }
 interface Stop { id: string; role: string; name: string; case: string | null; slot: string | null }
 interface Panel { tree: Node; focusOnOpening: Stop; forward: Stop[]; back: Stop[] }
-interface Reading { trees: Record<string, Node>; forward: Stop[]; back: Stop[]; panels: Record<string, Panel> }
+interface Reading { trees: Record<string, Node>; forward: Stop[]; back: Stop[]; panels: Record<string, Panel>; faults: Record<string, string> }
 const readings = Object.fromEntries(await Promise.all(SAME_TREE_SETTINGS.map(async (s) => [s, await json(join(dir, `tree-${s}.json`))]))) as Record<string, Reading | null>;
 const BASE = SAME_TREE_SETTINGS[0];
 
@@ -238,6 +238,13 @@ const reading = (setting: string, component: string, id: string): { tree: Node; 
   const tree = all?.trees[at];
   return all && tree ? { tree, stops: all.forward.filter((s) => s.case === at), back: all.back.filter((s) => s.case === at).reverse() } : undefined;
 };
+/** Why a case has no reading: what tools/walk met when it tried. */
+const unread = (setting: string, component: string, id: string) => {
+  const fault = readings[setting]?.faults[`${component}.${id}`];
+  return `${id} wasn't read${fault ? `: ${fault}` : readings[setting] ? "" : `, and nothing was under ${setting}`}`;
+};
+/** What cut the walk over the page short, for the cases it never reached. */
+const cut = (settings: readonly string[]) => settings.flatMap((s) => ["Tab", "Shift+Tab"].flatMap((way) => (readings[s]?.faults[way] ? [`; under ${s}, ${way} ended early: ${readings[s]!.faults[way]}`] : []))).join("");
 const under = (node: Node): Node[] => [node, ...node.children.flatMap(under)];
 /** What a role in a spec is to UI Automation here: a tab, a navigation row and a sortable header are pressed like buttons, and a switch is a Button that toggles. */
 const ROLES: Record<string, string[]> = { button: ["Button", "TabItem", "ListItem", "HeaderItem", "ComboBox"], checkbox: ["CheckBox", "Button"], textbox: ["Edit"], listitem: ["ListItem"] };
@@ -274,14 +281,14 @@ const asTree = (node: Node, stops: Stop[]): TreeNode => {
 const checks: Record<string, (kind: string) => Result> = {
   "focus.order": (kind) => all(casesOf(kind).map((c) => {
     const r = reading(BASE, kind, c.id);
-    if (!r) return { ok: false, why: `${c.id} wasn't read` };
+    if (!r) return { ok: false, why: unread(BASE, kind, c.id) };
     const want = c.focusOrder as { role?: string; name?: string; slot?: string }[];
     const ordered = r.stops.length === want.length && want.every((w, i) => (w.slot ? r.stops[i]!.slot === w.slot : !r.stops[i]!.slot && r.stops[i]!.name === w.name && ROLES[w.role!]!.includes(r.stops[i]!.role)));
     const back = r.back.length === r.stops.length && r.back.every((s, i) => same(s, r.stops[i]!));
     const places = r.stops.map((s) => under(r.tree).findIndex((n) => n.id === s.id));
     // The order a screen reader reads: a panel's first stop is where focus starts, and the rest follow it.
     const read = places.every((p, i) => p >= 0 && (i === 0 || p > places[i - 1]!));
-    return { ok: ordered && back && read, why: `${c.id}: Tab stops at ${r.stops.map(said).join(", ") || "nothing"}${back ? "" : `; Shift+Tab, read forwards, at ${r.back.map(said).join(", ") || "nothing"}`}${read ? "" : "; not in the order a screen reader reads"}` };
+    return { ok: ordered && back && read, why: `${c.id}: Tab stops at ${r.stops.map(said).join(", ") || "nothing"}${back ? "" : `; Shift+Tab, read forwards, at ${r.back.map(said).join(", ") || "nothing"}`}${read ? "" : "; not in the order a screen reader reads"}${cut([BASE])}` };
   }), `${kind} cases whose stops, by Tab and back by Shift+Tab, are the spec's focusOrder`),
   "focus.returns": (kind) => {
     const runs = done(kind, (s) => Boolean(s.closes));
@@ -315,7 +322,7 @@ const checks: Record<string, (kind: string) => Result> = {
   },
   "name.well-formed": (kind) => all(casesOf(kind).flatMap((c) => {
     const r = reading(BASE, kind, c.id);
-    if (!r) return [{ ok: false, why: `${c.id} wasn't read` }];
+    if (!r) return [{ ok: false, why: unread(BASE, kind, c.id) }];
     const nodes = under(r.tree).filter((n) => n.automationId !== `case.${kind}.${c.id}` || n.name);
     const words = WORDS[kind]?.(c.props);
     const shows = words === undefined ? [] : [{ ok: nodes.some((n) => n.name && nameProblems(n.name, words).length === 0), why: `${c.id}: nothing is named with the words it shows, "${words}"` }];
@@ -324,7 +331,7 @@ const checks: Record<string, (kind: string) => Result> = {
   "theme.same-tree": (kind) => all(casesOf(kind).map((c) => {
     const trees = Object.fromEntries(SAME_TREE_SETTINGS.flatMap((s) => { const r = reading(s, kind, c.id); return r ? [[s, [asTree(r.tree, r.stops)]]] : []; }));
     const problems = sameTreeProblems(trees);
-    return { ok: problems.length === 0, why: `${c.id}: ${problems.slice(0, 2).join(" ")}` };
+    return { ok: problems.length === 0, why: `${c.id}: ${problems.slice(0, 2).join(" ")}${cut(SAME_TREE_SETTINGS)}` };
   }), `${kind} cases with one tree under all ${SAME_TREE_SETTINGS.length} themes and modes`),
 
   "name.spoken": (kind) => all(of("light", kind).map((x) => ({ ok: spoken[kind]!(x), why: `${key(x)}: ${x.e.controlType} "${x.e.name}" focusable ${x.e.isKeyboardFocusable} help "${x.e.helpText ?? ""}"` })), `${kind}s named and typed as the spec says`),
