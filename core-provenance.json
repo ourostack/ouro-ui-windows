@@ -1,9 +1,9 @@
 {
-  "coreTag": "v1.17.8",
+  "coreTag": "v1.17.9",
   "files": {
     "vendor/core/ouro-actions.mts": {
       "from": "dist/actions/ouro-actions.mts",
-      "sha256": "3b159417365554b7237678d011d6f965d5fef7fa3093b08564d74bc830bdac5f"
+      "sha256": "615279a9a9ccf73b263ac65ab9f81d9f8e2291a17f1ed4bf1075c73b316d3f83"
     },
     "vendor/core/ouro-actions-windows.mts": {
       "from": "dist/actions/ouro-actions-windows.mts",
@@ -163,20 +163,20 @@
     },
     "vendor/core/a2ui/catalog.json": {
       "from": "dist/hx/a2ui/catalog.json",
-      "sha256": "020fd6b48e1fadec99db7cc9985a5262ebe480c2995bf06781ec7c3d61099a15"
+      "sha256": "d56b19ff045aee9da70525cce9e4d54f60add5144fbf1ccf62c3f048c6fcc9de"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.cs": {
       "from": "dist/windows/OuroTokens.cs",
-      "sha256": "59fdf5b2872756dbb9bf9e9b4595bc7c9efb32e373107ed491cf9bdb9bdfe392"
+      "sha256": "e996ee6e03440bbd2c86f753bba5480b5ab0953dbdfb212cd9c1e7f8d0455540"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.xaml": {
       "from": "dist/windows/OuroTokens.xaml",
-      "sha256": "8661f5a16d560ff9c41890914277e2f7b8273945e1c87c827683d64decfabda7"
+      "sha256": "fb35e14737e95e3c4193242f4c2eee59d3b3a57c5fe662b004aba96a494d05d3"
     },
     "vendor/core/a2ui/conformance/recipe.catalog.json": {
       "from": "standard/hx/a2ui/conformance/recipe.catalog.json",
       "source": "tag",
-      "sha256": "dab8251c6a7bdb5772ae9a39f5b124f8196dc1cc999d465c1a46cc9d5c086af7"
+      "sha256": "865897a525946984179564e6d532e96dccab584dcde993932effa4dbce289302"
     },
     "vendor/core/a2ui/conformance/cases/action-buttons.json": {
       "from": "standard/hx/a2ui/conformance/cases/action-buttons.json",
