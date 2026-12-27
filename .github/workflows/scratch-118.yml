@@ -1,0 +1,133 @@
+name: Scratch 118
+
+# Releases this kit by itself (#118, RELEASING.md). When CI ends on main and something apps get has changed since the last release, it
+# takes the newest commit on main whose own CI run passed, works out the version (scripts/next-release.mts), builds that commit with it,
+# tags it, and publishes the two NuGet packages and the Ouro Shop sample to GitHub, GitHub Packages and nuget.org. So nobody holds a
+# merge for a release, starts one or tags one. The schedule catches a start that GitHub missed, and says so on an issue when merged work
+# has waited too long. A failure opens the same issue.
+#
+# nuget.org trusts this file by name (Trusted Publishing), so publishing stays in it, and the repository holds no NuGet API key.
+on:
+  push:
+    branches: [scratch/issue-118-rehearsal]
+
+permissions: {}
+
+# One release at a time. A newer start waits for this one and replaces any other that waits, so every start does the same work,
+# whichever CI run ended and however it ended.
+concurrency:
+  group: scratch-118
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: What to release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      action: ${{ steps.next.outputs.action }}
+      sha: ${{ steps.next.outputs.sha }}
+      tag: ${{ steps.next.outputs.tag }}
+      newest: ${{ steps.next.outputs.newest }}
+      notes: ${{ steps.next.outputs.notes }}
+      overdue: ${{ steps.next.outputs.overdue }}
+      why: ${{ steps.next.outputs.why }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: scratch/issue-118-rehearsal
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          next="$(node scripts/next-release.mts decide)"
+          jq . <<< "$next" | tee -a "$GITHUB_STEP_SUMMARY"
+          end="$(uuidgen)"
+          for key in action sha tag newest notes overdue why; do
+            { echo "$key<<$end"; jq -r ".$key" <<< "$next"; echo "$end"; } >> "$GITHUB_OUTPUT"
+          done
+
+  release:
+    name: release
+    needs: decide
+    if: needs.decide.outputs.action == 'release'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Build provenance: GitHub signs which workflow run built each file the release attaches. nuget.org's Trusted Publishing trades
+      # the same OIDC token for a short-lived API key.
+    defaults:
+      run:
+        shell: powershell
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      TAG: ${{ needs.decide.outputs.tag }}
+      SHA: ${{ needs.decide.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: scratch/issue-118-rehearsal
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: node scripts/provenance.mjs check
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: dotnet test tests/Ouro.Tests -c Release
+      - name: Pack Ouro.Actions and Ouro.UI.Windows
+        run: |
+          $version = $env:TAG.TrimStart("v")
+          dotnet pack src/Ouro.Actions -c Release -o out/packages "-p:Version=$version"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet pack src/Ouro.UI.Windows -c Release -o out/packages "-p:Version=$version"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build and sign the Ouro Shop sample MSIX
+        run: |
+          dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish samples/OuroShop/OuroShop.Mcp -c Release -o out/mcp
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix -File "OuroShop-$env:TAG.msix" -Version "$($env:TAG.TrimStart("v")).0"
+          Get-AppxPackage -Name Ouro.Shop | Remove-AppxPackage
+      - name: Tag the commit and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWEST: ${{ needs.decide.outputs.newest }}
+          CHANGES: ${{ needs.decide.outputs.notes }}
+        run: |
+          $tag = $env:TAG
+          $assets = @(Get-ChildItem out/packages/*.nupkg) + @(Get-Item "out/msix/OuroShop-$tag.msix", "out/msix/OuroShop-$tag.cer", "vendor/core/components/*.spec.json", "src/Ouro.UI.Windows/Vendor/OuroTokens.xaml") | ForEach-Object FullName
+          # Started again after a failure further down: carry on with the packages that release holds.
+          if ((gh release list --limit 100 --json tagName --jq '.[].tagName') -contains $tag) {
+            Write-Output "The release $tag already exists, so it is kept as it is."
+            gh release download $tag --pattern "*.nupkg" --dir out/packages --clobber
+            exit $LASTEXITCODE
+          }
+          $checked = "**Checked on:** CI passed on this release's commit, on ``windows-latest`` and ``ubuntu-latest``. That is Windows Server, not a Windows 11 client ([what that leaves out]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/main/RELEASING.md))."
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP\notes.md", "**What changed since $env:NEWEST**`n`n$env:CHANGES`n`n$checked`n")
+          $assets | ForEach-Object { Split-Path $_ -Leaf }
+          Get-Content "$env:RUNNER_TEMP\notes.md" -Encoding utf8
+          Get-Content out/msix/package.json
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          foreach ($p in Get-ChildItem out/packages/*.nupkg) { $z = [IO.Compression.ZipFile]::OpenRead($p.FullName); $e = $z.Entries | Where-Object Name -like *.nuspec; (New-Object IO.StreamReader($e.Open())).ReadToEnd() -split "`n" | Select-String "<version>|<dependency " ; $z.Dispose() }
+          "Released $tag from $env:SHA." | Add-Content $env:GITHUB_STEP_SUMMARY
+      - name: Remove the certificate
+        if: always()
+        run: |
+          Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq "CN=Ouro Shop Sample" | Remove-Item -ErrorAction SilentlyContinue
+          Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq "CN=Ouro Shop Sample" | Remove-Item -ErrorAction SilentlyContinue
+
