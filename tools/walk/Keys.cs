@@ -67,11 +67,11 @@ internal sealed class Keys(string app)
     private static T Sure<T>(Func<T> ask) where T : class => Wait.For(ask, 3000) ?? throw new InvalidOperationException("Ouro Shop's page didn't answer for 3 s");
 
     private List<(int N, string Text)> Events() => Sure(() =>
-        shop.InPage("case.events") is { } line ? line.Current.Name.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => (int.Parse(l[..l.IndexOf(' ')]), l[(l.IndexOf(' ') + 1)..])).ToList() : new List<(int N, string Text)>());
+        shop.Events().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => (N: int.Parse(l[..l.IndexOf(' ')]), Text: l[(l.IndexOf(' ') + 1)..])).ToList());
 
     private void Mark()
     {
-        before = Events().LastOrDefault().N;
+        before = Events()[^1].N;
         shop.Hush();
     }
 
@@ -106,7 +106,7 @@ internal sealed class Keys(string app)
                 if (what == "outside") shop.PressOutside();
                 else
                 {
-                    var r = (shop.Find(what, scope) ?? throw new InvalidOperationException($"no {what}")).Current.BoundingRectangle;
+                    var r = (Wait.For(() => shop.Find(what, scope), wait) ?? throw new InvalidOperationException($"no {what}")).Current.BoundingRectangle;
                     Hands.Click((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2));
                 }
                 Thread.Sleep(150);
