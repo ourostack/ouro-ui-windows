@@ -29,6 +29,7 @@ internal sealed class Shop : IDisposable
             old.Kill();
             old.WaitForExit();
         }
+        logged = File.Exists(CrashLog) ? new FileInfo(CrashLog).Length : 0;
         process = Process.Start(new ProcessStartInfo(app, $"--page cases {arguments}") { UseShellExecute = false })!;
         Window = Wait.For(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, Mine) is { } w && ById(w, "end") is not null ? w : null, 60_000)
             ?? throw new TimeoutException($"Ouro Shop's cases page didn't open in 60 s{Crash()}");
@@ -38,14 +39,32 @@ internal sealed class Shop : IDisposable
 
     private Condition Mine => new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id);
 
-    /// <summary>What the app wrote when it crashed, so a failure says why.</summary>
+    private static readonly string CrashLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OuroShop", "crash.txt");
+    private static long logged;
+
+    /// <summary>What the app wrote when it crashed, so a failure says why; not what an earlier run wrote.</summary>
     public static string Crash()
     {
-        var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OuroShop", "crash.txt");
-        return File.Exists(log) ? $". Its crash log: {File.ReadAllText(log)}" : "";
+        if (!File.Exists(CrashLog)) return "";
+        using var log = new StreamReader(new FileStream(CrashLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        log.BaseStream.Seek(Math.Min(logged, log.BaseStream.Length), SeekOrigin.Begin);
+        return log.ReadToEnd().Trim() is { Length: > 0 } text ? $". Its crash log: {text}" : "";
     }
 
     public bool Running => !process.HasExited;
+
+    /// <summary>How the app died, or null while it runs. A crashed app's page is gone before Windows is done with its process, so an app whose page doesn't answer gets time to end.</summary>
+    public string? Died()
+    {
+        if (!process.HasExited && (Answers() || !process.WaitForExit(30_000))) return null;
+        return $"Ouro Shop stopped running, exit code 0x{process.ExitCode:X8}{Crash()}";
+    }
+
+    private bool Answers()
+    {
+        try { return ById(Window, "start") is not null; }
+        catch (Exception x) when (x is ElementNotAvailableException or System.Runtime.InteropServices.COMException or TimeoutException) { return false; }
+    }
 
     /// <summary>A click on the title bar puts the window in front, as a person's would; keys go to the window in front.</summary>
     private void ToFront()
@@ -151,26 +170,39 @@ internal sealed class Shop : IDisposable
         return Wait.For(() => Focused() is { } now && Id(now) != was ? now : null, 5000);
     }
 
-    /// <summary>The stops from the focused element until <paramref name="end"/> says to stop; in a panel they are a ring.</summary>
-    public static List<Stop> Walk(bool back, Func<Stop, List<Stop>, bool> end, bool ring = false)
+    /// <summary>
+    /// The stops from the focused element until <paramref name="end"/> says to stop; in a panel they are a ring. A walk that can't go on keeps the stops it made and ends
+    /// with one that has no id and says why.
+    /// </summary>
+    public List<Stop> Walk(bool back, Func<Stop, List<Stop>, bool> end, bool ring = false)
     {
         var stops = new List<Stop>();
-        // More stops than the page has, so a walk that never gets back ends and says so.
-        while (stops.Count < 400)
+        string After() => stops.Count == 0 ? "at the first press" : $"after {stops[^1].Role} \"{stops[^1].Name}\" in {stops[^1].Case}";
+        List<Stop> Cut(string why)
         {
-            if (Tab(back) is not { } now)
-            {
-                // A panel with one control: Tab comes round to where it was.
-                if (stops.Count < 2 && ring && Focused() is { } only && (stops.Count == 0 || stops[0].Id == Id(only))) return [Describe(only)];
-                stops.Add(new("", "", "", $"focus didn't move from {(Focused() is { } on ? $"{Role(on)} \"{on.Current.Name}\" in {Describe(on).Case}" : "nothing")}", null, null));
-                return stops;
-            }
-            var stop = Describe(now);
-            if (end(stop, stops)) return stops;
-            stops.Add(stop);
+            stops.Add(new("", "", "", why, null, null));
+            return stops;
         }
-        stops.Add(new("", "", "", "the walk never got back", null, null));
-        return stops;
+        try
+        {
+            // More stops than the page has, so a walk that never gets back ends and says so.
+            while (stops.Count < 400)
+            {
+                if (Tab(back) is not { } now)
+                {
+                    // A panel with one control: Tab comes round to where it was.
+                    if (stops.Count < 2 && ring && Focused() is { } only && (stops.Count == 0 || stops[0].Id == Id(only))) return [Describe(only)];
+                    return Cut($"focus didn't move from {(Focused() is { } on ? $"{Role(on)} \"{on.Current.Name}\" in {Describe(on).Case}" : "nothing")}, {After()}");
+                }
+                // The app died, and Windows gave focus to another window.
+                if (now.Current.ProcessId != process.Id) return Cut($"focus left Ouro Shop {After()}");
+                var stop = Describe(now);
+                if (end(stop, stops)) return stops;
+                stops.Add(stop);
+            }
+        }
+        catch (Exception x) when (x is ElementNotAvailableException or System.Runtime.InteropServices.COMException or TimeoutException) { return Cut($"{x.Message} {After()}"); }
+        return Cut("the walk never got back");
     }
 
     private static readonly (AutomationProperty Has, string Action)[] Patterns =

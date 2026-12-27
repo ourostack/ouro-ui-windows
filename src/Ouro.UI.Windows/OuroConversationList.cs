@@ -122,11 +122,7 @@ public sealed partial class OuroConversationList : Control
             }
         };
         // Tab into the list lands on the open row, or on the first when none is open, wherever focus was last.
-        list.GettingFocus += (_, e) =>
-        {
-            if (e.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous) || OuroFocus.Holds(list, e.OldFocusedElement)) return;
-            if ((Current ?? shown.FirstOrDefault()) is { } row && list.ContainerFromItem(row) is ListViewItem item && !ReferenceEquals(item, e.NewFocusedElement)) e.TrySetNewFocusedElement(item);
-        };
+        OuroFocus.EnterAt(list, _ => (Current ?? shown.FirstOrDefault()) is { } row ? list.ContainerFromItem(row) as ListViewItem : null);
         // Shift+F10, the Menu key or a right click on a row, or on its more button.
         list.ContextRequested += (_, e) =>
         {
