@@ -20,7 +20,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -98,6 +98,11 @@ public sealed class MainWindow : Window
         if (page == "cases")
         {
             Content = SpecCases.Page(behind);
+            return;
+        }
+        if (page == "journey")
+        {
+            Content = JourneyPage.Page(behind, App.Arg("--journey") ?? throw new ArgumentException("--page journey needs --journey <file>"));
             return;
         }
         if (page == "behaviour")

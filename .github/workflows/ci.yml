@@ -312,6 +312,13 @@ jobs:
           $code = $LASTEXITCODE
           Get-Content "$env:EV\replay.md" | Add-Content $env:GITHUB_STEP_SUMMARY
           exit $code
+      - name: Core's list journey, read as assistive technology reads it and compared with web's
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          out\walk\OuroShop.Walk.exe journey $env:APP "$env:EV\list.windows.json" vendor\core\journeys\list.journey.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node vendor/core/ouro-same-screen.mts vendor/core/journeys/list.journey.json vendor/core/journeys/list.web.json "$env:EV\list.windows.json"
+          exit $LASTEXITCODE
       - name: Core's claims, for every component
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
