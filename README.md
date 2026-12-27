@@ -143,7 +143,7 @@ CI runs on the free `windows-latest` runner (`.github/workflows/ci.yml`):
 - Under a contrast theme the controls draw the person's system colours, not the theme's (as Windows asks). Status tones then look alike, so their meaning must also be in words.
 - A busy Button says it is unavailable and takes no press while its action runs, but keeps focus and its place in the tab order, so the person who pressed it isn't moved.
 - A name is checked when the control is on screen, not by the compiler: XAML can't make a property required. In a debug build of your app, or with `OuroUI.ChecksNames = true`, a control with no name, or one a person couldn't say, throws and says what to fix.
-- TextField: no password type, Clear button or large size yet. `IsMultiline` (several lines) and the `Number` type are Windows' own, for the composed tree's fields.
+- TextField: `IsMultiline` (several lines) and the `Number` type are Windows' own, for the composed tree's fields.
 - Switch: a Button with the Toggle pattern, as WinUI's ToggleSwitch is. Its thumb stretches while pressed, never with Windows animations off. Select: a WinUI ComboBox, so its list opens as a flyout and its options are 44 epx tall. Field: names any control that has no label of its own, through LabeledBy and help text. Checkbox: mixed is WinUI's `IsChecked = null`. Separator: the default tone, Secondary, draws the border colour; another tone colours the line and its label.
 - DescriptionList: details are words, not views.
 - Tabs: a templated control that follows WinUI's TabView and Pivot semantics (a Tab of TabItems), with no close or add buttons. Every tab is at least 44 epx tall, not the spec's 36 for a mouse, because the claim check runs with a mouse and holds every control to 44.
