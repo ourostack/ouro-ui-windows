@@ -110,7 +110,7 @@ public sealed partial class OuroItemGroup : Control
         var focused = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as Control;
         var at = focused is null ? -1 : wrapped.FindIndex(r => Holds(r, focused));
         // An item that stays keeps its row on the page, and only what is new, gone or moved changes.
-        foreach (var gone in wrapped.Where(r => !items.Contains(r.Item)).ToList())
+        foreach (var gone in wrapped.Where(r => !items.Any(i => ReferenceEquals(i, r.Item))).ToList())
         {
             wrapped.Remove(gone);
             rows.Children.Remove(gone);
