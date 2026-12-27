@@ -1,0 +1,38 @@
+{
+  "description": "A data write whose pointer has 257 segments. Writing makes an object for each segment the data lacks, so the value would sit 257 levels into the data model: a write is refused when its pointer and its value together go more than 256 deep, so a later write can't exhaust the stack copying the data.",
+  "catalog": "catalog.json",
+  "messages": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "s",
+        "catalogId": "https://ui.ouroboros.bot/a2ui/v1/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "Text",
+            "text": "Lemon orzo"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.0",
+      "updateDataModel": {
+        "surfaceId": "s",
+        "path": "/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a",
+        "value": 1
+      }
+    }
+  ],
+  "expect": {
+    "problems": [
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "/1/updateDataModel/path",
+        "message": "This pointer goes more than 256 lists and objects deep; nest less."
+      }
+    ]
+  }
+}

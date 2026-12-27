@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "message-list",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A conversation: the messages in order in a labeled, scrolling region that opens at the newest one and announces each new message from someone else once.",
   "role": "group",
   "properties": [
@@ -69,9 +69,13 @@
   "claims": [
     "announce.urgency",
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The group's label; each message is read as Message does, in the order sent.",
@@ -105,7 +109,8 @@
             "name": "You, 9:42, On my way."
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "older-available",
@@ -131,7 +136,13 @@
             "name": "Ana, 9:41, Morning."
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Load older messages"
+        }
+      ]
     }
   ],
   "platforms": {

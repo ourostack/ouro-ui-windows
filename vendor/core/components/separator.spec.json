@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "separator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A thin line between groups of content, horizontal or vertical, with a word in its middle or not.",
   "role": "label",
   "properties": [
@@ -51,7 +51,10 @@
   },
   "claims": [
     "contrast.text",
-    "name.spoken"
+    "focus.order",
+    "name.spoken",
+    "name.well-formed",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "None for a line; a label is read as text in its place.",
@@ -70,7 +73,8 @@
         "role": "text",
         "name": "or",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

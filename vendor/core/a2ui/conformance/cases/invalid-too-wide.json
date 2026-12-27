@@ -1,0 +1,126 @@
+{
+  "description": "13 Cards, each naming the next twice, resolve to 8,191 nodes: a surface that resolves to more than 5,000 is refused, so a few components can't exhaust memory.",
+  "catalog": "catalog.json",
+  "messages": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "s",
+        "catalogId": "https://ui.ouroboros.bot/a2ui/v1/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "Card",
+            "children": [
+              "c1",
+              "c1"
+            ]
+          },
+          {
+            "id": "c1",
+            "component": "Card",
+            "children": [
+              "c2",
+              "c2"
+            ]
+          },
+          {
+            "id": "c2",
+            "component": "Card",
+            "children": [
+              "c3",
+              "c3"
+            ]
+          },
+          {
+            "id": "c3",
+            "component": "Card",
+            "children": [
+              "c4",
+              "c4"
+            ]
+          },
+          {
+            "id": "c4",
+            "component": "Card",
+            "children": [
+              "c5",
+              "c5"
+            ]
+          },
+          {
+            "id": "c5",
+            "component": "Card",
+            "children": [
+              "c6",
+              "c6"
+            ]
+          },
+          {
+            "id": "c6",
+            "component": "Card",
+            "children": [
+              "c7",
+              "c7"
+            ]
+          },
+          {
+            "id": "c7",
+            "component": "Card",
+            "children": [
+              "c8",
+              "c8"
+            ]
+          },
+          {
+            "id": "c8",
+            "component": "Card",
+            "children": [
+              "c9",
+              "c9"
+            ]
+          },
+          {
+            "id": "c9",
+            "component": "Card",
+            "children": [
+              "c10",
+              "c10"
+            ]
+          },
+          {
+            "id": "c10",
+            "component": "Card",
+            "children": [
+              "c11",
+              "c11"
+            ]
+          },
+          {
+            "id": "c11",
+            "component": "Card",
+            "children": [
+              "c12",
+              "c12"
+            ]
+          },
+          {
+            "id": "c12",
+            "component": "Card",
+            "children": []
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "problems": [
+      {
+        "code": "VALIDATION_FAILED",
+        "surfaceId": "s",
+        "path": "",
+        "message": "Surface s resolves to more than 5000 components; show fewer, or fewer list items."
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "select",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A labelled list of choices of which one is chosen, opened from a button that shows the choice.",
   "role": "control",
   "properties": [
@@ -59,7 +59,7 @@
   "events": [
     {
       "name": "press",
-      "description": "The button is pressed and the list opens."
+      "description": "The button is pressed and the list opens; the app hears only the choice, as change."
     },
     {
       "name": "change",
@@ -104,14 +104,19 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label, with required when it is; its value, the chosen words or none; then its error and description.",
-    "keyboard": "One tab stop for the button; Space, Enter or Down opens the list, arrows move through it, Enter chooses and Escape closes it and returns focus to the button.",
+    "keyboard": "One tab stop for the button; Space, Enter or Down opens the list on the chosen option, or on the first when none is chosen; the arrows move through it; Enter chooses and Escape closes it without choosing, and either way focus returns to the button.",
     "web": "A <div> trigger with role=\"combobox\", aria-haspopup=\"listbox\", aria-expanded and aria-labelledby the label, whose list is a role=\"listbox\" of role=\"option\" elements with aria-selected; aria-describedby for the description and error. The cases say button only because a case's agent role has no combobox.",
     "apple": "A Menu or Picker named by its label (\", required\"), its value the chosen words, its hint the error then the description.",
     "windows": "UI Automation ControlType.ComboBox with the ExpandCollapse and Value patterns, named by its label, help text its error then its description; the list items are ControlType.ListItem with SelectionItem.",
@@ -133,7 +138,13 @@
         "role": "button",
         "name": "Course, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Course, required"
+        }
+      ]
     },
     {
       "id": "chosen-with-error",
@@ -150,7 +161,257 @@
         "role": "button",
         "name": "Course",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Course"
+        }
+      ]
+    }
+  ],
+  "behaviour": [
+    {
+      "id": "keys-choose-an-option",
+      "start": {
+        "case": "course",
+        "focus": {
+          "role": "button",
+          "name": "Course, required"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "ArrowDown"
+          },
+          "then": {
+            "state": {
+              "expanded": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "options",
+              "name": "Starter"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "ArrowDown"
+          },
+          "then": {
+            "state": {
+              "expanded": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "options",
+              "name": "Main"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "state": {
+              "expanded": false,
+              "value": "Main"
+            },
+            "fires": [
+              {
+                "event": "change",
+                "value": "main"
+              }
+            ],
+            "focus": {
+              "role": "button",
+              "name": "Course, required"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "escape-keeps-the-choice",
+      "start": {
+        "case": "chosen-with-error",
+        "focus": {
+          "role": "button",
+          "name": "Course"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Space"
+          },
+          "then": {
+            "state": {
+              "expanded": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "options",
+              "name": "Main"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "ArrowUp"
+          },
+          "then": {
+            "state": {
+              "expanded": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "options",
+              "name": "Starter"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Escape"
+          },
+          "then": {
+            "state": {
+              "expanded": false,
+              "value": "Main"
+            },
+            "fires": [],
+            "focus": {
+              "role": "button",
+              "name": "Course"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "state": {
+              "expanded": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "options",
+              "name": "Main"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "pointer-chooses-an-option",
+      "start": {
+        "case": "course"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "pointer",
+            "press": {
+              "role": "button",
+              "name": "Course, required"
+            }
+          },
+          "then": {
+            "state": {
+              "expanded": true
+            },
+            "fires": [],
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "pointer",
+            "press": {
+              "slot": "options",
+              "name": "Main"
+            }
+          },
+          "then": {
+            "state": {
+              "expanded": false,
+              "value": "Main"
+            },
+            "fires": [
+              {
+                "event": "change",
+                "value": "main"
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "assistive-technology-chooses-an-option",
+      "start": {
+        "case": "course"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "assistive-technology",
+            "press": {
+              "role": "button",
+              "name": "Course, required"
+            }
+          },
+          "then": {
+            "state": {
+              "expanded": true
+            },
+            "fires": [],
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "assistive-technology",
+            "press": {
+              "slot": "options",
+              "name": "Main"
+            }
+          },
+          "then": {
+            "state": {
+              "expanded": false,
+              "value": "Main"
+            },
+            "fires": [
+              {
+                "event": "change",
+                "value": "main"
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
     }
   ],
   "platforms": {
@@ -161,17 +422,17 @@
       ]
     },
     "apple": {
-      "type": "OuroSelect (not yet built)"
+      "type": "OuroSelect, bound to its selection"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroSelect (not yet built)",
+      "type": "Ouro.UI.Windows.OuroSelect",
       "deviations": [
         "The list opens as a flyout over the button on every device; there is no bottom sheet on Windows.",
         "No multiple or option groups yet."
       ]
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroSelect (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroSelect, in Jetpack Compose (ourostack/ouro-ui-android)",
       "deviations": [
         "The list opens as a dropdown menu from the button, as Material's exposed dropdown does, not as a bottom sheet.",
         "No multiple or option groups yet."

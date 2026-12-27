@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "composer",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "summary": "The box a person writes a message in, with a Send button.",
   "role": "group",
   "properties": [
@@ -45,7 +45,7 @@
     {
       "name": "maxRows",
       "type": "number",
-      "description": "Lines the box grows to before it scrolls.",
+      "description": "Lines the box grows to before it scrolls, and never more than a share of the window, so a long message leaves room for what it answers.",
       "default": 10
     },
     {
@@ -73,11 +73,11 @@
   "states": [
     {
       "name": "rest",
-      "description": "The box in one frame with the Send button at its trailing end."
+      "description": "The box in one frame with the Send button at its trailing end. As a line comes or goes the frame eases to its new height on the base duration and ease-out, showing its foot, and takes it at once with reduced motion, on a width change or from the resize edge. It stops at a share of the window and then scrolls, with a thumb beside the text while it overflows where the platform's scrollbar shows nothing at rest."
     },
     {
       "name": "focused",
-      "description": "One focus ring around the whole frame."
+      "description": "One focus ring around the whole frame, whole while the box expands, collapses or grows."
     },
     {
       "name": "disabled",
@@ -106,13 +106,17 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The box is named by its label; Send by its sendLabel, which it keeps while sending; \"Sending\" is announced once when sending turns on. A reason is read with the box.",
-    "keyboard": "Tab reaches the box, then Send. Enter sends, or Ctrl+Enter with sendOn modenter; an input method composing a word is never cut off.",
+    "keyboard": "Tab reaches the box, then Send. Enter sends, or Ctrl+Enter with sendOn modenter; an input method composing a word is never cut off. In rich text, Tab nests a list item under the one before it and indents a code line, and Shift+Tab undoes either; where there is nothing to nest or take off, Tab moves focus on. After Escape, Tab always moves focus.",
     "web": "A <textarea> named by its label with aria-describedby for the reason, and a Send <button>.",
     "apple": "A text field with the label, and a Send button, in one group.",
     "windows": "UI Automation ControlType.Edit with the Value pattern, named by its label, and a ControlType.Button named by its send label; help text is the reason.",
@@ -140,7 +144,17 @@
             "name": "Send"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Message Mia"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        }
+      ]
     },
     {
       "id": "sending-off",
@@ -167,7 +181,13 @@
             "name": "You're offline. Sending resumes when you reconnect."
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Reply in thread"
+        }
+      ]
     },
     {
       "id": "sending",
@@ -190,7 +210,17 @@
             "name": "Send"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Message Mia"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        }
+      ]
     }
   ],
   "platforms": {

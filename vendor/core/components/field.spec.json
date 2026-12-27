@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "field",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A form control with its label, description and error wired to it, in that order.",
   "role": "group",
   "properties": [
@@ -68,8 +68,11 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
-    "text.reflows"
+    "name.well-formed",
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The label names the control, with required when it is; the error, then the description, are the control's help text.",
@@ -95,7 +98,13 @@
         "role": "textbox",
         "name": "Email, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Email, required"
+        }
+      ]
     },
     {
       "id": "with-error",
@@ -111,7 +120,13 @@
         "role": "textbox",
         "name": "Email",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Email"
+        }
+      ]
     }
   ],
   "platforms": {

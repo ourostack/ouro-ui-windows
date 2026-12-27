@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "reorderable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A list the person puts in order: a drag handle on each row and a menu of moves, so dragging is never the only way, and each move is announced.",
   "role": "group",
   "properties": [
@@ -65,14 +65,19 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The list is named by its label; each handle \"Reorder {row}\"; a move is announced with its position (\"Position 2 of 5\").",
-    "keyboard": "A handle is a tab stop. Space picks the row up, the arrow keys move it, Space drops it and Escape puts it back (a handle is named \"Reorder\" and its row, with no position; the position is announced as the row moves); Enter opens a menu with Move up, Move down, Move to top and Move to bottom.",
+    "keyboard": "A handle is a tab stop. Space picks the row up, the arrow keys move it, Space drops it and Escape puts it back (a handle is named \"Reorder\" and its row, with no position; the position is announced as the row moves); Enter opens a menu with Move up, Move down, Move to top and Move to bottom; choosing a move or pressing Escape closes it and puts focus back on the handle.",
     "web": "A list of rows; each handle is a button with aria-roledescription \"sortable\", and every move is announced in a polite live region.",
     "apple": "A list with accessibility custom actions (Move up, Move down, Move to top, Move to bottom) on each row; the move is announced.",
     "windows": "A ListView with CanReorderItems and CanDragItems; each row's handle is a ControlType.Button that opens a MenuFlyout of moves, and a move is announced through UI Automation notifications.",
@@ -118,7 +123,21 @@
             "name": "Reorder Chorus"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Reorder Intro"
+        },
+        {
+          "role": "button",
+          "name": "Reorder Verse"
+        },
+        {
+          "role": "button",
+          "name": "Reorder Chorus"
+        }
+      ]
     },
     {
       "id": "locked",
@@ -161,7 +180,21 @@
             "name": "Reorder Chorus, Sorted by date"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Reorder Intro, Sorted by date"
+        },
+        {
+          "role": "button",
+          "name": "Reorder Verse, Sorted by date"
+        },
+        {
+          "role": "button",
+          "name": "Reorder Chorus, Sorted by date"
+        }
+      ]
     }
   ],
   "platforms": {

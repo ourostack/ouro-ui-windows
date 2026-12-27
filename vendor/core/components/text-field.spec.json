@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "text-field",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "A labelled field for a line of text, such as an email address, a password or a search.",
   "role": "control",
   "properties": [
@@ -137,9 +137,13 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label, with required when it is; then its error, then its description.",
@@ -163,7 +167,13 @@
         "role": "textbox",
         "name": "Email, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Email, required"
+        }
+      ]
     },
     {
       "id": "password",
@@ -183,7 +193,17 @@
             "name": "Show password"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Password"
+        },
+        {
+          "role": "button",
+          "name": "Show password"
+        }
+      ]
     },
     {
       "id": "with-error",
@@ -196,7 +216,13 @@
         "role": "textbox",
         "name": "Recipe title",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Recipe title"
+        }
+      ]
     }
   ],
   "platforms": {

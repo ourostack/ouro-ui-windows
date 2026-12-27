@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "tab-bar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "The bar of tabs at the bottom of a phone screen: two to five of an app's top-level pages, each an icon over a short label, with the current one marked.",
   "role": "group",
   "properties": [
@@ -61,10 +61,14 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label names the navigation; each tab by its label, never its icon; the current one marked.",
@@ -107,7 +111,25 @@
             "name": "Search"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Home"
+        },
+        {
+          "role": "button",
+          "name": "Recipes"
+        },
+        {
+          "role": "button",
+          "name": "Shopping"
+        },
+        {
+          "role": "button",
+          "name": "Search"
+        }
+      ]
     },
     {
       "id": "two-tabs",
@@ -132,7 +154,17 @@
             "name": "Settings"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Home"
+        },
+        {
+          "role": "button",
+          "name": "Settings"
+        }
+      ]
     }
   ],
   "platforms": {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ourostack/ouro-ui-core/blob/main/standard/hx/components/component.schema.json",
   "title": "Ouro HX component spec",
-  "description": "One component, specified once: its API, states, the tokens each part uses, the claims that apply, the accessibility contract on each platform, and conformance cases every platform renders and reads back. Each platform vendors the spec by hash and writes only the native rendering (docs/decisions/2026-11-14-native-kits.md). src/hx-specs.mts checks what a schema can't: claims, token names and cases against the API.",
+  "description": "One component, specified once: its API, states, the tokens each part uses, the claims that apply, the accessibility contract on each platform, conformance cases every platform renders and reads back, and behaviour cases every platform replays. Each platform vendors the spec by hash and writes only the native rendering (docs/decisions/2026-11-14-native-kits.md). src/hx-specs.mts checks what a schema can't: claims, token names, cases against the API, each case's focus order against its agent tree, and each behaviour case against the case it starts from.",
   "type": "object",
   "required": ["name", "version", "summary", "role", "properties", "slots", "events", "states", "tokens", "metrics", "claims", "accessibility", "cases", "platforms"],
   "additionalProperties": false,
@@ -84,12 +84,12 @@
       }
     },
     "cases": {
-      "description": "Conformance cases: an input, and what a person and an agent must observe. The agent reads the platform's accessibility tree.",
+      "description": "Conformance cases: an input, and what a person and an agent must observe. The agent reads the platform's accessibility tree; the focus order is where Tab goes.",
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "props", "person", "agent"],
+        "required": ["id", "props", "person", "agent", "focusOrder"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
@@ -103,8 +103,56 @@
             "properties": {
               "role": { "enum": ["button", "text", "heading", "group", "listitem", "textbox", "image", "progressbar", "status", "checkbox"] },
               "name": { "type": "string" },
-              "focusable": { "type": "boolean" },
+              "focusable": { "description": "Whether Tab can reach it. A button, a checkbox or a text box can unless this is false.", "type": "boolean" },
               "children": { "type": "array", "items": { "type": "object", "required": ["role", "name"], "additionalProperties": false, "properties": { "role": { "enum": ["button", "text", "heading", "group", "listitem", "textbox", "image", "progressbar", "status", "checkbox"] }, "name": { "type": "string" } } } }
+            }
+          },
+          "focusOrder": {
+            "description": "The case's tab stops, in the order Tab reaches them; Shift+Tab goes back through them (claim focus.order). Each is a node of the agent tree, by its role and name, or a slot, which stands for the tab stops the app puts in it, in their own order. Empty when Tab passes it by.",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "type": "object", "required": ["role", "name"], "additionalProperties": false, "properties": { "role": { "description": "Something a person operates: a button, a checkbox, a text box, or a row of a list the arrow keys move through. Words, headings and pictures are read, not stopped on.", "enum": ["button", "checkbox", "textbox", "listitem"] }, "name": { "type": "string", "minLength": 1 } } },
+                { "type": "object", "required": ["slot"], "additionalProperties": false, "properties": { "slot": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" } } }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "behaviour": {
+      "description": "Behaviour cases, which each kit replays in its own toolkit (standard/hx/behaviour.md): a starting state, then inputs, each with its origin, and what must follow each: the state an agent reads, the events the app hears, where focus lands and what is announced.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "start", "steps"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "start": {
+            "description": "What the kit renders before the first input: a conformance case, and what differs from it.",
+            "type": "object",
+            "required": ["case"],
+            "additionalProperties": false,
+            "properties": {
+              "case": { "description": "The conformance case it renders, by id.", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+              "opener": { "description": "A control the kit renders before the component, which opens it; a target can name it by its role and name.", "$ref": "#/$defs/node" },
+              "state": { "description": "Where the start differs from the case, such as open: false for a panel its opener hasn't opened yet.", "$ref": "#/$defs/state" },
+              "focus": { "description": "Where focus is before the first input. Left out, nothing has focus.", "$ref": "#/$defs/target" }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["input", "then"],
+              "additionalProperties": false,
+              "properties": {
+                "input": { "$ref": "#/$defs/input" },
+                "then": { "$ref": "#/$defs/then" }
+              }
             }
           }
         }
@@ -124,6 +172,102 @@
     }
   },
   "$defs": {
+    "node": {
+      "description": "A node of the case's agent tree, or the opener, by its role and name.",
+      "type": "object",
+      "required": ["role", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "role": { "enum": ["button", "checkbox", "textbox", "listitem"] },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "target": {
+      "description": "Something the case renders: a node by its role and name, or in a slot the item a name names, or with no name the first stop the app put in the slot.",
+      "oneOf": [
+        { "$ref": "#/$defs/node" },
+        {
+          "type": "object",
+          "required": ["slot"],
+          "additionalProperties": false,
+          "properties": { "slot": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" }, "name": { "type": "string", "minLength": 1 } }
+        }
+      ]
+    },
+    "input": {
+      "description": "One input and its origin, one of the action model's PRESS_ORIGINS: a key, which goes where focus is; a press on a target, or for a pointer outside the component; or assistive technology's dismiss.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["origin", "key"],
+          "additionalProperties": false,
+          "properties": {
+            "origin": { "const": "keyboard" },
+            "key": { "description": "By its UI Events code name, or Shift+Tab.", "enum": ["Tab", "Shift+Tab", "Enter", "Space", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["origin", "press"],
+          "additionalProperties": false,
+          "properties": { "origin": { "const": "pointer" }, "press": { "oneOf": [{ "$ref": "#/$defs/target" }, { "const": "outside" }] } }
+        },
+        {
+          "type": "object",
+          "required": ["origin", "press"],
+          "additionalProperties": false,
+          "properties": { "origin": { "const": "assistive-technology" }, "press": { "$ref": "#/$defs/target" } }
+        },
+        {
+          "type": "object",
+          "required": ["origin", "dismiss"],
+          "additionalProperties": false,
+          "properties": { "origin": { "const": "assistive-technology" }, "dismiss": { "const": true } }
+        }
+      ]
+    },
+    "state": {
+      "description": "What an agent reads that an input can change. A key left out isn't compared.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "checked": { "description": "It is on.", "type": "boolean" },
+        "expanded": { "description": "Its list is open.", "type": "boolean" },
+        "open": { "description": "It is showing, as a panel over the page is.", "type": "boolean" },
+        "value": { "description": "The words an agent reads as its value.", "type": "string" }
+      }
+    },
+    "then": {
+      "description": "What must follow a step.",
+      "type": "object",
+      "required": ["fires", "announce"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "$ref": "#/$defs/state" },
+        "fires": {
+          "description": "Every event the app hears during the step, in order, by its name in the spec's events, with what it carries. Empty when the app hears nothing.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["event"],
+            "additionalProperties": false,
+            "properties": {
+              "event": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" },
+              "value": { "description": "A change's new value.", "type": ["string", "boolean"] },
+              "reason": { "description": "Why a panel closed.", "enum": ["escape", "close-button", "outside-press"] },
+              "origin": { "description": "How a press arrived, which its action's call records.", "enum": ["pointer", "keyboard", "assistive-technology"] }
+            }
+          }
+        },
+        "focus": { "description": "Where focus is after the step. Required after a key; left out after a pointer or assistive technology, whose focus differs by platform, it isn't compared.", "$ref": "#/$defs/target" },
+        "announce": {
+          "description": "The words announced during the step beyond what the focused node reads of itself, in order: a panel's title and description as it opens, and an announcement's or a live region's words. Empty when there are none.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "platform": {
       "type": "object",
       "required": ["type"],

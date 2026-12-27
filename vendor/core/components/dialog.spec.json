@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "dialog",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A centered panel over the page that asks for the person's attention for a task, and becomes a bottom sheet on a phone.",
   "role": "group",
   "properties": [
@@ -101,10 +101,15 @@
   "claims": [
     "contrast.text",
     "dismiss.reachable",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its title.",
@@ -145,7 +150,19 @@
             "name": "Close"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "slot": "footer"
+        },
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
     },
     {
       "id": "hidden-title",
@@ -164,7 +181,331 @@
             "name": "Close"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
+    }
+  ],
+  "behaviour": [
+    {
+      "id": "escape-closes-it-and-focus-returns",
+      "start": {
+        "case": "edit-recipe",
+        "opener": {
+          "role": "button",
+          "name": "Edit"
+        },
+        "state": {
+          "open": false
+        },
+        "focus": {
+          "role": "button",
+          "name": "Edit"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "state": {
+              "open": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "content"
+            },
+            "announce": [
+              "Edit recipe",
+              "Change the name or steps."
+            ]
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Escape"
+          },
+          "then": {
+            "state": {
+              "open": false
+            },
+            "fires": [
+              {
+                "event": "close",
+                "reason": "escape"
+              }
+            ],
+            "focus": {
+              "role": "button",
+              "name": "Edit"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "tab-stays-inside",
+      "start": {
+        "case": "edit-recipe",
+        "opener": {
+          "role": "button",
+          "name": "Edit"
+        },
+        "state": {
+          "open": false
+        },
+        "focus": {
+          "role": "button",
+          "name": "Edit"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "state": {
+              "open": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "content"
+            },
+            "announce": [
+              "Edit recipe",
+              "Change the name or steps."
+            ]
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Tab"
+          },
+          "then": {
+            "fires": [],
+            "focus": {
+              "slot": "footer"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Tab"
+          },
+          "then": {
+            "fires": [],
+            "focus": {
+              "role": "button",
+              "name": "Close"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Tab"
+          },
+          "then": {
+            "fires": [],
+            "focus": {
+              "slot": "content"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Shift+Tab"
+          },
+          "then": {
+            "fires": [],
+            "focus": {
+              "role": "button",
+              "name": "Close"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "close-button-closes-it",
+      "start": {
+        "case": "hidden-title",
+        "opener": {
+          "role": "button",
+          "name": "Show filters"
+        },
+        "state": {
+          "open": false
+        },
+        "focus": {
+          "role": "button",
+          "name": "Show filters"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "state": {
+              "open": true
+            },
+            "fires": [],
+            "focus": {
+              "role": "button",
+              "name": "Close"
+            },
+            "announce": [
+              "Filters"
+            ]
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "state": {
+              "open": false
+            },
+            "fires": [
+              {
+                "event": "close",
+                "reason": "close-button"
+              }
+            ],
+            "focus": {
+              "role": "button",
+              "name": "Show filters"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "outside-press-closes-it",
+      "start": {
+        "case": "edit-recipe",
+        "opener": {
+          "role": "button",
+          "name": "Edit"
+        },
+        "state": {
+          "open": false
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "pointer",
+            "press": {
+              "role": "button",
+              "name": "Edit"
+            }
+          },
+          "then": {
+            "state": {
+              "open": true
+            },
+            "fires": [],
+            "announce": [
+              "Edit recipe",
+              "Change the name or steps."
+            ]
+          }
+        },
+        {
+          "input": {
+            "origin": "pointer",
+            "press": "outside"
+          },
+          "then": {
+            "state": {
+              "open": false
+            },
+            "fires": [
+              {
+                "event": "close",
+                "reason": "outside-press"
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "assistive-technology-dismisses-it",
+      "start": {
+        "case": "edit-recipe",
+        "opener": {
+          "role": "button",
+          "name": "Edit"
+        },
+        "state": {
+          "open": false
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "assistive-technology",
+            "press": {
+              "role": "button",
+              "name": "Edit"
+            }
+          },
+          "then": {
+            "state": {
+              "open": true
+            },
+            "fires": [],
+            "announce": [
+              "Edit recipe",
+              "Change the name or steps."
+            ]
+          }
+        },
+        {
+          "input": {
+            "origin": "assistive-technology",
+            "dismiss": true
+          },
+          "then": {
+            "state": {
+              "open": false
+            },
+            "fires": [
+              {
+                "event": "close",
+                "reason": "escape"
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
     }
   ],
   "platforms": {
@@ -175,16 +516,16 @@
       ]
     },
     "apple": {
-      "type": "OuroDialog (not yet built)"
+      "type": "OuroDialog, presented with ouroDialog(_:isPresented:)"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroDialog (not yet built)",
+      "type": "Ouro.UI.Windows.OuroDialog, an OuroPanel",
       "deviations": [
         "presentation auto never shows a bottom sheet: Windows has no phone form, so auto is the centered dialog."
       ]
     },
     "android": {
-      "type": "OuroDialog (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroDialog, in Jetpack Compose (ourostack/ouro-ui-android)",
       "deviations": [
         "presentation auto is a bottom sheet on a compact width and a centered dialog from 640dp."
       ]

@@ -9,7 +9,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ACTIONS_VERSION, refusal, type Action, type ActionSet } from "./ouro-actions.mts";
+import { ACTIONS_VERSION, driftOf, refusal, type Action, type ActionSet } from "./ouro-actions.mts";
 import { A2UI_VERSION, ACTION_BUTTON, COMPONENTS, EXTENSION, HX_CATALOG_ID, localComponentProblems, pressOf, validateMessages, type CatalogAction, type ComponentSpec, type Json, type Obj, type Prop, type Refusal } from "./ouro-a2ui.mts";
 
 const CT = "common_types.json#/$defs/";
@@ -189,12 +189,19 @@ export async function main(argv: readonly string[], io: { out(s: string): void; 
       return 0;
     }
     const have = await readFile(target, "utf8").catch(() => null);
-    if (have === text) {
-      io.out(`ouro-a2ui-catalog: ${target} matches ${set ? "its actions and " : ""}Ouro HX.\n`);
-      return 0;
+    if (have === null) {
+      io.err(`ouro-a2ui-catalog: ${target} is missing. Fix: run catalog; never edit it by hand.\n`);
+      return 1;
     }
-    io.err(`ouro-a2ui-catalog: ${target} ${have === null ? "is missing" : "drifted from what catalog writes"}. Fix: run catalog; never edit it by hand.\n`);
-    return 1;
+    // driftOf sets the `ouro-a2ui` stamp aside, so a catalog an older release wrote matches until what catalog writes
+    // changes (ouro-ui-core#209).
+    const drift = driftOf(target, text, have, { from: "what catalog writes", fix: "run catalog; never edit it by hand" });
+    if (drift) {
+      io.err(`ouro-a2ui-catalog: ${drift}\n`);
+      return 1;
+    }
+    io.out(`ouro-a2ui-catalog: ${target} matches ${set ? "its actions and " : ""}Ouro HX.\n`);
+    return 0;
   }
   io.err(`${USAGE}\n`);
   return 2;
