@@ -20,7 +20,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui": each fits a 1024 x 768 screen, as CI runners have.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -94,6 +94,12 @@ public sealed class MainWindow : Window
         var gallery = new OuroCard { Title = "Gallery", Description = "Every Button and Badge tone and variant", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = Column(16, buttons, badges) };
         AutomationProperties.SetAutomationId(gallery, "card.gallery");
 
+        var behind = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(global::Windows.UI.ViewManagement.UIElementType.Window) : OuroUI.Argb(OuroUI.Theme.Colors(Application.Current.RequestedTheme == ApplicationTheme.Dark).Background));
+        if (page == "cases")
+        {
+            Content = SpecCases.Page(behind);
+            return;
+        }
         var root = page switch
         {
             "gallery" => Column(16, gallery, status),
@@ -115,7 +121,7 @@ public sealed class MainWindow : Window
         root.HorizontalAlignment = card ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         Content = new Grid
         {
-            Background = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(global::Windows.UI.ViewManagement.UIElementType.Window) : OuroUI.Argb(OuroUI.Theme.Colors(Application.Current.RequestedTheme == ApplicationTheme.Dark).Background)),
+            Background = behind,
             Children = { new ScrollViewer { Content = root } },
         };
     }

@@ -1,0 +1,388 @@
+// The page the keyboard and same-tree checks read (--page cases): every case of every component spec in vendor/core/components, in
+// core's own words, one under another. Each case sits in a group with the automation id case.<component>.<case>; a dialog, a sheet or a
+// confirm dialog opens from its button, open.<component>.<case>, and carries the id itself. A slot the spec's focusOrder lists holds a button
+// with the id slot.<slot>. The line at the top, case.events, says every event a control raised, so a check hears what the app hears.
+// Below the cases are the lists, panels and long contents a case has no room for, extra.<component>.<what>. tools/walk reads all of it.
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Ouro.Actions;
+using Ouro.UI.Windows;
+using OuroShop.Actions;
+
+namespace OuroShop;
+
+/// <summary>One spec case: a group to UI Automation, so its tree reads by itself.</summary>
+internal sealed partial class CaseFrame : UserControl
+{
+    public CaseFrame(string id, UIElement content)
+    {
+        IsTabStop = false;
+        Content = content;
+        AutomationProperties.SetAutomationId(this, id);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
+}
+
+/// <summary>Every spec case on one page.</summary>
+internal sealed class SpecCases
+{
+    private readonly Grid host = new();
+    private readonly StackPanel page = new() { Spacing = 24, Padding = new Thickness(32), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock events = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+    private readonly List<string> heard = [];
+
+    public static Grid Page(Brush background)
+    {
+        var cases = new SpecCases();
+        cases.host.Background = background;
+        cases.host.Children.Add(new ScrollViewer { Content = cases.page, IsTabStop = false });
+        return cases.host;
+    }
+
+    private SpecCases()
+    {
+        AutomationProperties.SetAutomationId(events, "case.events");
+        page.Children.Add(events);
+        page.Children.Add(Id(new OuroButton { Label = "Start" }, "start"));
+        Buttons();
+        Words();
+        Fields();
+        Navigation();
+        Lists();
+        Chat();
+        Tables();
+        Panels();
+        // Under everything, so the last case has a stop after it as well as before it.
+        page.Children.Add(Id(new OuroButton { Label = "End" }, "end"));
+    }
+
+    private static T Id<T>(T e, string id) where T : FrameworkElement
+    {
+        AutomationProperties.SetAutomationId(e, id);
+        return e;
+    }
+
+    /// <summary>Writes an event on the events line: its number, the case it came from and what it carried.</summary>
+    private void Hear(string at, string what)
+    {
+        heard.Add($"{heard.Count + 1} {at}: {what}");
+        events.Text = string.Join("\n", heard.TakeLast(12));
+    }
+
+    /// <summary>What the app puts in a slot the spec's focusOrder lists: one button.</summary>
+    private static OuroButton Slot(string slot, string words) => Id(new OuroButton { Label = words, Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Left }, $"slot.{slot}");
+
+    private static TextBlock Text(string words) => new() { Text = words, TextWrapping = TextWrapping.Wrap };
+
+    private void Case(string component, string id, UIElement control) => page.Children.Add(new CaseFrame($"case.{component}.{id}", control));
+
+    private void Extra(string component, string id, UIElement control) => page.Children.Add(new CaseFrame($"extra.{component}.{id}", control));
+
+    private void Buttons()
+    {
+        OuroButton Button(string id, OuroButton b)
+        {
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            b.Click += (_, _) => Hear($"button.{id}", "press");
+            return b;
+        }
+        Case("button", "action-write", Button("action-write", new() { Action = OuroActions.Catalog.Find("add_shopping_list_item"), Tone = OuroTone.Primary }));
+        Case("button", "action-person-only", Button("action-person-only", new() { Action = OuroActions.Catalog.Find("place_grocery_order"), Tone = OuroTone.Secondary, Variant = OuroVariant.Soft }));
+        Case("button", "destructive-outline", Button("destructive-outline", new() { Label = "Delete list", Tone = OuroTone.Destructive, Variant = OuroVariant.Outline }));
+    }
+
+    private void Words()
+    {
+        Case("badge", "soft-success", new OuroBadge { Text = "Vegan", Tone = OuroTone.Success, Variant = OuroVariant.Soft, HorizontalAlignment = HorizontalAlignment.Left });
+        Case("badge", "solid-count", new OuroBadge { Text = "3", Tone = OuroTone.Destructive, HorizontalAlignment = HorizontalAlignment.Left });
+        var pantry = new StackPanel { Spacing = 8, Children = { Text("Flour, rice, black beans."), Slot("content", "See everything") } };
+        Case("card", "titled-with-action", new OuroCard { Title = "Pantry", Description = "What you have on hand", Action = new OuroButton { Label = "Edit", Tone = OuroTone.Secondary, Variant = OuroVariant.Outline }, Content = pantry });
+        Case("separator", "or", new OuroSeparator { Label = "or" });
+        Case("description-list", "recipe", new OuroDescriptionList { Items = new OuroDescriptionItem[] { new("Prep time", "20 minutes"), new("Serves", "6") } });
+        var ribs = new OuroItem { Title = "Braised short ribs", Description = "3 hours, serves six", MediaSize = OuroMediaSize.Icon, Media = new FontIcon { Glyph = "\uECAD", FontSize = 18 }, Actions = new OuroBadge { Text = "New" } };
+        ribs.Click += (_, _) => Hear("item.pressable-with-badge", "press");
+        Case("item", "pressable-with-badge", ribs);
+        Case("item", "static-row", new OuroItem { Title = "Lemon orzo", Description = "25 minutes" });
+        var acting = new OuroButton { Label = "Cook" };
+        acting.Click += (_, _) => Hear("item.actions", "action");
+        var soup = new OuroItem { Title = "Miso soup", Actions = acting };
+        soup.Click += (_, _) => Hear("item.actions", "press");
+        Extra("item", "actions", soup);
+        OuroItem Row(string title) => new() { Title = title };
+        Case("item-group", "divided-three-rows", new OuroItemGroup { Label = "Recipes", Items = new FrameworkElement[] { Row("Braised short ribs"), Row("Lemon orzo"), Row("Miso soup") } });
+        Case("item-group", "empty-message", new OuroItemGroup { Label = "Recipes", Empty = "No recipes yet" });
+    }
+
+    private void Fields()
+    {
+        OuroTextField Field(string id, OuroTextField f)
+        {
+            f.TextChanged += (_, text) => Hear($"text-field.{id}", $"change {text}");
+            f.Submitted += (_, text) => Hear($"text-field.{id}", $"submit {text}");
+            return f;
+        }
+        Case("text-field", "email-with-description", Field("email-with-description", new() { Label = "Email", Type = OuroTextFieldType.Email, IsRequired = true, Description = "We send your recipes here." }));
+        Case("text-field", "password", Field("password", new() { Label = "Password", Type = OuroTextFieldType.Password, Text = "lemon-orzo" }));
+        Case("text-field", "with-error", Field("with-error", new() { Label = "Recipe title", Error = "Give the recipe a title." }));
+        Extra("text-field", "clearable", Field("clearable", new() { Label = "Search recipes", Type = OuroTextFieldType.Search, Text = "orzo", IsClearable = true }));
+        OuroCheckbox Check(string id, OuroCheckbox c)
+        {
+            c.Checked += (_, _) => Hear($"checkbox.{id}", "change checked");
+            c.Unchecked += (_, _) => Hear($"checkbox.{id}", "change unchecked");
+            return c;
+        }
+        Case("checkbox", "terms", Check("terms", new() { Label = "I agree to the terms", IsRequired = true }));
+        Case("checkbox", "mixed", Check("mixed", new() { Label = "Whole basket", IsChecked = null }));
+        OuroSwitch Turn(string id, OuroSwitch s)
+        {
+            s.Checked += (_, _) => Hear($"switch.{id}", "change on");
+            s.Unchecked += (_, _) => Hear($"switch.{id}", "change off");
+            return s;
+        }
+        Case("switch", "wifi", Turn("wifi", new() { Label = "Wi-Fi", IsOn = true }));
+        Case("switch", "backups", Turn("backups", new() { Label = "Nightly backups", Description = "At 2 a.m.", IsRequired = true }));
+        var courses = new[] { new OuroSelectOption("starter", "Starter"), new OuroSelectOption("main", "Main") };
+        OuroSelect Choose(string id, OuroSelect s)
+        {
+            s.Options = courses;
+            s.Changed += (_, value) => Hear($"select.{id}", $"change {value}");
+            return s;
+        }
+        Case("select", "course", Choose("course", new() { Label = "Course", Placeholder = "Choose a course", IsRequired = true }));
+        Case("select", "chosen-with-error", Choose("chosen-with-error", new() { Label = "Course", Value = "main", Error = "Main is full." }));
+        Case("field", "email", new OuroField { Label = "Email", IsRequired = true, Description = "We never share it.", Content = new TextBox() });
+        Case("field", "with-error", new OuroField { Label = "Email", Error = "Enter an email address.", Content = new TextBox() });
+    }
+
+    private void Navigation()
+    {
+        OuroTabs Tabs(string id, OuroTabs t)
+        {
+            t.Pressed += (_, value) => Hear($"tabs.{id}", $"press {value}");
+            t.Changed += (_, value) => Hear($"tabs.{id}", $"change {value}");
+            return t;
+        }
+        Case("tabs", "recipe-sections", Tabs("recipe-sections", new() { Label = "Recipe", Value = "ingredients", Items = new OuroTabItem[] { new("ingredients", "Ingredients"), new("method", "Method") }, Content = Slot("panel", "The ingredient list") }));
+        Case("tabs", "vertical-with-disabled", Tabs("vertical-with-disabled", new() { Label = "Settings", Value = "profile", Vertical = true, Items = new OuroTabItem[] { new("profile", "Profile"), new("billing", "Billing", Disabled: true) } }));
+        Extra("tabs", "vertical", Tabs("vertical", new() { Label = "Account", Value = "profile", Vertical = true, Items = new OuroTabItem[] { new("profile", "Profile"), new("billing", "Billing", Disabled: true), new("privacy", "Privacy") } }));
+        OuroTabBar Bar(string id, OuroTabBar b)
+        {
+            b.Width = 320;
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            b.Pressed += (_, label) => Hear($"tab-bar.{id}", $"press {label}");
+            return b;
+        }
+        Case("tab-bar", "main-with-search", Bar("main-with-search", new() { Label = "Main", Current = "Recipes", Items = new OuroTabBarItem[] { new("Home", "\uE80F"), new("Recipes", "\uE8F1"), new("Shopping", "\uE719") }, Accessory = new("Search", "\uE721") }));
+        Case("tab-bar", "two-tabs", Bar("two-tabs", new() { Label = "Main", Current = "Home", Items = new OuroTabBarItem[] { new("Home", "\uE80F"), new("Settings", "\uE713") } }));
+        OuroSidebar Side(string id, OuroSidebar s)
+        {
+            s.HorizontalAlignment = HorizontalAlignment.Left;
+            s.Pressed += (_, label) => Hear($"sidebar.{id}", $"press {label}");
+            return s;
+        }
+        Case("sidebar", "sections-and-badge", Side("sections-and-badge", new()
+        {
+            Label = "Main", Current = "Recipes", Header = Slot("header", "Spoonjoy"),
+            Sections = new OuroSidebarSection[] { new("", new OuroSidebarItem[] { new("Recipes", "\uE8F1"), new("Inbox", "\uE715", "12") }), new("Library", new OuroSidebarItem[] { new("Cookbooks", "\uE82D") }) },
+        }));
+        Case("sidebar", "collapsed-rail", Side("collapsed-rail", new()
+        {
+            Label = "Main", Current = "Recipes", Collapsed = true,
+            Sections = new OuroSidebarSection[] { new("", new OuroSidebarItem[] { new("Recipes", "\uE8F1"), new("Cookbooks", "\uE82D") }) },
+        }));
+        Extra("sidebar", "group", Side("group", new()
+        {
+            Label = "Kitchen", Current = "Pantry",
+            Sections = new OuroSidebarSection[] { new("", new OuroSidebarItem[] { new("Pantry", "\uE8F1"), new("Shopping", "\uE719", Children: new OuroSidebarItem[] { new("This week"), new("Next week") }) }) },
+        }));
+    }
+
+    private void Lists()
+    {
+        OuroSwipeActions Swipe(string id, OuroSwipeActions s)
+        {
+            s.MenuOpened += (_, _) => Hear($"swipe-actions.{id}", "menu");
+            s.ActionInvoked += (_, action) => Hear($"swipe-actions.{id}", $"action {action}");
+            return s;
+        }
+        Case("swipe-actions", "trailing-delete", Swipe("trailing-delete", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Content = Slot("content", "Lunch plans") }));
+        Case("swipe-actions", "named-actions-button", Swipe("named-actions-button", new() { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Slot("content", "Lunch plans") }));
+        var gone = new StackPanel();
+        foreach (var name in new[] { "Lentil soup", "Pea risotto", "Plum tart" })
+        {
+            var row = Swipe("removed", new() { Label = name, Trailing = "Delete", Tone = OuroTone.Destructive, Content = Text(name) });
+            row.ActionInvoked += (_, _) => gone.Children.Remove(row);
+            gone.Children.Add(row);
+        }
+        Extra("swipe-actions", "removed", gone);
+        OuroReorderableRow Step(string name) => new(name, name, Text(name));
+        OuroReorderable Order(string id, OuroReorderable r)
+        {
+            r.Rows = new[] { Step("Intro"), Step("Verse"), Step("Chorus") };
+            r.Reordered += (_, e) => Hear($"reorderable.{id}", $"reorder {string.Join(", ", e.Order)}");
+            return r;
+        }
+        Case("reorderable", "three-rows", Order("three-rows", new() { Label = "Playlist" }));
+        Case("reorderable", "locked", Order("locked", new() { Label = "Playlist", Disabled = true, DisabledReason = "Sorted by date" }));
+        OuroConversationList Chats(string id, OuroConversationList l)
+        {
+            l.Selected += (_, row) => Hear($"conversation-list.{id}", $"select {row}");
+            l.SectionOpenChanged += (_, e) => Hear($"conversation-list.{id}", $"sectionOpenChange {e.Id} {(e.Open ? "open" : "closed")}");
+            l.MoreRequested += (_, row) => Hear($"conversation-list.{id}", $"menu {row}");
+            l.RowMenu = row =>
+            {
+                var menu = new MenuFlyout();
+                var mute = new MenuFlyoutItem { Text = "Mute" };
+                mute.Click += (_, _) => Hear($"conversation-list.{id}", $"mute {row}");
+                var delete = new MenuFlyoutItem { Text = "Delete" };
+                delete.Click += (_, _) => l.Rows = l.Rows.Where(r => r.Id != row).ToList();
+                menu.Items.Add(mute);
+                menu.Items.Add(delete);
+                return menu;
+            };
+            return l;
+        }
+        Case("conversation-list", "unread-and-selected", Chats("unread-and-selected", new()
+        {
+            Label = "Conversations", SelectedId = "b",
+            Rows = new[] { new OuroConversationRow("a", "Ari", "9:41", "Lunch at noon?", unread: true), new OuroConversationRow("b", "Sam", "Mon", "Notes from Monday") },
+        }));
+        Case("conversation-list", "empty-list", new OuroConversationList { Label = "Conversations", Empty = "No conversations yet" });
+        Extra("conversation-list", "sections", Chats("sections", new()
+        {
+            Label = "Work", SelectedId = "2",
+            Rows = new[] { new OuroConversationRow("1", "Mia", "Tue", "The oven is fixed"), new OuroConversationRow("2", "Noor", "Tue", "See you there"), new OuroConversationRow("3", "Theo", "Mon", "Two crates of lemons"), OuroConversationRow.Section("old", "Older"), new OuroConversationRow("4", "Ines", "May", "Thanks") },
+        }));
+    }
+
+    private void Chat()
+    {
+        Case("message", "received", new OuroMessage { Author = "Ana", Time = "9:41", Text = "See you at noon." });
+        Case("message", "own-failed", new OuroMessage { Author = "You", Role = OuroMessageRole.User, Time = "9:42", Failed = true, Text = "On my way." });
+        Case("message", "system", new OuroMessage { Author = "Ouro", Role = OuroMessageRole.System, Text = "Ana joined the conversation." });
+        // As an app does, a press adds or takes away the person's own reaction.
+        OuroReactionBar Bar(string id, OuroReactionBar b, Func<string, string>? pressed = null)
+        {
+            b.React += (_, reaction) =>
+            {
+                Hear($"reaction-bar.{id}", $"react {reaction}");
+                if (pressed is not null) b.Reactions = pressed(b.Reactions);
+            };
+            b.More += (_, _) => Hear($"reaction-bar.{id}", "more");
+            return b;
+        }
+        static string Mine(string now) => now.Contains("Love | 1") ? now.Replace("Love | 1", "Love | 2 | mine") : now.Replace("Love | 2 | mine", "Love | 1");
+        Case("reaction-bar", "two-reactions", Bar("two-reactions", new() { Reactions = "like: 👍 | Like | 3 | mine; heart: ❤️ | Love | 1" }, Mine));
+        Case("reaction-bar", "with-add", Bar("with-add", new() { ShowMore = true, Reactions = "like: 👍 | Like | 2" }));
+        Case("reaction-bar", "disabled", Bar("disabled", new() { IsEnabled = false, Reactions = "like: 👍 | Like | 2" }));
+        Case("message-list", "two-messages", new OuroMessageList { Label = "Conversation with Ana", Messages = "a: Ana | 9:41 | See you at noon.; b: You | 9:42 | On my way. | mine" });
+        var older = new OuroMessageList { Label = "Team chat", HasOlder = true, Messages = "a: Ana | 9:41 | Morning." };
+        older.LoadOlder += (_, _) => Hear("message-list.older-available", "loadOlder");
+        Case("message-list", "older-available", older);
+        var lines = Enumerable.Range(1, 20).Select(i => $"m{i}: {(i % 2 == 0 ? "You" : "Ana")} | 9:{i + 10} | Message {i}.{(i % 2 == 0 ? " | mine" : "")}");
+        var log = new OuroMessageList { Label = "Long chat", Messages = string.Join("; ", lines), Height = 240 };
+        Extra("message-list", "long", log);
+        OuroComposer Write(string id, OuroComposer c)
+        {
+            c.Send += (_, text) =>
+            {
+                Hear($"composer.{id}", $"send {text.Replace("\r", "/")}");
+                c.Value = "";
+            };
+            c.ValueChange += (_, text) => Hear($"composer.{id}", $"valueChange {text.Replace("\r", "/")}");
+            return c;
+        }
+        Case("composer", "empty", Write("empty", new() { Label = "Message Mia", Placeholder = "Write a message" }));
+        Case("composer", "sending-off", Write("sending-off", new() { Label = "Reply in thread", SendDisabledReason = "You're offline. Sending resumes when you reconnect." }));
+        Case("composer", "sending", Write("sending", new() { Label = "Message Mia", Sending = true }));
+        Extra("composer", "modenter", Write("modenter", new() { Label = "Long message", SendOn = "modenter" }));
+        // An app that sends takes a moment: the button is busy and then not, and the person who pressed it keeps their place.
+        var slow = new OuroComposer { Label = "Slow message", Value = "hello" };
+        slow.Send += async (_, text) =>
+        {
+            slow.Sending = true;
+            await Task.Delay(1500);
+            slow.Sending = false;
+            Hear("composer.slow", $"sent {text}");
+        };
+        Extra("composer", "slow", slow);
+    }
+
+    private void Tables()
+    {
+        const string cols = "Recipe, Time, Serves", rows = "Braised short ribs | 4 h | 6; Herb salad | 10 min | 2; Rye bread | 18 h | 8";
+        OuroTable Table(string id, OuroTable t)
+        {
+            t.Caption = "Recipes";
+            t.Columns = cols;
+            t.Sorted += (column, direction) => Hear($"table.{id}", $"sort {column} {direction.ToString().ToLowerInvariant()}");
+            t.RowPressed += row => Hear($"table.{id}", $"press {row}");
+            Case("table", id, t);
+            return t;
+        }
+        Table("basic", new() { Rows = rows });
+        Table("hidden-caption", new() { HideCaption = true, Rows = rows });
+        Table("sortable", new() { Sortable = "Recipe, Serves", Rows = rows });
+        Table("sorted", new() { Sortable = "Recipe, Serves", SortedBy = "Serves", SortDirection = OuroSortDirection.Descending, Rows = "Rye bread | 18 h | 8; Braised short ribs | 4 h | 6; Herb salad | 10 min | 2" });
+        Table("row-links", new() { RowHref = true, Rows = rows });
+        Table("empty", new());
+        Table("empty-custom", new() { Empty = "No recipes match." });
+    }
+
+    /// <summary>A button that opens a panel over the page, as an app does.</summary>
+    private OuroButton Opener(string words, string id, Func<OuroPanel> make)
+    {
+        var button = Id(new OuroButton { Label = words, Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Left }, $"open.{id}");
+        button.Click += (_, _) =>
+        {
+            var panel = Id(make(), $"case.{id}");
+            panel.Closed += (_, reason) => Hear(id, $"close {reason}");
+            if (panel is OuroConfirmDialog confirm) confirm.Confirmed += (_, _) =>
+            {
+                Hear(id, "confirm");
+                confirm.Close(OuroCloseReason.Button);
+            };
+            OuroOverlay.Show(host, panel);
+        };
+        return button;
+    }
+
+    private void Panels()
+    {
+        void Open(string id, string words, Func<OuroPanel> make) => page.Children.Add(Opener(words, id, make));
+        Open("dialog.edit-recipe", "Open the edit dialog", () => new OuroDialog { Title = "Edit recipe", Description = "Change the name or steps.", CloseLabel = "Close", PanelContent = Slot("content", "Name field"), Footer = Slot("footer", "Save") });
+        Open("dialog.hidden-title", "Open the filters dialog", () => new OuroDialog { Title = "Filters", HideTitle = true });
+        Open("sheet.save-to-cookbook", "Open the cookbook sheet", () => new OuroSheet { Title = "Save to cookbook", Side = OuroSheetSide.Bottom, PanelContent = Slot("content", "Cookbook list"), Footer = Slot("footer", "Save") });
+        Open("sheet.beside-page", "Open the preview sheet", () => new OuroSheet { Title = "Preview", Side = OuroSheetSide.Right, Modal = false });
+        Open("sheet.leaves", "Open the sheet that closes when left", () => new OuroSheet { Title = "Notes", Side = OuroSheetSide.Right, Modal = false, CloseOnOutsidePress = true });
+        Open("confirm-dialog.delete-recipe", "Delete the recipe", () => new OuroConfirmDialog { Title = "Delete recipe?", Description = "This can't be undone.", ConfirmLabel = "Delete", Tone = OuroTone.Destructive });
+        Open("confirm-dialog.consequential-action", "Share the list", () => new OuroConfirmDialog { Title = "Share list?", Action = OuroActions.Catalog.Find("share_shopping_list"), Catalog = OuroActions.Catalog, ConfirmLabel = "Share" });
+
+        // Rows whose panel takes the row away, so the button that opened it is gone when it closes.
+        void Rows(string component, Func<Action, OuroPanel> make)
+        {
+            var rows = new StackPanel { Spacing = 8 };
+            foreach (var name in new[] { "First", "Second", "Third" })
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Text(name) } };
+                row.Children.Add(Opener($"Remove {name.ToLowerInvariant()} by {component}", $"{component}.removes-{name.ToLowerInvariant()}", () => make(() => rows.Children.Remove(row))));
+                rows.Children.Add(row);
+            }
+            Extra(component, "removes", rows);
+        }
+        Rows("dialog", remove => { var d = new OuroDialog { Title = "Remove it" }; d.Footer = Removes(d, remove); return d; });
+        Rows("sheet", remove => { var s = new OuroSheet { Title = "Remove it" }; s.Footer = Removes(s, remove); return s; });
+        Rows("confirm-dialog", remove => { var c = new OuroConfirmDialog { Title = "Remove it?", ConfirmLabel = "Remove", Tone = OuroTone.Destructive }; c.Confirmed += (_, _) => remove(); return c; });
+    }
+
+    private static OuroButton Removes(OuroPanel panel, Action remove)
+    {
+        var button = new OuroButton { Label = "Remove", Tone = OuroTone.Destructive };
+        button.Click += (_, _) => { remove(); panel.Close(OuroCloseReason.Button); };
+        return button;
+    }
+}
