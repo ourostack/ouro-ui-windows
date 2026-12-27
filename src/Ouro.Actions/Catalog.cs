@@ -83,10 +83,21 @@ public sealed record OuroActionCatalog(string Set, string Scheme, string Server,
     }
 }
 
-/// <summary>How the doors write JSON: as core writes it, without escaping apostrophes or non-ASCII text.</summary>
+/// <summary>How the doors write JSON: as core writes it, without escaping apostrophes or non-ASCII text; and how to read what an agent sends.</summary>
 public static class OuroJson
 {
-    public static readonly JsonSerializerOptions Options = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    // Deeper than OuroComposed.MaxNesting and the few levels a tool result or a message adds around it, so a value nested too
+    // deep reaches the validator, which says so in the words every kit shares.
+    private const int Deepest = 2 * OuroComposed.MaxNesting;
+
+    public static readonly JsonSerializerOptions Options = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, MaxDepth = Deepest };
+
+    /// <summary>
+    /// Reads JSON an agent sent, such as a tool result to draw, deeper than <see cref="OuroComposed.MaxNesting"/>, so the
+    /// validators refuse one nested too deep and say where. <see cref="JsonNode"/>'s own reader throws past 64.
+    /// </summary>
+    /// <exception cref="JsonException">It isn't JSON, or nests more than twice <see cref="OuroComposed.MaxNesting"/>.</exception>
+    public static JsonNode? Read(string json) => JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = Deepest });
 
     /// <summary>The node as compact JSON.</summary>
     public static string Write(JsonNode node) => node.ToJsonString(Options);

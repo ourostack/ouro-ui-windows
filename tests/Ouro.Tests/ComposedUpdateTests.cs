@@ -14,7 +14,7 @@ public class ComposedUpdateTests
 {
     private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
-    private static JsonNode Read(string path) => JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), path)))!;
+    private static JsonNode Read(string path) => OuroJson.Read(File.ReadAllText(Path.Combine(Root(), path)))!;
 
     private static readonly OuroComposedCatalog Hx = OuroComposedCatalog.Load(Read("vendor/core/a2ui/catalog.json"));
     private static readonly OuroComposedCatalog App = OuroComposedCatalog.Load(Read("vendor/core/a2ui/conformance/recipe.catalog.json"));
@@ -43,8 +43,8 @@ public class ComposedUpdateTests
     private static JsonObject Update(string json) => JsonNode.Parse(json)!.AsObject();
 
     [Fact]
-    public void Core_ships_the_five_update_cases_and_they_are_vendored() =>
-        Assert.Equal(["invalid-update-missing-id.json", "invalid-update-relabel-button.json", "invalid-update-shared-id.json", "invalid-update-unsafe-pointer.json", "replace-and-set.json"], CaseNames.Select(n => Path.GetFileName(n)));
+    public void Core_ships_the_eight_update_cases_and_they_are_vendored() =>
+        Assert.Equal(["invalid-update-missing-id.json", "invalid-update-relabel-button.json", "invalid-update-shared-id.json", "invalid-update-too-nested-pointer.json", "invalid-update-too-nested.json", "invalid-update-unnamed-field.json", "invalid-update-unsafe-pointer.json", "replace-and-set.json"], CaseNames.Select(n => Path.GetFileName(n)));
 
     [Theory]
     [MemberData(nameof(Cases))]

@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Ouro.Actions;
 
@@ -79,20 +80,20 @@ public static class OuroA2UI
     private const string Failed = "VALIDATION_FAILED", FunctionCall = "INVALID_FUNCTION_CALL", Integrity = "INTEGRITY_ERROR";
 
     /// <summary>
-    /// How many components deep a surface's tree may go. A stream names children by id, so no JSON nesting limit bounds
-    /// its depth; past this the stream is refused, so no stream can exhaust the stack. A tree an agent sends itself is
-    /// bounded by its JSON's depth, about as deep.
+    /// How many components deep a surface's tree may go (core's <c>MAX_DEPTH</c>). A stream names children by id, so no JSON
+    /// nesting limit bounds its depth; past this the stream is refused, so no stream can exhaust the stack. It counts the
+    /// tree the stream resolves to too, where a child two components share sits under each of them and can go deeper.
     /// </summary>
     public const int MaxDepth = 24;
 
     /// <summary>
-    /// How many nodes one surface may resolve to. Shared children and templates over lists multiply; past this the stream
+    /// How many nodes one surface may resolve to (core's <c>MAX_NODES</c>). Shared children and templates over lists multiply; past this the stream
     /// is refused, so no stream can exhaust memory or hang the screen that draws it.
     /// </summary>
     public const int MaxNodes = 5000;
 
     /// <summary>
-    /// How much one surface may copy out of its data model and its messages: each value its tree shows or sends costs its
+    /// How much one surface may copy out of its data model and its messages (core's <c>MAX_SIZE</c>): each value its tree shows or sends costs its
     /// text's length plus one, and a list or object one more than what it holds. A value bound to the data model is copied
     /// into every node that shows it, so a template over a long list multiplies it; past this the stream is refused, so no
     /// stream can exhaust memory.
@@ -166,12 +167,16 @@ public static class OuroA2UI
     /// <summary>
     /// Every problem in a stream of A2UI messages against a catalog (core's <c>validateMessages</c>): the envelope, each
     /// component and its props, every child id resolving, one root per surface, no cycles, no pointer through
-    /// <c>__proto__</c>, <c>constructor</c> or <c>prototype</c>, and the action rules. Empty means it can be drawn.
+    /// <c>__proto__</c>, <c>constructor</c> or <c>prototype</c>, and the action rules; then, for a stream that has none,
+    /// every problem <see cref="OuroComposed.ValidateTree"/> finds in the tree each surface resolves to, such as a name bound
+    /// to data that isn't one (<see cref="OuroAccessibleName"/>). Empty means it can be drawn.
     /// </summary>
     public static IReadOnlyList<OuroA2UIProblem> ValidateMessages(OuroComposedCatalog catalog, JsonNode? messages)
     {
         if (OuroComposed.Twice(messages, "") is { } twice) return [new(Failed, twice.Path, twice.Message)];
         if (messages is not JsonArray list) return [new(Failed, "", "Send a list of A2UI messages.")];
+        // Checked first, without recursion, so no walk below can exhaust the stack.
+        if (OuroComposed.TooNested(list) is { } nested) return [new(Failed, nested.Path, nested.Message)];
         var problems = new List<OuroA2UIProblem>();
         var surfaces = new OrderedDictionary<string, OrderedDictionary<string, (JsonObject Comp, string Path)>>();
         for (var i = 0; i < list.Count; i++)
@@ -231,8 +236,12 @@ public static class OuroA2UI
             }
             if (key == "updateDataModel")
             {
-                if (body.TryGetPropertyValue("path", out var path) && (!OuroComposedCatalog.IsString(path, out var pointer) || (pointer != "" && !OuroPointer.IsData(pointer))))
+                var pointer = "";
+                if (body.TryGetPropertyValue("path", out var path) && (!OuroComposedCatalog.IsString(path, out pointer) || (pointer != "" && !OuroPointer.IsData(pointer))))
                     w.Add($"{at}/updateDataModel/path", "path is a JSON pointer starting with /.");
+                // The value lands one level deeper for each segment of its pointer, so the data model stays within MaxNesting.
+                else if (body.TryGetPropertyValue("value", out var value) && OuroComposed.WriteTooNested(pointer, value, $"{at}/updateDataModel/path", $"{at}/updateDataModel/value") is { } deep)
+                    w.Add(deep.Path, deep.Message);
                 if (!body.ContainsKey("value")) w.Add($"{at}/updateDataModel/value", "updateDataModel needs value (null deletes).");
                 continue;
             }
@@ -263,8 +272,45 @@ public static class OuroA2UI
                 }
             if (byId.ContainsKey("root")) Loops(problems, surfaceId, byId);
         }
+        if (problems.Count > 0) return problems;
+        // The tree each surface resolves to, with the data as the stream leaves it, passes the composed tree's own validator,
+        // so a name bound to the data meets Ouro HX's accessible-name rule (name.well-formed) as a written one does.
+        foreach (var (surfaceId, s) in ApplyMessages(list))
+        {
+            var byId = surfaces[surfaceId];
+            try
+            {
+                if (ResolveSurface(catalog, s, null) is not { } tree) continue;
+                foreach (var p in OuroComposed.ValidateTree(catalog, tree)) problems.Add(new(Failed, StreamPath(tree, p.Path, byId), p.Message, surfaceId, null, p.Refusal));
+            }
+            catch (TooDeep e)
+            {
+                // A child two components share resolves under each, so the resolved tree can go deeper than Loops counts.
+                problems.Add(new(Failed, byId[e.Id].Path, e.Message, surfaceId));
+            }
+            catch (TooBig e)
+            {
+                problems.Add(new(Failed, "", $"Surface {surfaceId} {e.Message}", surfaceId));
+            }
+        }
         return problems;
     }
+
+    // Where a problem in a resolved tree sits in the stream: the component its node came from, then the prop's own key.
+    private static string StreamPath(JsonObject tree, string treePath, OrderedDictionary<string, (JsonObject Comp, string Path)> byId)
+    {
+        const string props = "/props/", label = "@label";
+        var cut = treePath.IndexOf(props, StringComparison.Ordinal);
+        JsonNode node = tree;
+        foreach (Match m in Regex.Matches(cut < 0 ? treePath : treePath[..cut], "/children/([0-9]+)", RegexOptions.CultureInvariant))
+            node = node["children"]![int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)]!;
+        var at = byId[node["id"]!.GetValue<string>()].Path;
+        if (cut < 0) return at;
+        var prop = treePath[(cut + props.Length)..];
+        return $"{at}/{(prop.StartsWith(label, StringComparison.Ordinal) ? $"@accessibility/label{prop[label.Length..]}" : prop)}";
+    }
+
+    private static string DeepAt(string id) => $"The tree is more than {MaxDepth} components deep at {id}; nest less.";
 
     // Core's depth-first walk for loops, from root, with its own stack instead of the call stack, and the depth limit.
     private static void Loops(List<OuroA2UIProblem> problems, string surfaceId, OrderedDictionary<string, (JsonObject Comp, string Path)> byId)
@@ -284,7 +330,7 @@ public static class OuroA2UI
             if (seen.Contains(id) || !byId.ContainsKey(id)) return false;
             if (stack.Count >= MaxDepth)
             {
-                if (!deep) problems.Add(new(Failed, byId[id].Path, $"The tree is more than {MaxDepth} components deep at {id}; nest less.", surfaceId));
+                if (!deep) problems.Add(new(Failed, byId[id].Path, DeepAt(id), surfaceId));
                 deep = true;
                 return false;
             }
@@ -605,20 +651,18 @@ public static class OuroA2UI
         var surfaces = new List<OuroA2UISurface>();
         // In the order JavaScript lists a record's keys, as core's resolveMessages gives them: index-like ids first.
         foreach (var (id, s) in JsOrder(ApplyMessages((JsonArray)messages!)))
-        {
-            try
-            {
-                surfaces.Add(new(id, ResolveSurface(catalog, s, label), s.Data?.DeepClone()));
-            }
-            catch (TooBig big)
-            {
-                return new([], [new(Failed, "", $"Surface {id} {big.Message}", id)]);
-            }
-        }
+            surfaces.Add(new(id, ResolveSurface(catalog, s, label), s.Data?.DeepClone()));
         return new(surfaces, []);
     }
 
+    // A surface past MaxNodes or MaxSize; its message follows "Surface <id>" in the problem ValidateMessages reports.
     private sealed class TooBig(string message) : Exception(message) { }
+
+    // A surface that resolves deeper than MaxDepth; Id is the first component past it.
+    private sealed class TooDeep(string id) : Exception(DeepAt(id))
+    {
+        public string Id { get; } = id;
+    }
 
     // What a surface has copied so far, against MaxSize. A value is walked only as far as the budget allows, so the walk
     // itself stays bounded.
@@ -664,8 +708,10 @@ public static class OuroA2UI
         var nodes = 0;
         var size = new Size();
 
-        JsonObject Node(JsonObject comp, string scope)
+        // `depth` counts the node itself, so root is 1 and the first node past MaxDepth is refused before it resolves.
+        JsonObject Node(JsonObject comp, string scope, int depth)
         {
+            if (depth > MaxDepth) throw new TooDeep(OuroComposed.AsText(comp["id"]));
             if (++nodes > MaxNodes) throw new TooBig($"resolves to more than {MaxNodes} components; show fewer, or fewer list items.");
             var name = comp["component"]!.GetValue<string>();
             var spec = cat.Components[name];
@@ -677,7 +723,7 @@ public static class OuroA2UI
                 switch (p.Kind)
                 {
                     case OuroPropKind.String:
-                        if (given || p.Required) props[key] = Text(given ? size.Take(Value(data, scope, raw)) : null);
+                        if (given || p.Required) props[key] = given ? Text(size.Take(Value(data, scope, raw))) : "";
                         break;
                     case OuroPropKind.Strings:
                         props[key] = size.Take(Value(data, scope, raw)) is JsonArray items ? new JsonArray(items.Select(x => (JsonNode)Text(x)).ToArray()) : new JsonArray();
@@ -713,13 +759,13 @@ public static class OuroA2UI
                         if (raw is JsonArray ids)
                         {
                             foreach (var id in ids)
-                                if (surface.Components.TryGetValue(OuroComposed.AsText(id), out var c)) children.Add(Node(c, scope));
+                                if (surface.Components.TryGetValue(OuroComposed.AsText(id), out var c)) children.Add(Node(c, scope, depth + 1));
                         }
                         else if (raw is JsonObject template)
                         {
                             var basePath = Scoped(scope, OuroComposed.AsText(template["path"]));
                             if (OuroPointer.Get(data, basePath) is JsonArray list && surface.Components.TryGetValue(OuroComposed.AsText(template["componentId"]), out var tpl))
-                                for (var i = 0; i < list.Count; i++) children.Add(Node(tpl, $"{basePath}/{i}"));
+                                for (var i = 0; i < list.Count; i++) children.Add(Node(tpl, $"{basePath}/{i}", depth + 1));
                         }
                         break;
                     case OuroPropKind.Path:
@@ -746,7 +792,7 @@ public static class OuroA2UI
             return new JsonObject { ["id"] = OuroComposed.AsText(comp["id"]), ["component"] = name, ["props"] = props, ["children"] = children };
         }
 
-        return Live(cat, Node(root, ""), data, label, size);
+        return Live(cat, Node(root, "", 1), data, label, size);
     }
 
     // The tree with each button input bound to a path no field writes read from the data now, as before fields existed;
@@ -797,12 +843,13 @@ public static class OuroA2UI
     /// <summary>
     /// The A2UI <c>action</c> message a person's press sends (core's <c>actionMessage</c>): the action's id, the input with
     /// each field's answer read at the press, the label the person read, and that the person pressed it (and confirmed, for
-    /// a consequential action). <paramref name="sourceComponentId"/> is the pressed button's id.
+    /// a consequential action), with how the press arrived when it says. <paramref name="sourceComponentId"/> is the pressed button's id.
     /// </summary>
     public static JsonObject ActionMessage(string surfaceId, string sourceComponentId, OuroPersonPress press, string timestamp)
     {
         var consent = new JsonObject { ["consent"] = OuroComposed.ConsentName(press.Consent), ["by"] = press.By };
         if (press.Confirmed) consent["confirmed"] = true;
+        if (press.Origin is { } origin) consent["origin"] = OuroComposed.OriginName(origin);
         return new JsonObject
         {
             ["version"] = Version,
@@ -821,8 +868,8 @@ public static class OuroA2UI
 
     /// <summary>The action message for a pressed button, with each bound input read from <paramref name="data"/>.</summary>
     /// <exception cref="InvalidOperationException">The button hands off, or confirms and the person hasn't.</exception>
-    public static JsonObject ActionMessage(string surfaceId, OuroComposedNode button, string timestamp, bool confirmed = false, JsonNode? data = null) =>
-        ActionMessage(surfaceId, button.Id, OuroComposed.PersonPress(button, confirmed, data), timestamp);
+    public static JsonObject ActionMessage(string surfaceId, OuroComposedNode button, string timestamp, bool confirmed = false, JsonNode? data = null, OuroPressOrigin? origin = null) =>
+        ActionMessage(surfaceId, button.Id, OuroComposed.PersonPress(button, confirmed, data, origin), timestamp);
 
     /// <summary>A timestamp as A2UI's action message carries it, and as JavaScript's <c>toISOString</c> writes it.</summary>
     public static string Timestamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
@@ -863,7 +910,7 @@ public static class OuroA2UI
         return list.Where(p => IsIndex(p.Key)).OrderBy(p => ulong.Parse(p.Key, CultureInfo.InvariantCulture)).Concat(list.Where(p => !IsIndex(p.Key)));
     }
 
-    private static IEnumerable<KeyValuePair<string, JsonNode?>> JsEntries(JsonObject o) => JsOrder(o);
+    internal static IEnumerable<KeyValuePair<string, JsonNode?>> JsEntries(JsonObject o) => JsOrder(o);
 
     // A value as JavaScript holds it once parsed: keys in its order and each number as JSON.stringify writes it, so a tree
     // reads byte for byte as core's.
@@ -876,6 +923,7 @@ public static class OuroA2UI
         _ => v.DeepClone(),
     };
 
+    // A text as JSON.stringify writes it.
     internal static string Quote(string s)
     {
         var b = new StringBuilder(s.Length + 2).Append('"');

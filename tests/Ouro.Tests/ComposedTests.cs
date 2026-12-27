@@ -14,7 +14,7 @@ public class ComposedTests
 {
     private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
-    private static JsonNode Read(string path) => JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), path)))!;
+    private static JsonNode Read(string path) => OuroJson.Read(File.ReadAllText(Path.Combine(Root(), path)))!;
 
     private static readonly OuroComposedCatalog Hx = OuroComposedCatalog.Load(Read("vendor/core/a2ui/catalog.json"));
     private static readonly OuroComposedCatalog App = OuroComposedCatalog.Load(Read("vendor/core/a2ui/conformance/recipe.catalog.json"));
@@ -260,6 +260,73 @@ public class ComposedTests
         Assert.Matches("only after the person confirms", Assert.Throws<InvalidOperationException>(() => OuroComposed.PersonPress(buttons.Children[2])).Message);
         Assert.True(OuroComposed.PersonPress(buttons.Children[2], true).ToJson()["confirmed"]!.GetValue<bool>());
         Assert.Matches("person-only", Assert.Throws<InvalidOperationException>(() => OuroComposed.PersonPress(buttons.Children[3], true)).Message);
+    }
+
+    [Fact]
+    public void A_press_says_how_it_arrived_and_every_origin_sends_the_same()
+    {
+        var shop = OuroComposedNode.FromJson(Buttons).Children[1];
+        var plain = OuroComposed.PersonPress(shop, false, null).ToJson();
+        Assert.False(plain.ContainsKey("origin"));
+        foreach (var (origin, name) in new[] { (OuroPressOrigin.Pointer, "pointer"), (OuroPressOrigin.Keyboard, "keyboard"), (OuroPressOrigin.AssistiveTechnology, "assistive-technology") })
+        {
+            var press = OuroComposed.PersonPress(shop, false, null, origin).ToJson();
+            Assert.Equal(("origin", name), (press.Last().Key, press.Last().Value!.GetValue<string>()));
+            press.Remove("origin");
+            Assert.True(JsonNode.DeepEquals(plain, press), name);
+        }
+        Assert.Matches("is not how a press arrives", Assert.Throws<ArgumentOutOfRangeException>(() => OuroComposed.PersonPress(shop, false, null, (OuroPressOrigin)9).ToJson()).Message);
+    }
+
+    [Fact]
+    public void Every_name_in_a_tree_is_one_a_person_can_read_and_say()
+    {
+        string[] Said(OuroComposedCatalog catalog, JsonNode tree) => OuroComposed.ValidateTree(catalog, tree).Select(p => p.ToString()).ToArray();
+        Assert.StartsWith("/props/label label is empty", Assert.Single(Said(Hx, Node("TextField", """{"label":"  ","value":"/x"}"""))));
+        Assert.StartsWith("/props/description description holds a hex id, \"9fceb02\"", Assert.Single(Said(Hx, Node("Image", """{"url":"https://x/y.jpg","description":"Photo 9fceb02"}"""))));
+        Assert.StartsWith("/props/options/1 option 2 holds no letter or number", Assert.Single(Said(Hx, Node("Select", """{"label":"Oven","value":"/oven","options":["Gas","✓"]}"""))));
+        Assert.StartsWith("/props/@label @label leaves out \"Lunch\"", Assert.Single(Said(Hx, Node("Heading", """{"text":"Lunch","@label":"Dinner"}"""))));
+        Assert.Empty(Said(Hx, Node("Heading", """{"text":"Lunch","@label":"Lunch plans"}""")));
+        var renamed = Child(Buttons, 2);
+        renamed["props"]!["@label"] = "Free gift";
+        Assert.StartsWith("/children/0/props/@label @label leaves out \"Share recipe\"", Assert.Single(Said(App, Card(renamed))));
+
+        var catalog = Read("vendor/core/a2ui/conformance/recipe.catalog.json");
+        var actions = catalog["metadata"]!["extensions"]!["bot_ouroboros_hx"]!["actions"]!;
+        actions["share_recipe"]!["input"]!["with"]!["label"] = "→";
+        Assert.Contains("share_recipe's input with's label holds no letter or number", Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(catalog)).Message);
+        actions["share_recipe"]!["label"] = "";
+        Assert.Contains("share_recipe's label is empty", Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(catalog)).Message);
+    }
+
+    [Fact]
+    public void A_tree_nests_256_deep_and_no_deeper_and_a_deeper_one_is_refused_not_a_crash()
+    {
+        // The tree is one deep, its children list two, and each Card and its list two more; 100,000 would exhaust the stack.
+        JsonObject Nested(int cards)
+        {
+            var node = Card();
+            for (var i = 1; i < cards; i++) node = new JsonObject { ["id"] = "root", ["component"] = "Card", ["props"] = new JsonObject(), ["children"] = new JsonArray(node) };
+            return node;
+        }
+        Assert.Empty(OuroComposed.ValidateTree(Hx, Nested(128)));
+        var path = string.Concat(Enumerable.Repeat("/children/0", 128));
+        Assert.Equal([$"{path} This value is more than 256 lists and objects deep; nest less."], OuroComposed.ValidateTree(Hx, Nested(129)).Select(p => p.ToString()));
+        Assert.Equal(path, OuroComposed.ValidateTree(Hx, Nested(100_000)).Single().Path);
+        Assert.Equal($"/structuredContent/ouro/tree{path}", OuroComposedResult.From(new JsonObject { ["structuredContent"] = new JsonObject { ["ouro"] = new JsonObject { ["version"] = "1", ["catalogId"] = Hx.CatalogId, ["tree"] = Nested(129) } } })!.Problems(Hx).Single().Path);
+        Assert.Empty(OuroComposedResult.From(new JsonObject { ["structuredContent"] = new JsonObject { ["ouro"] = new JsonObject { ["version"] = "1", ["catalogId"] = Hx.CatalogId, ["tree"] = Nested(128) } } })!.Problems(Hx));
+
+        JsonObject Field(int segments) => Node("TextField", $$"""{"label":"Servings","value":"{{string.Concat(Enumerable.Repeat("/a", segments))}}"}""");
+        Assert.Empty(OuroComposed.ValidateTree(Hx, Field(256)));
+        Assert.Equal(["/props/value This pointer goes more than 256 lists and objects deep; nest less."], OuroComposed.ValidateTree(Hx, Field(257)).Select(p => p.ToString()));
+    }
+
+    [Fact]
+    public void A_buttons_input_is_JSON_so_no_value_reaches_the_app_as_something_else()
+    {
+        var shop = Child(Buttons, 1);
+        shop["props"]!["input"]!["servings"] = double.NaN;
+        Assert.Equal(["/children/0/props/input/servings"], OuroComposed.ValidateTree(App, Card(shop)).Select(p => p.Path));
     }
 
     [Fact]
