@@ -166,6 +166,7 @@ internal sealed class Shop : IDisposable
                 return stops;
             }
             var stop = Describe(now);
+            if (Environment.GetEnvironmentVariable("OURO_WALK_LOG") is not null) Console.Error.WriteLine($"stop {(back ? "back" : "forward")} {stop.Case} {stop.Role} {stop.Name}");
             if (end(stop, stops)) return stops;
             stops.Add(stop);
         }
