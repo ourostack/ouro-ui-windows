@@ -20,7 +20,10 @@ internal sealed class Shop : IDisposable
     private Com.CUIAutomation8? com;
     private Listener? listener;
 
-    public AutomationElement Window { get; private set; }
+    private readonly nint handle;
+
+    /// <summary>The app's window, looked up each time: Windows can drop an element that is kept, and every search under it then finds nothing (#116).</summary>
+    public AutomationElement Window => AutomationElement.FromHandle(handle);
 
     public Shop(string app, string arguments)
     {
@@ -31,8 +34,9 @@ internal sealed class Shop : IDisposable
         }
         logged = File.Exists(CrashLog) ? new FileInfo(CrashLog).Length : 0;
         process = Process.Start(new ProcessStartInfo(app, $"--page cases {arguments}") { UseShellExecute = false })!;
-        Window = Wait.For(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, Mine) is { } w && ById(w, "end") is not null ? w : null, 60_000)
+        var window = Wait.For(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, Mine) is { } w && ById(w, "end") is not null ? w : null, 60_000)
             ?? throw new TimeoutException($"Ouro Shop's cases page didn't open in 60 s{Crash()}");
+        handle = window.Current.NativeWindowHandle;
         Thread.Sleep(1500);
         ToFront();
     }
@@ -85,34 +89,6 @@ internal sealed class Shop : IDisposable
     {
         var r = Window.Current.BoundingRectangle;
         Hands.Click((int)r.X + 20, (int)r.Y + 140);
-    }
-
-    public static string Tree(AutomationElement window)
-    {
-        var said = new System.Text.StringBuilder("[");
-        string Try(Func<string> what) { try { return what(); } catch (Exception x) { return $"!{x.GetType().Name} {x.HResult:x8} {x.Message}"; } }
-        string Name(AutomationElement e) => Try(() => $"{e.Current.ControlType.ProgrammaticName.Split('.')[^1]}#{e.Current.AutomationId}'{e.Current.Name.Split('\n')[0]}'{(e.Current.IsOffscreen ? "off" : "")}");
-        said.Append("all: ").Append(Try(() => window.FindAll(TreeScope.Descendants, Condition.TrueCondition).Count.ToString()));
-        said.Append("; line by raw: ");
-        void Walk(TreeWalker by, AutomationElement e, int depth, ref int left)
-        {
-            AutomationElement? c = null;
-            var up = Try(() => { c = by.GetFirstChild(e); return ""; });
-            if (up != "") said.Append($" {depth}:FIRST{up} under {Name(e)}");
-            while (c is not null && left-- > 0)
-            {
-                var name = Name(c);
-                if (depth < 7 || name.Contains('!')) said.Append($" {depth}:{name}");
-                if (depth < 14) Walk(by, c, depth + 1, ref left);
-                var now = c;
-                var next = Try(() => { c = by.GetNextSibling(now); return ""; });
-                if (next != "") { said.Append($" {depth}:NEXT{next} after {name}"); break; }
-            }
-        }
-        var n = 600;
-        Walk(TreeWalker.ControlViewWalker, window, 0, ref n);
-        said.Append($"; walked {600 - n}; again: ").Append(Try(() => (ById(window, "case.events") is null ? "missing" : "there")));
-        return said.Append(']').ToString();
     }
 
     public static AutomationElement? ById(AutomationElement root, string id) => root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
