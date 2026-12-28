@@ -43,7 +43,7 @@ public sealed partial class OuroSwipeActions : Control
     private int open;
     // The finger that has the row, and where the row was when it took it.
     private Pointer? finger;
-    private bool dragging, caught;
+    private bool dragging, caught, lifted;
     private double taken;
     // The spring taking a released row to rest.
     private bool springing, flicked;
@@ -52,6 +52,7 @@ public sealed partial class OuroSwipeActions : Control
     // What an open row listens to, to close: the top of its tree and every scroller it is in.
     private UIElement? top;
     private readonly List<ScrollViewer> scrollers = [];
+    private readonly List<ScrollView> views = [];
     private readonly PointerEventHandler pressedElsewhere;
     private readonly KeyEventHandler escaped;
 
@@ -95,18 +96,32 @@ public sealed partial class OuroSwipeActions : Control
             touched = e.Pointer.PointerDeviceType == PointerDeviceType.Touch;
             Show(!touched);
             finger = e.Pointer;
+            lifted = false;
             // A row still springing to rest stops under the finger, where it is.
             if (!touched || !springing) return;
             Hold();
             caught = true;
         }), true);
         // Only a tap, or a scroll: a caught row goes on to where it was going.
-        var lifted = new PointerEventHandler((_, _) => { if (caught && !dragging) Settle(open); });
-        AddHandler(PointerReleasedEvent, lifted, true);
-        AddHandler(PointerCanceledEvent, lifted, true);
-        AddHandler(PointerCaptureLostEvent, lifted, true);
-        OuroUI.Follow(this, Refresh);
-        SizeChanged += (_, _) => Refresh();
+        AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) =>
+        {
+            lifted = true;
+            if (caught && !dragging) Settle(open);
+        }), true);
+        // Windows can take the finger away mid-drag, which is not a person letting go: the row goes back to where it was and nothing runs.
+        AddHandler(PointerCanceledEvent, new PointerEventHandler((_, _) => { if (caught || dragging) Settle(open); }), true);
+        // A lift ends the capture too, and so does the row taking the finger from a button inside it.
+        AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, e) =>
+        {
+            if (dragging ? !lifted && ReferenceEquals(e.OriginalSource, this) : caught) Settle(open);
+        }), true);
+        // The strips' widths follow the text size.
+        OuroUI.Follow(this, Build);
+        SizeChanged += (_, _) =>
+        {
+            Put(place);
+            Refresh();
+        };
         row.SizeChanged += (_, _) => Refresh();
     }
 
@@ -273,8 +288,6 @@ public sealed partial class OuroSwipeActions : Control
     {
         if (!dragging) return;
         e.Handled = true;
-        dragging = false;
-        ReleasePointerCaptures();
         var at = Toward(e.Velocities.Linear.X);
         var side = Side(place);
         var flick = OuroSwipeRules.IsFlick(at);
@@ -300,6 +313,12 @@ public sealed partial class OuroSwipeActions : Control
     {
         Hold();
         caught = false;
+        // What settles a row under a finger, such as Escape or a scroll, takes it from the finger.
+        if (dragging)
+        {
+            dragging = false;
+            ReleasePointerCaptures();
+        }
         open = Side(side).Count == 0 ? 0 : side;
         Listen(open != 0);
         shield.Visibility = open != 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -344,8 +363,9 @@ public sealed partial class OuroSwipeActions : Control
         moved.X = at;
         if (root is null) return;
         root.Clip = at == 0 ? null : new RectangleGeometry { Rect = new(0, 0, root.ActualWidth, root.ActualHeight) };
-        before.Reveal(Math.Max(at, 0), OuroSwipeRules.Commits(at, ActualWidth, before.Count));
-        after.Reveal(Math.Max(-at, 0), OuroSwipeRules.Commits(at, ActualWidth, after.Count));
+        // Only under a finger: a side wide enough to rest open past 60% of a narrow row keeps all its actions.
+        before.Reveal(Math.Max(at, 0), dragging && OuroSwipeRules.Commits(at, ActualWidth, before.Count));
+        after.Reveal(Math.Max(-at, 0), dragging && OuroSwipeRules.Commits(at, ActualWidth, after.Count));
     }
 
     // An open row closes on a press outside it, on Escape and when a list it is in scrolls.
@@ -357,7 +377,9 @@ public sealed partial class OuroSwipeActions : Control
             top!.RemoveHandler(PointerPressedEvent, pressedElsewhere);
             top.RemoveHandler(PreviewKeyDownEvent, escaped);
             foreach (var scroller in scrollers) scroller.ViewChanging -= Scrolled;
+            foreach (var view in views) view.ViewChanged -= Scrolled;
             scrollers.Clear();
+            views.Clear();
             top = null;
             return;
         }
@@ -365,13 +387,17 @@ public sealed partial class OuroSwipeActions : Control
         {
             if (node is UIElement element) top = element;
             if (node is ScrollViewer scroller) scrollers.Add(scroller);
+            if (node is ScrollView view) views.Add(view);
         }
         top!.AddHandler(PointerPressedEvent, pressedElsewhere, true);
         top.AddHandler(PreviewKeyDownEvent, escaped, true);
         foreach (var scroller in scrollers) scroller.ViewChanging += Scrolled;
+        foreach (var view in views) view.ViewChanged += Scrolled;
     }
 
     private void Scrolled(object? sender, ScrollViewerViewChangingEventArgs e) => Settle(0);
+
+    private void Scrolled(ScrollView sender, object e) => Settle(0);
 
     private bool Holds(DependencyObject? node)
     {
@@ -403,7 +429,7 @@ public sealed partial class OuroSwipeActions : Control
         before.Fill(OuroListRules.Actions(leading), primary, rest, Pick);
         after.Fill(OuroListRules.Actions(trailing), primary, rest, Pick);
         // An open side whose actions the app took away closes.
-        if (open != 0) Settle(Side(open).Count == 0 ? 0 : open);
+        if (open != 0 && !dragging) Settle(Side(open).Count == 0 ? 0 : open);
         else Put(place);
         Refresh();
     }
