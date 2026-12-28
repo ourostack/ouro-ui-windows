@@ -112,7 +112,14 @@ internal sealed class Keys(string app)
         }
         point = new Point((int)point.X, (int)point.Y);
         var hit = AutomationElement.FromPoint(point);
-        detail += hit is null ? "; hit unavailable" : $"; hit {Shop.Role(hit)}|{hit.Current.Name}";
+        if (hit is null) detail += "; hit unavailable";
+        else
+        {
+            var actual = hit.Current;
+            var hitRect = actual.BoundingRectangle;
+            detail += $"; hit {Shop.Role(hit)}|{actual.Name}; class {actual.ClassName}; id {actual.AutomationId}; " +
+                $"rect {hitRect.X:0.##},{hitRect.Y:0.##} {hitRect.Width:0.##}x{hitRect.Height:0.##}";
+        }
         for (var ancestor = hit; ancestor is not null; ancestor = TreeWalker.RawViewWalker.GetParent(ancestor))
             if (Shop.Id(ancestor) == Shop.Id(target))
             {
