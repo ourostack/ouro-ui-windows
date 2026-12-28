@@ -39,6 +39,7 @@ jobs:
           $shots = Start-Job -ArgumentList "$PWD\evidence" { param($to); Add-Type -AssemblyName System.Drawing; $jpg = [System.Drawing.Imaging.ImageFormat]::Jpeg
             for ($i = 0; $i -lt 400; $i++) { $b = New-Object System.Drawing.Bitmap 1000, 740; $g = [System.Drawing.Graphics]::FromImage($b); try { $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$to\s$('{0:000}' -f $i).jpg", $jpg) } catch {}; $g.Dispose(); $b.Dispose(); Start-Sleep -Milliseconds 100 } }
           cmd /c "out\walk\OuroShop.Walk.exe keys out\app\OuroShop.WinUI.exe evidence\touch.json probe\touch.json > evidence\touch.log 2>&1"
+          Copy-Item "$env:TEMP\swipe.log" evidence -ErrorAction SilentlyContinue
           Get-Content evidence\touch.log, evidence\touch.json
           '```' + "`n" + (Get-Content evidence\touch.log, evidence\errors.txt -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
           exit 0
