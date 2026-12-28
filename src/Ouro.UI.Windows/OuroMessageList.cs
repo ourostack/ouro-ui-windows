@@ -281,7 +281,7 @@ public sealed partial class OuroMessageList : Control
             ("textHeight", Math.Round(realized
                 .Where(item => item.ContentTemplateRoot is Grid)
                 .SelectMany(item => ((Grid)item.ContentTemplateRoot).Children.OfType<OuroMessage>())
-                .Sum(m => m.TextHeight)));
+                .Sum(m => m.TextHeight))));
     }
 }
 
