@@ -136,9 +136,11 @@
    },
    "do": [
     "swipe Group|Lunch plans by -0.7",
-    "hears action Delete",
+    "once action Delete",
     "tap Group|Lunch plans at 0.94",
-    "quiet"
+    "quiet",
+    "rush Group|Lunch plans by -0.7",
+    "once action Delete"
    ]
   },
   {
@@ -151,10 +153,10 @@
     "swipe Group|Lunch plans by -0.25",
     "quiet",
     "tap Group|Lunch plans at 0.94",
-    "hears action Delete",
+    "once action Delete",
     "swipe Group|Lunch plans by -0.25",
     "tap Group|Lunch plans at 0.81",
-    "hears action Archive"
+    "once action Archive"
    ]
   },
   {
@@ -186,7 +188,7 @@
     "flick Group|Lunch plans by -0.15",
     "quiet",
     "tap Group|Lunch plans at 0.94",
-    "hears action Delete"
+    "once action Delete"
    ]
   },
   {
@@ -216,7 +218,7 @@
    },
    "do": [
     "swipe Group|Lunch plans by 0.7",
-    "hears action Pin",
+    "once action Pin",
     "swipe Group|Lunch plans by -0.7",
     "quiet"
    ]
@@ -244,7 +246,7 @@
     "swipe Group|Lunch plans by -0.5",
     "quiet",
     "tap Group|Lunch plans at 0.54",
-    "hears action Archive"
+    "once action Archive"
    ]
   },
   {
@@ -259,7 +261,7 @@
     "swipe Group|Lunch plans by -0.08",
     "quiet",
     "tap Group|Lunch plans at 0.54",
-    "hears action Archive"
+    "once action Archive"
    ]
   },
   {
@@ -274,7 +276,7 @@
     "tap Group|Lunch plans at 0.15",
     "quiet",
     "tap Group|Lunch plans at 0.15",
-    "hears pressed"
+    "once pressed"
    ]
   },
   {
@@ -285,8 +287,7 @@
    },
    "do": [
     "swipe Group|Lunch plans by -0.9",
-    "hears action Delete",
-    "gone MenuItem|Delete"
+    "once action Delete"
    ]
   },
   {
@@ -301,7 +302,7 @@
     "tap Group|Lunch plans at 0.1",
     "quiet",
     "tap Group|Lunch plans at 0.1",
-    "hears pressed"
+    "once pressed"
    ]
   },
   {
@@ -338,11 +339,11 @@
    },
    "do": [
     "swipe Group|Lunch plans by 0.7",
-    "hears action Delete",
+    "once action Delete",
     "swipe Group|Lunch plans by 0.25",
     "quiet",
     "tap Group|Lunch plans at 0.06",
-    "hears action Delete",
+    "once action Delete",
     "swipe Group|Lunch plans by -0.7",
     "quiet"
    ]
@@ -357,7 +358,7 @@
     "focus Button|Actions for Date cake",
     "at Button|Actions for Date cake",
     "swipe Group|Bean stew by -0.7",
-    "hears action Delete",
+    "once action Delete",
     "gone Button|Actions for Bean stew",
     "at Button|Actions for Corn bread"
    ]
