@@ -3,6 +3,7 @@
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
 //   hit X        verify X's clickable point                  clickhit X   click X at its verified clickable point
+//   reveal       bring this case into the page's viewport
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
 //   rememberbounds K X   remember X's screen bounds as K     samebounds K P   X has not moved by more than P pixels
 //   movedbounds K P      X has moved by more than P pixels
@@ -110,6 +111,14 @@ internal sealed class Keys(string app)
         const int wait = 3000;
         switch (verb)
         {
+            case "reveal":
+            {
+                var frame = Wait.For(() => shop.InPage(scope), wait) ?? throw new InvalidOperationException($"no {scope}");
+                if (!frame.TryGetCurrentPattern(ScrollItemPattern.Pattern, out var pattern))
+                    throw new InvalidOperationException($"{scope} cannot scroll into view");
+                ((ScrollItemPattern)pattern).ScrollIntoView();
+                return true;
+            }
             case "focus":
                 Shop.Focus(Wait.For(() => shop.Find(what, scope), wait) ?? throw new InvalidOperationException($"no {what}"));
                 return true;
