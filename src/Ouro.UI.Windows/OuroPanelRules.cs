@@ -11,6 +11,8 @@ public enum OuroCloseReason
     Button,
     /// <summary>A press outside the panel, on the scrim.</summary>
     OutsidePress,
+    /// <summary>A touch drag toward the sheet's edge.</summary>
+    Drag,
 }
 
 /// <summary>The centered panel's width (core's Dialog size).</summary>
@@ -68,6 +70,24 @@ public static class OuroPanelRules
 
     /// <summary>Whether the reason may close a panel that has this outside-press setting. Escape and the buttons always can.</summary>
     public static bool MayClose(OuroCloseReason reason, bool closesOnOutsidePress) => reason != OuroCloseReason.OutsidePress || closesOnOutsidePress;
+
+    /// <summary>Distance dragged toward a sheet's edge, or zero when moving away from it.</summary>
+    public static double SheetDragDistance(OuroSheetSide side, double x, double y) => Math.Max(0, side switch
+    {
+        OuroSheetSide.Top => -y,
+        OuroSheetSide.Bottom => y,
+        OuroSheetSide.Left => -x,
+        OuroSheetSide.Right => x,
+        _ => 0,
+    });
+
+    /// <summary>A drag dismisses after a quarter of the sheet, capped at 80 effective pixels, predominantly along its edge.</summary>
+    public static bool SheetDragDismisses(OuroSheetSide side, double x, double y, double extent)
+    {
+        var along = SheetDragDistance(side, x, y);
+        var across = side is OuroSheetSide.Top or OuroSheetSide.Bottom ? Math.Abs(x) : Math.Abs(y);
+        return extent > 0 && along >= Math.Min(80, extent / 4) && along > across;
+    }
 
     /// <summary>The question a confirm dialog asks: the action's confirm text when it has one, else what the caller wrote.</summary>
     public static string Question(string? confirmText, string description) => string.IsNullOrEmpty(confirmText) ? description : confirmText;

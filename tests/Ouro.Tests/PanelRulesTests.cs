@@ -32,6 +32,29 @@ public class PanelRulesTests
         Assert.True(OuroPanelRules.MayClose(OuroCloseReason.OutsidePress, true));
         Assert.True(OuroPanelRules.MayClose(OuroCloseReason.Escape, false));
         Assert.True(OuroPanelRules.MayClose(OuroCloseReason.Button, false));
+        Assert.True(OuroPanelRules.MayClose(OuroCloseReason.Drag, false));
+    }
+
+    [Theory]
+    [InlineData(OuroSheetSide.Bottom, 0, 80, true)]
+    [InlineData(OuroSheetSide.Top, 0, -80, true)]
+    [InlineData(OuroSheetSide.Left, -80, 0, true)]
+    [InlineData(OuroSheetSide.Right, 80, 0, true)]
+    [InlineData(OuroSheetSide.Bottom, 0, -100, false)]
+    [InlineData(OuroSheetSide.Top, 0, 100, false)]
+    [InlineData(OuroSheetSide.Left, 100, 0, false)]
+    [InlineData(OuroSheetSide.Right, -100, 0, false)]
+    [InlineData(OuroSheetSide.Bottom, 0, 79, false)]
+    [InlineData(OuroSheetSide.Bottom, 100, 80, false)]
+    public void SheetDragsDismissTowardTheirEdge(OuroSheetSide side, double x, double y, bool dismisses) =>
+        Assert.Equal(dismisses, OuroPanelRules.SheetDragDismisses(side, x, y, 400));
+
+    [Fact]
+    public void SmallSheetsNeedOnlyAQuarterOfTheirExtent()
+    {
+        Assert.False(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 24, 100));
+        Assert.True(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 25, 100));
+        Assert.False(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 100, 0));
     }
 
     [Fact]
