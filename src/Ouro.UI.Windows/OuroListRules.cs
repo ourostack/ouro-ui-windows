@@ -45,6 +45,10 @@ public static class OuroListRules
     public static IReadOnlyList<string> Actions(string? labels) =>
         (labels ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>Whether a side has an action for a long swipe to run, which every side with actions now does.</summary>
+    [Obsolete("Use OuroSwipeRules.Commits, which also takes how far the row went.")]
+    public static bool SwipeCommits(int actions) => actions > 0;
+
     /// <summary>The name of a row's actions button: the name the app gave it, else "Actions for {label}".</summary>
     public static string ActionsButtonName(string label, string? actionsLabel) => string.IsNullOrEmpty(actionsLabel) ? $"Actions for {label}" : actionsLabel;
 
