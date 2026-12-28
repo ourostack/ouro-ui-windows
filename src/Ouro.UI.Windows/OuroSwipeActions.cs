@@ -2,7 +2,7 @@
 // press away, so a swipe is never the only way. UI Automation sees a Group named by the row's label, with a Button ("Actions for {label}") that opens a
 // MenuFlyout; the swipe is a touch gesture only. It is our own, because WinUI's SwipeControl can't both reveal several actions and run the first on a long swipe
 // ("Execute items should only have one item", microsoft-ui-xaml SwipeItems.cpp). It takes sideways drags as WinUI manipulations and leaves the rest to the system, so a list
-// still scrolls under a finger that lands on a row, as the Windows Community Toolkit's SlidableListItem does; OuroSwipeRules says where the row goes. A chosen action that removes the row moves focus to the next row, or the one before
+// still scrolls under a finger that lands on a row; OuroSwipeRules says where the row goes. A chosen action that removes the row moves focus to the next row, or the one before
 // when it was last.
 using System.Numerics;
 using Microsoft.UI.Dispatching;
@@ -230,7 +230,7 @@ public sealed partial class OuroSwipeActions : Control
     private Strip Side(double at) => at > 0 ? before : after;
 
     // A choice closes the row, and tells the app what was chosen.
-    private void Tapped(string action)
+    private void Pick(string action)
     {
         Settle(0);
         Choose(action);
@@ -392,8 +392,8 @@ public sealed partial class OuroSwipeActions : Control
         if (root is null) return;
         var primary = OuroUI.Paint(this, tone, OuroVariant.Solid);
         var rest = OuroUI.Paint(this, OuroTone.Secondary, OuroVariant.Solid);
-        before.Fill(OuroListRules.Actions(leading), primary, rest, Tapped);
-        after.Fill(OuroListRules.Actions(trailing), primary, rest, Tapped);
+        before.Fill(OuroListRules.Actions(leading), primary, rest, Pick);
+        after.Fill(OuroListRules.Actions(trailing), primary, rest, Pick);
         // An open side whose actions the app took away closes.
         if (open != 0) Settle(Side(open).Count == 0 ? 0 : open);
         else Put(place);

@@ -1,5 +1,110 @@
-{ "scenarios": [
-  { "component": "swipe-actions", "says": ["today: one action, a long swipe removes the row"], "cases": { "removed": {} }, "do": ["focus Button|Actions for Pea risotto", "swipe Group|Pea risotto by -0.7", "hears action Delete", "gone Button|Actions for Pea risotto"] },
-  { "component": "swipe-actions", "says": ["today: a short swipe, then a tap on the action"], "cases": { "removed": {} }, "do": ["focus Button|Actions for Lentil soup", "swipe Group|Lentil soup by -0.2", "quiet", "tap Group|Lentil soup at 0.88", "hears action Delete"] },
-  { "component": "swipe-actions", "says": ["today: several actions, a long swipe"], "cases": { "trailing-delete": {} }, "do": ["focus Button|Actions for Lunch plans", "swipe Group|Lunch plans by -0.7", "hears action Delete"] }
-] }
+{
+ "scenarios": [
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by -0.7",
+    "hears action Delete"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by -0.3",
+    "quiet",
+    "tap Group|Lunch plans at 0.94",
+    "hears action Delete"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by -0.3",
+    "quiet",
+    "tap Group|Lunch plans at 0.3",
+    "quiet",
+    "tap Group|Lunch plans at 0.96",
+    "hears menu",
+    "keys Escape"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by -0.3",
+    "keys Escape",
+    "quiet",
+    "tap Group|Lunch plans at 0.96",
+    "hears menu",
+    "keys Escape"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "flick Group|Lunch plans by -0.2",
+    "quiet",
+    "tap Group|Lunch plans at 0.94",
+    "hears action Delete"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by 0.7",
+    "quiet",
+    "pan Group|Lunch plans",
+    "quiet"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "named-actions-button": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by 0.7",
+    "hears action Pin",
+    "swipe Group|Lunch plans by -0.7",
+    "quiet"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "removed": {}
+   },
+   "do": [
+    "swipe Group|Pea risotto by -0.7",
+    "hears action Delete",
+    "gone Button|Actions for Pea risotto"
+   ]
+  }
+ ]
+}
