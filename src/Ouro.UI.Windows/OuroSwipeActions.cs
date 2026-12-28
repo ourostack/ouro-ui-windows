@@ -45,9 +45,7 @@ public sealed partial class OuroSwipeActions : Control
     private Pointer? finger;
     // What the finger came down on, which a button in the row holds on to until it lifts.
     private DependencyObject? under;
-    // The action a long swipe chose, run when the finger that swiped lifts.
-    private string? owed;
-    private bool dragging, caught, held, lifted;
+    private bool dragging, caught, lifted;
     private double taken;
     // The spring taking a released row to rest.
     private bool springing, flicked;
@@ -109,7 +107,6 @@ public sealed partial class OuroSwipeActions : Control
             finger = e.Pointer;
             under = e.OriginalSource as DependencyObject;
             lifted = false;
-            owed = null;
             // A row still springing to rest stops under the finger, where it is.
             if (!touched || !springing) return;
             Hold();
@@ -132,11 +129,6 @@ public sealed partial class OuroSwipeActions : Control
         {
             if (e.Pointer.PointerId != finger?.PointerId) return;
             if (dragging ? !lifted && ReferenceEquals(e.OriginalSource, this) : caught) Settle(open);
-            if (!ReferenceEquals(e.OriginalSource, this)) return;
-            held = false;
-            if (owed is not { } action) return;
-            owed = null;
-            if (lifted) Choose(action, FocusState.Pointer);
         }), true);
         // The strips' widths follow the text size.
         OuroUI.Follow(this, Build);
@@ -302,7 +294,7 @@ public sealed partial class OuroSwipeActions : Control
         if (finger is not null)
         {
             for (var node = under; node is not null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node)) (node as UIElement)?.ReleasePointerCapture(finger);
-            held = CapturePointer(finger);
+            CapturePointer(finger);
         }
         e.Handled = true;
     }
@@ -325,10 +317,7 @@ public sealed partial class OuroSwipeActions : Control
         var release = OuroSwipeRules.Release(place, at, ActualWidth, OuroSwipeRules.Opening(side.Natural, ActualWidth), side.Count, taken);
         var primary = side.Primary;
         Settle(release == OuroSwipeRelease.Open ? Math.Sign(place) : 0, at, flick);
-        if (release != OuroSwipeRelease.Run) return;
-        // The drag ends just before the finger lifts. The action waits for the lift, which would otherwise take the focus an action moves when it removes the row.
-        if (held) owed = primary;
-        else Choose(primary, FocusState.Pointer);
+        if (release == OuroSwipeRelease.Run) Choose(primary, FocusState.Pointer);
     }
 
     // A manipulation is told in the window's direction; the row's own runs the other way when it reads from the right.
@@ -379,8 +368,7 @@ public sealed partial class OuroSwipeActions : Control
     // A row taken off the page stops where it is, and comes back closed.
     private void Rest()
     {
-        dragging = held = false;
-        owed = null;
+        dragging = false;
         Hold();
         open = 0;
         Listen(false);
