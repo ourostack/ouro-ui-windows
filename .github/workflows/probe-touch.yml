@@ -36,6 +36,7 @@ jobs:
       - name: Touch
         continue-on-error: true
         run: |
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
           $shots = Start-Job -ArgumentList "$PWD\evidence" { param($to); Add-Type -AssemblyName System.Drawing; $jpg = [System.Drawing.Imaging.ImageFormat]::Jpeg
             for ($i = 0; $i -lt 400; $i++) { $b = New-Object System.Drawing.Bitmap 1000, 740; $g = [System.Drawing.Graphics]::FromImage($b); try { $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$to\s$('{0:000}' -f $i).jpg", $jpg) } catch {}; $g.Dispose(); $b.Dispose(); Start-Sleep -Milliseconds 100 } }
           cmd /c "out\walk\OuroShop.Walk.exe keys out\app\OuroShop.WinUI.exe evidence\touch.json probe\touch.json > evidence\touch.log 2>&1"
