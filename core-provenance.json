@@ -165,6 +165,10 @@
       "from": "dist/hx/components/field.spec.json",
       "sha256": "8a60ae6e2d2fd3dbb08f3823b95c4417a8e990c14e9ccca90fe5718b091676aa"
     },
+    "vendor/core/components/update-surface.spec.json": {
+      "from": "dist/hx/components/update-surface.spec.json",
+      "sha256": "1f295b060a0a80a626bf8274444e5905b37085cd9502f430eac66944b0b54f88"
+    },
     "vendor/core/ouro-composed.mts": {
       "from": "dist/composed/ouro-composed.mts",
       "sha256": "dd2db94bf79421a64f0c12f9865c980dce61ef46d8a7850077ac02a9787ee0cf"
