@@ -1,5 +1,5 @@
 {
-  "version": "0.10.4",
+  "version": "0.11.0",
   "claims": [
     {
       "id": "target.touch",
@@ -27,7 +27,8 @@
         "reaction-bar",
         "message-list",
         "composer",
-        "table"
+        "table",
+        "update-surface"
       ],
       "rule": "On a touch screen, every control a component draws (its button, action, dismiss or close control) can be pressed anywhere in a target at least 44 by 44 points (CSS pixels on web).",
       "why": "A smaller target is missed by people with a tremor or limited dexterity, and by everyone on the move.",
@@ -37,7 +38,7 @@
         "finding": "Targets under 44 by 44 fail WCAG 2.5.5 (level AAA, chosen on purpose above 2.5.8's AA floor of 24) and Apple's HIG minimum (https://developer.apple.com/design/human-interface-guidelines/accessibility#Buttons-and-controls)."
       },
       "checks": {
-        "web": "registry/ouro/components/ouro/button/button.touch.test.tsx measures the Button's box on a coarse pointer, and the Toaster test \"gives the dismiss and action buttons 44px touch targets\". Not yet checked on web: the Sheet's close control and the Alert's dismiss button. The web checks for text-field are not yet listed here. The web checks for segmented-control, checkbox, sync-status, tabs, tab-bar, sidebar are not yet listed here.",
+        "web": "registry/ouro/components/ouro/button/button.touch.test.tsx measures the Button's box on a coarse pointer, and the Toaster test \"gives the dismiss and action buttons 44px touch targets\". The UpdateSurface test \"gives every button a 44px hit area\". Not yet checked on web: the Sheet's close control and the Alert's dismiss button. The web checks for text-field are not yet listed here. The web checks for segmented-control, checkbox, sync-status, tabs, tab-bar, sidebar are not yet listed here.",
         "apple": "TouchTargetTests (Tests/OuroHXTests/ComponentTests.swift) read every button size's and every close control's minimum target; the gallery's ComponentClaimTests.testEveryControlIs44Points measures every button's frame on every component page, and testEveryComponentPagePassesTheAccessibilityAudit runs performAccessibilityAudit, whose hitRegion audit fails a small target. The TextField: TextFieldMetricsTests.aTextFieldIsATouchTarget asserts 44 and 56 points tall, and testEveryControlIs44Points measures its Clear and Show password buttons on the gallery's textfields page. The SegmentedControl, Checkbox and SyncStatus: ChoiceMetricsTests asserts segments 44 points tall on touch and the checkbox row 44 points; testEveryControlIs44Points measures them and the sync line's Retry on the gallery's choices and sync pages.",
         "android": "ouro-ui-android's ClaimsTest (ouro-hx/src/test, Robolectric) measures every Button in the gallery at 48 by 48 dp or more, Android's minimum. Not yet the other components this claim covers; the kit ships Button, Badge, Card and Item."
       },
@@ -70,7 +71,8 @@
         "reaction-bar",
         "message-list",
         "composer",
-        "table"
+        "table",
+        "update-surface"
       ],
       "rule": "Whatever a pointer or a touch does in a component, the keyboard does too, without holding a key or pressing one in time: Tab reaches each control (or the arrow keys do, inside a group that is one tab stop), the platform's keys press and change it, Escape closes what it opened, and a swipe, a drag, a right-click or a hover has a keyboard way to the same result, such as a menu or the arrow keys. Each spec's accessibility.keyboard says which keys do what.",
       "why": "Blind people, and people whose speech input, switch or on-screen keyboard stands in for a keyboard, can do only what the keyboard does, so a control only a pointer reaches is one they can't use at all.",
@@ -80,7 +82,7 @@
         "finding": "WCAG 2.1.1 (level A): \"All functionality of the content is operable through a keyboard interface without requiring specific timings for individual keystrokes\", except where \"the underlying function requires input that depends on the path of the user's movement and not just the endpoints\". Its intent names who relies on it: \"Keyboard emulators include speech input software, sip-and-puff software, on-screen keyboards, scanning software and a variety of assistive technologies and alternate keyboards.\" Windows' guidance says the same (https://learn.microsoft.com/en-us/windows/apps/design/accessibility/keyboard-accessibility): \"Any UI that can be activated by pointer should also be invokable by keyboard.\""
       },
       "checks": {
-        "web": "The Select test \"opens and chooses with the keyboard\", the SwipeActions test \"gives every action to the keyboard through the actions menu, leading first\", the Reorderable tests \"picks a row up with Space, moves it with the arrows, drops it with Space, and announces each step with its position\" and \"opens the menu on Enter, and the keyboard chooses a move from it\", the ConversationList tests \"calls onSelect with the row's id on a click, Enter and Space\", \"moves focus with the arrow keys, Home and End\" and \"opens a row's menu beside it from the row's own Shift+F10 or Menu key, with no context menu event from the browser, and from no other key or row\", the Tabs test \"activates a tab when the arrow keys focus it (automatic activation)\", the SegmentedControl test \"goes to the ends with Home and End, and wraps with the arrow keys\", the SyncStatus test \"reaches Retry from the keyboard and shows a focus ring\", the TextField test \"keeps focus on the toggle when the keyboard presses it\", the Table test \"sorts with Enter and Space and keeps focus on the header, whose layer covers the cell\", the ScrollArea test \"follows the content: a tab stop once it overflows, none again once it fits\" (the Table scrolls inside one), the Toaster test \"reaches and runs the oldest toast's action with F6, then Tab\" and the Sheet test \"closes on Escape from inside it, and from its close button, which shows at its top corner\". Web's test/keyboard-operable.test.tsx, keyboard-operable.more.test.tsx and keyboard-operable.rest.test.tsx press each interactive spec component's keys from its accessibility.keyboard: Checkbox, Switch, SegmentedControl, Tabs, SyncStatus, ReactionBar, Button, Item, Select, Dialog, Sheet, ConfirmDialog, Composer, TextField, TabBar, Sidebar, Table, ConversationList, Reorderable and SwipeActions. The MessageList test \"moves between messages with the arrow keys, Home, End, Page Up and Page Down, with a focus ring\" covers moving through a conversation. Not yet checked on web: that pressing MessageList's Jump to latest button from the keyboard moves focus to the newest message, in ourostack/ouro-ui#6199.",
+        "web": "The Select test \"opens and chooses with the keyboard\", the SwipeActions test \"gives every action to the keyboard through the actions menu, leading first\", the Reorderable tests \"picks a row up with Space, moves it with the arrows, drops it with Space, and announces each step with its position\" and \"opens the menu on Enter, and the keyboard chooses a move from it\", the ConversationList tests \"calls onSelect with the row's id on a click, Enter and Space\", \"moves focus with the arrow keys, Home and End\" and \"opens a row's menu beside it from the row's own Shift+F10 or Menu key, with no context menu event from the browser, and from no other key or row\", the Tabs test \"activates a tab when the arrow keys focus it (automatic activation)\", the SegmentedControl test \"goes to the ends with Home and End, and wraps with the arrow keys\", the SyncStatus test \"reaches Retry from the keyboard and shows a focus ring\", the TextField test \"keeps focus on the toggle when the keyboard presses it\", the Table test \"sorts with Enter and Space and keeps focus on the header, whose layer covers the cell\", the ScrollArea test \"follows the content: a tab stop once it overflows, none again once it fits\" (the Table scrolls inside one), the Toaster test \"reaches and runs the oldest toast's action with F6, then Tab\" and the Sheet test \"closes on Escape from inside it, and from its close button, which shows at its top corner\". Web's test/keyboard-operable.test.tsx, keyboard-operable.more.test.tsx and keyboard-operable.rest.test.tsx press each interactive spec component's keys from its accessibility.keyboard: Checkbox, Switch, SegmentedControl, Tabs, SyncStatus, ReactionBar, Button, Item, Select, Dialog, Sheet, ConfirmDialog, Composer, TextField, TabBar, Sidebar, Table, ConversationList, Reorderable and SwipeActions. The MessageList test \"moves between messages with the arrow keys, Home, End, Page Up and Page Down, with a focus ring\" covers moving through a conversation. Not yet checked on web: UpdateSurface's keys, and that pressing MessageList's Jump to latest button from the keyboard moves focus to the newest message, in ourostack/ouro-ui#6199.",
         "apple": "OuroTabsTests.arrowsSkipDisabledTabsAndWrap, OuroConversationListTests.arrowsStopAtTheEndsAndHomeAndEndJump and OuroComposerTests.returnSendsAndShiftReturnStartsALine (Tests/OuroHXTests) test the rules the arrow keys, Home, End and Return follow. The gallery's ComponentClaimTests.testEscapeClosesTheSheetTheDialogsAndTheSelect (Examples/OuroHXGallery/UITests/KeyboardAndFocusTests.swift) presses Command-period on a hardware keyboard, the key Apple's Human Interface Guidelines give to cancel beside Escape, which XCUITest's own Escape key didn't deliver to the app on iOS 26.5 and 27.2 simulators, and checks that it closes the sheet, the dialog, the confirm dialog without running its action, and the select's list without choosing. Before iOS 27 the select's step may fail without failing the test: on GitHub's macOS 26 runner, iOS 26.5's menu stayed open after every Command-period XCUITest pressed, in every run on iPad and one run in six on iPhone (ourostack/ouro-ui-apple's docs/decisions/2026-12-14-keyboard-and-focus.md, decision 4). Not yet checked on Apple: every spec case's events pressed from a keyboard, with Full Keyboard Access on iOS and on the Mac, in ourostack/ouro-ui-apple#322.",
         "windows": "ouro-ui-windows' tools/claims.mts, on what tools/walk does in Ouro Shop's real window in CI, presses the keys each spec's accessibility.keyboard names (tools/walk/keys.json), and fails when a clause has neither a key press nor a stated reason. The reasons it states: the composer's half-typed word, since the runner has no input method, and what the kit doesn't have, such as controls inside a table's cells. NavTests.Next_and_previous_skip_a_disabled_tab, NavTests.Home_and_End_go_to_the_first_and_last_enabled_tab and ChatTests.Enter_sends_or_adds_a_line_by_the_composers_mode (tests/Ouro.Tests) test the rules the tabs' keys and the composer's Enter follow.",
         "android": "ouro-ui-android's ClaimsTest (ouro-hx/src/test, Robolectric) presses the keys each spec's accessibility.keyboard names on the drawn component. Not yet on a device, nor with an input method that composes text."
@@ -124,7 +126,8 @@
         "message-list",
         "composer",
         "table",
-        "immersive-controls"
+        "immersive-controls",
+        "update-surface"
       ],
       "rule": "Each case in a component's spec lists, in its focusOrder, the stops Tab reaches in the component, in order, and every platform keeps that order, with Shift+Tab going back through it. A platform whose stops differ lists its own for that case in the spec's platforms, says why in its deviations, and keeps that order. The order follows what a screen reader reads, a group the arrow keys move within is one stop, and a hidden control is no stop.",
       "why": "When Tab skips a control or jumps away from where a person is reading, keyboard users can't reach the control or lose their place, and when platforms order the same component differently, what people learn on one fails them on the next.",
@@ -134,7 +137,7 @@
         "finding": "WCAG 2.4.3 (level A): \"focusable components receive focus in an order that preserves meaning and operability\". The ARIA Authoring Practices (https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/) say to \"keep the keyboard tab sequence and the screen reader reading order aligned, logical, and predictable\", and that \"the tab sequence should include only one focusable element of a composite UI component\". The kits order the same component differently today: web's Sheet and Dialog put Close last (ourostack/ouro-ui's registry/ouro/components/ouro/dialog/dialog.tsx renders it after the content and the footer), while Windows' and Android's put it first (ourostack/ouro-ui-windows' src/Ouro.UI.Windows/OuroPanel.cs adds it to the header, above the body; ourostack/ouro-ui-android's ouro-hx/src/main/kotlin/bot/ouro/ui/hx/OuroOverlay.kt draws it after the title, before the content)."
       },
       "checks": {
-        "web": "The Sheet tests \"shows a Close icon button in the top corner without focus, last in the sheet, that closes it\" and \"keeps Tab inside the sheet, wrapping from the last control to the first\", the ConversationList tests \"is one Tab stop, which lands on the open conversation\" and \"keeps the more button out of the tab order and lets Left and Escape hand focus back to the row\", the SegmentedControl test \"selects with the arrow keys, as radio buttons do, and tabs to the checked segment\", the Table test \"makes each linked row one link named by its row header, with one tab stop, covering the row\", the Composer test \"moves focus on with Tab and back with Shift+Tab in plain text, leaving the words as they were\" and the ScrollArea test \"adds no tab stop when the content fits\". Web's test/hx-components.test.tsx and test/hx-overlays.test.tsx press Tab and Shift+Tab through each case's focusOrder, or web's own list where the spec has one (Message and MessageList), for every spec component but ImmersiveControls, forwards and back, and the modal overlays hold focus inside. Not yet checked on web: ImmersiveControls, in ourostack/ouro-ui#6199.",
+        "web": "The Sheet tests \"shows a Close icon button in the top corner without focus, last in the sheet, that closes it\" and \"keeps Tab inside the sheet, wrapping from the last control to the first\", the ConversationList tests \"is one Tab stop, which lands on the open conversation\" and \"keeps the more button out of the tab order and lets Left and Escape hand focus back to the row\", the SegmentedControl test \"selects with the arrow keys, as radio buttons do, and tabs to the checked segment\", the Table test \"makes each linked row one link named by its row header, with one tab stop, covering the row\", the Composer test \"moves focus on with Tab and back with Shift+Tab in plain text, leaving the words as they were\" and the ScrollArea test \"adds no tab stop when the content fits\". Web's test/hx-components.test.tsx and test/hx-overlays.test.tsx press Tab and Shift+Tab through each case's focusOrder, or web's own list where the spec has one (Message and MessageList), for every spec component but ImmersiveControls and UpdateSurface, forwards and back, and the modal overlays hold focus inside. The UpdateSurface tests \"keeps the check button focusable but unavailable while checking\" and \"never takes focus, in either presentation\". Not yet checked on web: ImmersiveControls, in ourostack/ouro-ui#6199, and UpdateSurface's cases.",
         "apple": "The gallery's ComponentClaimTests.testTheSheetAndTheDialogsReadTheirSpecsFocusOrder (Examples/OuroHXGallery/UITests/KeyboardAndFocusTests.swift) reads the VoiceOver stops of the open sheet, dialog and confirm dialog and of the password text field, in the order theme.same-tree's reading numbers them, and checks that each is its case's focusOrder, with Close last. ComponentClaimTests.testTabAndShiftTabWalkTheFieldsInReadingOrder presses Tab through the text fields page's inputs, the only controls iOS's Tab reaches without Full Keyboard Access, and Shift+Tab back, and checks that both follow the reading order. It skips on an iPad before iOS 27, where iPadOS 26.5 simulators moved focus on XCUITest's Tab unreliably (ourostack/ouro-ui-apple's docs/decisions/2026-12-14-keyboard-and-focus.md, decision 4). Not yet checked on Apple: Tab and Shift+Tab through every spec case's focusOrder, with Full Keyboard Access on iOS and on the Mac, in ourostack/ouro-ui-apple#322.",
         "windows": "ouro-ui-windows' tools/claims.mts, on what tools/walk does in Ouro Shop's real window in CI, goes through every spec case's focusOrder with Tab and back with Shift+Tab, and checks it against reading order.",
         "android": "ouro-ui-android's ClaimsTest (ouro-hx/src/test, Robolectric) goes through every spec case's focusOrder with Tab and back with Shift+Tab. Not yet on a device."
@@ -188,7 +191,8 @@
         "switch",
         "swipe-actions",
         "reorderable",
-        "immersive-controls"
+        "immersive-controls",
+        "update-surface"
       ],
       "rule": "With Reduce Motion on, a component animates no movement: no slide, scale, spring or bounce. What would move crossfades instead, over `ouro.duration.base`, and a press does not scale. A drag may still follow the finger, since the person is moving it.",
       "why": "Movement across the screen can make people with vestibular disorders dizzy or sick.",
@@ -243,7 +247,8 @@
         "reaction-bar",
         "message-list",
         "composer",
-        "table"
+        "table",
+        "update-surface"
       ],
       "rule": "Every control has a name a screen reader speaks and the role it plays (button, heading); a component's title is a heading; decorative icons are hidden from the screen reader.",
       "why": "A control without a name is announced as \"button\" or skipped, so a blind person cannot tell what it does.",
@@ -253,7 +258,7 @@
         "finding": "WCAG 4.1.2. Apple: https://developer.apple.com/documentation/accessibility/supporting-voiceover-in-your-app."
       },
       "checks": {
-        "web": "The Empty test \"renders the title as an <h3>, the description, the icon and the action\", the Alert test \"shows a dismiss button with onDismiss, named by dismissLabel\" and the Sheet test \"shows a Close icon button in the top corner without focus, last in the sheet, that closes it\" query by role and name; the axe lane checks names. Not yet checked on web: the Badge, the Card and the Item. The web checks for text-field, avatar, page-header, skeleton, spinner, progress are not yet listed here. The web checks for separator, description-list, segmented-control, checkbox, sync-status, tabs, tab-bar, sidebar are not yet listed here.",
+        "web": "The Empty test \"renders the title as an <h3>, the description, the icon and the action\", the Alert test \"shows a dismiss button with onDismiss, named by dismissLabel\" and the Sheet test \"shows a Close icon button in the top corner without focus, last in the sheet, that closes it\" query by role and name; the axe lane checks names. The UpdateSurface test \"names each of the nine states with Swift's label and says it in one line\". Not yet checked on web: the Badge, the Card and the Item. The web checks for text-field, avatar, page-header, skeleton, spinner, progress are not yet listed here. The web checks for separator, description-list, segmented-control, checkbox, sync-status, tabs, tab-bar, sidebar are not yet listed here.",
         "apple": "The gallery's ComponentClaimTests.testVoiceOverLabels finds each control by its VoiceOver label as a button, each title as text, and no decorative icon; testEveryComponentPagePassesTheAccessibilityAudit runs performAccessibilityAudit's sufficientElementDescription and trait audits on every page. The Badge: testVoiceOverLabels reads a recipe row on the gallery's badges page as one element that says its badges' words and not their decorative icons, and finds no badge as a button. The Card: testVoiceOverLabels reads the cards page's titles and description as text and its action as a button. The Item: testVoiceOverLabels reads a pressable row on the items page as one button named by its title and description, its action as its own button, and no decorative icon. The TextField, Avatar, PageHeader, Skeleton, Spinner and Progress: testVoiceOverLabels finds each on its gallery page by its spoken name (a field by its label and never its placeholder, the header's title and its actions, the spinner by its label); AvatarMetricsTests.anAvatarIsNamedByItsPerson, TextFieldMetricsTests.theHintReadsTheErrorThenTheDescription and LoadingMetricsTests.aBarSaysHowFarAlong assert the rest. The Separator, DescriptionList, SegmentedControl, Checkbox and SyncStatus: testVoiceOverLabels finds each on its gallery page by its spoken name (a separator's label as text, each pair as its term then its details, each segment by its word, the checkbox by its label with its value, the sync line by its words); DisplayMetricsTests, ChoiceMetricsTests and SyncStatusTests assert the rest.",
         "android": "ouro-ui-android's ClaimsTest reads the Compose semantics tree TalkBack and agents read: each Button, Badge, Card and Item is named and typed as its spec's accessibility.android says. Not yet the other components this claim covers."
       },
@@ -298,7 +303,8 @@
         "reaction-bar",
         "message-list",
         "composer",
-        "table"
+        "table",
+        "update-surface"
       ],
       "rule": "Every name a screen reader speaks for a control, a picture or an option is one line, holds at least one letter or number, includes the words the control shows in their order, and never holds a machine id. Where the language allows, a kit can't build a control without a name.",
       "why": "A name is a few words a person hears and says. Symbols alone give voice control nothing to say, a name that runs over lines is no longer a few words, an id can't be read or said, and when the name leaves out the words on the control a person using voice control says what they see and nothing happens.",
@@ -349,7 +355,8 @@
         "reaction-bar",
         "message-list",
         "composer",
-        "table"
+        "table",
+        "update-surface"
       ],
       "rule": "At the largest text size the platform offers (Apple's accessibility sizes, 200% text on web), titles, messages and action labels wrap onto more lines; none is truncated or clipped.",
       "why": "People who need large text lose the words that tell them what an action does when a label is cut off.",
@@ -401,7 +408,8 @@
         "reaction-bar",
         "message-list",
         "composer",
-        "table"
+        "table",
+        "update-surface"
       ],
       "rule": "Text and icons that carry meaning reach 4.5:1 against what is behind them in every theme, light and dark, and 7:1 when the platform's increased-contrast setting is on.",
       "why": "Low-contrast text cannot be read by people with low vision, or by anyone in sunlight.",
@@ -424,9 +432,10 @@
         "alert",
         "toast",
         "sync-status",
-        "message-list"
+        "message-list",
+        "update-surface"
       ],
-      "rule": "A banner or toast is announced once when it appears. A destructive banner or toast interrupts what the screen reader is saying, and so does a warning banner; the others, warning toasts included, wait their turn. A message list announces each new message from someone else once, politely, and never the history it opens with or the person's own messages.",
+      "rule": "A banner or toast is announced once when it appears. A destructive banner or toast interrupts what the screen reader is saying, and so does a warning banner; the others, warning toasts included, wait their turn. A message list announces each new message from someone else once, politely, and never the history it opens with or the person's own messages. An update surface announces a change of state once, politely, and never the state it opens with.",
       "why": "A message that is never announced is never heard, and one that always interrupts trains people to ignore it.",
       "evidence": {
         "basis": "principle",
@@ -434,7 +443,7 @@
         "finding": "WCAG 4.1.3 asks for status messages a screen reader announces without moving focus."
       },
       "checks": {
-        "web": "The Alert test \"uses role=%s for a %s alert\" (alert.test.tsx, an it.each: destructive and warning give role=alert, the rest role=status) and the Toaster test \"is announced once, its message and description only: politely, and a destructive toast assertively (Review Focus 5)\". Not yet checked on web: that a warning toast waits its turn. The web checks for sync-status are not yet listed here.",
+        "web": "The Alert test \"uses role=%s for a %s alert\" (alert.test.tsx, an it.each: destructive and warning give role=alert, the rest role=status) and the Toaster test \"is announced once, its message and description only: politely, and a destructive toast assertively (Review Focus 5)\". The UpdateSurface test \"announces a change of state politely, and nothing on the first render\". Not yet checked on web: that a warning toast waits its turn. The web checks for sync-status are not yet listed here.",
         "apple": "AnnouncementTests (Tests/OuroHXTests/ComponentTests.swift) read each tone's announcement priority for a banner and for a toast. The SyncStatus: SyncStatusTests asserts a problem is spoken when it starts and saved when one clears, and nothing else (OuroSyncStatusMetrics.announcement), posted politely."
       },
       "fix": "Announce on appear with the tone's priority for that component: role=alert or role=status on web, AccessibilityNotification.Announcement with a priority on Apple."
@@ -538,7 +547,8 @@
         "message-list",
         "composer",
         "table",
-        "immersive-controls"
+        "immersive-controls",
+        "update-surface"
       ],
       "rule": "In every theme, in light and in dark, and with increased contrast, each spec case reads the same accessibility tree: the same roles, names, states, actions and focus order, node for node. A theme, the colour scheme and the contrast setting change only how a component looks.",
       "why": "People who use a screen reader, voice control or a switch find a control by what it is and what it's called, and so do agents. When a theme renames a control, drops one, adds one or moves one in the focus order, a person who turned on dark mode at night or increased contrast to see better meets a different screen, and an agent that finds controls by role and name no longer finds them.",
