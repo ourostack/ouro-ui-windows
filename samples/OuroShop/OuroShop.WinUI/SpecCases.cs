@@ -239,14 +239,18 @@ internal sealed class SpecCases
         // Three actions wider than the row, which keeps part of itself in view.
         Extra("swipe-actions", "crowded", Swipe("crowded", new() { Label = "Lunch plans", Trailing = "Delete, Archive, Remind me later", Tone = OuroTone.Destructive, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Content = Pressed("crowded") }));
         Extra("swipe-actions", "right-to-left", Swipe("right-to-left", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, FlowDirection = FlowDirection.RightToLeft, Content = Slot("content", "Lunch plans") }));
-        var gone = new StackPanel();
-        foreach (var name in new[] { "Lentil soup", "Pea risotto", "Plum tart" })
+        // One set of rows for the keyboard to remove from, and one for a finger.
+        foreach (var id in new[] { "removed", "swiped-away" })
         {
-            var row = Swipe("removed", new() { Label = name, Trailing = "Delete", Tone = OuroTone.Destructive, Content = Text(name) });
-            row.ActionInvoked += (_, _) => gone.Children.Remove(row);
-            gone.Children.Add(row);
+            var gone = new StackPanel();
+            foreach (var name in new[] { "Lentil soup", "Pea risotto", "Plum tart" })
+            {
+                var row = Swipe(id, new() { Label = name, Trailing = "Delete", Tone = OuroTone.Destructive, Content = Text(name) });
+                row.ActionInvoked += (_, _) => gone.Children.Remove(row);
+                gone.Children.Add(row);
+            }
+            Extra("swipe-actions", id, gone);
         }
-        Extra("swipe-actions", "removed", gone);
         OuroReorderableRow Step(string name) => new(name, name, Text(name));
         OuroReorderable Order(string id, OuroReorderable r)
         {
