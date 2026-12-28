@@ -1,4 +1,4 @@
-// The page the keyboard and same-tree checks read (--page cases): every case of every component spec in vendor/core/components, in
+// The page the keyboard and same-tree checks read (--page cases): every case of the spec of every component the kit ships, in
 // core's own words, one under another. Each case sits in a group with the automation id case.<component>.<case>; a dialog, a sheet or a
 // confirm dialog opens from its button, open.<component>.<case>, and carries the id itself. A slot the spec's focusOrder lists holds a button
 // with the id slot.<slot>. The line at the top, case.events, says every event a control raised, so a check hears what the app hears; it is
