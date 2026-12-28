@@ -17,7 +17,7 @@ namespace Ouro.UI.Windows;
 public sealed partial class OuroSheet : OuroPanel
 {
     private readonly TranslateTransform drag = new();
-    private uint? pointer;
+    private Pointer? pointer;
     private Point start;
     private OuroSheetSide dragSide;
     private readonly List<ScrollViewer> scrollers = [];
@@ -34,6 +34,7 @@ public sealed partial class OuroSheet : OuroPanel
         Frame.AddHandler(PointerCanceledEvent, new PointerEventHandler(DragCanceled), true);
         Frame.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(DragCanceled), true);
         Unloaded += (_, _) => ResetDrag();
+        Closed += (_, _) => ResetDrag();
     }
 
     public static readonly DependencyProperty SideProperty = DependencyProperty.Register(nameof(Side), typeof(OuroSheetSide), typeof(OuroSheet), new PropertyMetadata(OuroSheetSide.Bottom, (d, _) => ((OuroSheet)d).Refresh()));
@@ -60,9 +61,12 @@ public sealed partial class OuroSheet : OuroPanel
     private void DragStarted(object sender, PointerRoutedEventArgs e)
     {
         if (e.Pointer.PointerDeviceType != PointerDeviceType.Touch) return;
-        if (pointer is not null)
+        if (pointer is { } first)
         {
+            var scroll = held is not null;
             ResetDrag();
+            // Two fingers are the scroller's, to zoom, so it gets the first one back.
+            if (scroll) TryStartDirectManipulation(first);
             return;
         }
         if (e.Handled) return;
@@ -81,7 +85,7 @@ public sealed partial class OuroSheet : OuroPanel
             if (held is null) return;
             held.ManipulationMode = ManipulationModes.None;
         }
-        pointer = e.Pointer.PointerId;
+        pointer = e.Pointer;
         start = e.GetCurrentPoint(this).Position;
     }
 
@@ -90,14 +94,16 @@ public sealed partial class OuroSheet : OuroPanel
     {
         ButtonBase or RangeBase or Thumb or SwipeControl or ScrollView or OuroSwipeActions or RichTextBlock => true,
         Control { IsTabStop: true, IsEnabled: true } => true,
-        TextBlock text when text.IsTextSelectionEnabled || text.Inlines.Any(i => i is Hyperlink) => true,
+        TextBlock text when text.IsTextSelectionEnabled || text.Inlines.Any(HasLink) => true,
         UIElement element => element.CanDrag || element.ManipulationMode != ManipulationModes.System,
         _ => false,
     };
 
+    private static bool HasLink(Inline inline) => inline is Hyperlink || inline is Span span && span.Inlines.Any(HasLink);
+
     private void DragMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (pointer != e.Pointer.PointerId) return;
+        if (pointer?.PointerId != e.Pointer.PointerId) return;
         if (Side != dragSide) { ResetDrag(); return; }
         var point = e.GetCurrentPoint(this).Position;
         if (!dragging)
@@ -121,7 +127,7 @@ public sealed partial class OuroSheet : OuroPanel
 
     private void DragEnded(object sender, PointerRoutedEventArgs e)
     {
-        if (pointer != e.Pointer.PointerId) return;
+        if (pointer?.PointerId != e.Pointer.PointerId) return;
         var point = e.GetCurrentPoint(this).Position;
         var extent = dragSide is OuroSheetSide.Top or OuroSheetSide.Bottom ? ActualHeight : ActualWidth;
         var dismiss = dragging && Side == dragSide && OuroPanelRules.SheetDragDismisses(dragSide, point.X - start.X, point.Y - start.Y, extent);
@@ -131,13 +137,13 @@ public sealed partial class OuroSheet : OuroPanel
 
     private void DragCanceled(object sender, PointerRoutedEventArgs e)
     {
-        if (pointer == e.Pointer.PointerId) ResetDrag();
+        if (pointer?.PointerId == e.Pointer.PointerId) ResetDrag();
     }
 
     // A finger that leaves before it is a drag isn't captured, so its release never arrives here.
     private void DragLeft(object sender, PointerRoutedEventArgs e)
     {
-        if (pointer != e.Pointer.PointerId || dragging) return;
+        if (pointer?.PointerId != e.Pointer.PointerId || dragging) return;
         var point = e.GetCurrentPoint(Frame).Position;
         if (point.X < 0 || point.Y < 0 || point.X >= Frame.ActualWidth || point.Y >= Frame.ActualHeight) ResetDrag();
     }
