@@ -74,7 +74,7 @@ try {
     { name: "Herb salad", position: "2 of 2", spoken: "" },
   ];
   // One pass of Tab through the page; a case passes when any phrase NVDA spoke contains its text, in any order.
-  for (let i = 0; i < 40 && !(cases.every((c) => heard.some((p) => p.includes(c.expect)) && rows.every((r) => r.spoken)); i++) {
+  for (let i = 0; i < 40 && !(cases.every((c) => heard.some((p) => p.includes(c.expect))) && rows.every((r) => r.spoken)); i++) {
     const spoken = await press("Tab");
     heard.push(...spoken);
     for (const row of rows)
