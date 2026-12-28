@@ -27,9 +27,9 @@ One catalog serves both: generate it from your actions with core's `ouro-a2ui-ca
 var catalog = OuroComposedCatalog.Load(JsonNode.Parse(File.ReadAllText("catalog.json")));
 var surface = new OuroComposedSurface
 {
-    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person" }),
+    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person", Origin = press.Origin }),
     // A card that came as A2UI sends each press as A2UI's action message instead.
-    OnA2UIAction = (message, _) => runtime.InvokeAsync(new OuroCall(message["action"]!["name"]!.GetValue<string>(), (JsonObject)message["action"]!["context"]!.DeepClone(), OuroDoor.Person) { Caller = "person" }),
+    OnA2UIAction = (message, _) => runtime.InvokeAsync(new OuroCall(message["action"]!["name"]!.GetValue<string>(), (JsonObject)message["action"]!["context"]!.DeepClone(), OuroDoor.Person) { Caller = "person", Origin = OuroA2UI.PressOrigin(message) }),
     OnHandoff = handoff => OpenScreenFor(handoff.Action),
 };
 if (OuroA2UI.TryReadToolResult(toolResult, out var messages))
@@ -96,7 +96,7 @@ Windows draws Ouro's composed tree natively, as web and Apple do: the interface 
 var catalog = OuroComposedCatalog.Load(JsonNode.Parse(File.ReadAllText("catalog.json")));
 var surface = new OuroComposedSurface
 {
-    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person" }),
+    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person", Origin = press.Origin }),
     OnHandoff = handoff => OpenScreenFor(handoff.Action),
 };
 var problems = surface.Show(catalog, OuroComposedResult.From(toolResult)!);   // empty, or why nothing was drawn
@@ -104,6 +104,7 @@ var problems = surface.Show(catalog, OuroComposedResult.From(toolResult)!);   //
 
 - Read and write buttons press at once.
 - A consequential button opens a dialog with each prepared value under its label, and the id beside a name. Only an id field shows a name; every other row shows exactly what will be sent, and the surface refuses a tree whose sheet doesn't, or whose button carries an input the catalog doesn't declare. It presses only when the person confirms; Cancel is the default.
+- A press carries its origin for the audit; for a confirmed action it is the press that confirmed. It is a hint, never proof of who acted.
 - A person-only button calls `OnHandoff` and never presses.
 - Fields (TextField, Checkbox, Select) start from the tree's data model and write the person's answers back. A button input bound to a field (`{"@path": "/x"}`) sends what they entered.
 - Every component is drawn with Ouro HX's look and follows light, dark, a contrast theme, the text size and the animation setting. TextField, Checkbox, Separator, DescriptionList, Card, Badge and Button are the kit's own controls. Heading, Text, Image, List, Alert, Stack and Select are drawn in the surface from core's tokens. UI Automation reads headings with their level, images by their description and lists as lists.
@@ -145,7 +146,7 @@ CI runs on the free `windows-latest` runner (`.github/workflows/ci.yml`):
 - A name is checked when the control is on screen, not by the compiler: XAML can't make a property required. In a debug build of your app, or with `OuroUI.ChecksNames = true`, a control with no name, or one a person couldn't say, throws and says what to fix.
 - TextField: `IsMultiline` (several lines) and the `Number` type are Windows' own, for the composed tree's fields.
 - Switch: a Button with the Toggle pattern, as WinUI's ToggleSwitch is. Its thumb stretches while pressed, never with Windows animations off. Select: a WinUI ComboBox, so its list opens as a flyout and its options are 44 epx tall. Field: names any control that has no label of its own, through LabeledBy and help text. Checkbox: mixed is WinUI's `IsChecked = null`. Separator: the default tone, Secondary, draws the border colour; another tone colours the line and its label.
-- Button: `PressOrigin` says in a Click handler whether the press came by keyboard, pointer or assistive technology. It is a hint, never proof of a person: any program that drives UI Automation reads as assistive technology.
+- Button: `PressOrigin` says in a Click handler whether the press came by keyboard, pointer or assistive technology. It is a hint, never proof of a person: any program that drives UI Automation reads as assistive technology, and so does a `KeyboardAccelerator` on the button, which [WinUI presses through UI Automation](https://learn.microsoft.com/windows/apps/develop/input/keyboard-accelerators).
 - DescriptionList: details are words, not views.
 - Tabs: a templated control that follows WinUI's TabView and Pivot semantics (a Tab of TabItems), with no close or add buttons. Every tab is at least 44 epx tall, not the spec's 36 for a mouse, because the claim check runs with a mouse and holds every control to 44.
 - TabBar: a bottom bar is a phone pattern, so on a desktop use a sidebar; the bar is a List of ListItems with SelectionItem, as the spec says. Its items are at least 64 epx tall, and the accessory is a 48 epx circle.

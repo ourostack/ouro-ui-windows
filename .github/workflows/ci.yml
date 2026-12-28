@@ -272,6 +272,7 @@ jobs:
           & $pages noanim
           & tools/a11y.ps1 -Animations on -TextScale 225 -Contrast off
           & $pages text225 -Shots
+          & tools/composed.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\composed-short.json" -Screenshot "$env:EV\composed-short.png" -Short
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
           & $pages contrast -Shots
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off

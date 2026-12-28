@@ -40,7 +40,7 @@ public sealed record OuroComposedHandoff(string Action, string How);
 /// <code>
 /// var surface = new OuroComposedSurface
 /// {
-///     OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person" }),
+///     OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person", Origin = press.Origin }),
 ///     OnHandoff = handoff => Navigate(handoff.Action),
 /// };
 /// var problems = surface.Show(catalog, OuroComposedResult.From(toolResult)!);
@@ -58,6 +58,7 @@ public sealed partial class OuroComposedSurface : UserControl
     private JsonNode? sent;
     private HashSet<string> edited = [];
     private bool confirming;
+    private TaskCompletionSource? leaving;
     private (string Surface, int Created)? origin;
 
     public OuroComposedSurface()
@@ -493,11 +494,12 @@ public sealed partial class OuroComposedSurface : UserControl
                 // The press sends exactly what the sheet showed, and nothing if the app drew another tree meanwhile.
                 var shown = Tree;
                 var resolved = OuroComposed.ResolveButton(n, Data);
-                if (!await Confirm(resolved) || !ReferenceEquals(shown, Tree)) return;
-                await Run(OuroComposed.PersonPress(resolved, true), n, button);
+                var origin = await Confirm(resolved);
+                if (origin is null || !ReferenceEquals(shown, Tree)) return;
+                await Run(OuroComposed.PersonPress(resolved, true, null, origin), n, button);
                 return;
             default:
-                await Run(OuroComposed.PersonPress(n, false, Data), n, button);
+                await Run(OuroComposed.PersonPress(n, false, Data, button.PressOrigin), n, button);
                 return;
         }
     }
@@ -521,11 +523,13 @@ public sealed partial class OuroComposedSurface : UserControl
 
     /// <summary>
     /// The confirm sheet: the action's label as the title, its description, and each prepared value under its label with
-    /// the id beside a name. Cancel is the default button, so Enter never agrees by accident.
+    /// the id beside a name. Focus starts on Cancel, so Enter never agrees by accident.
     /// </summary>
-    private async Task<bool> Confirm(OuroComposedNode resolved)
+    private async Task<OuroPressOrigin?> Confirm(OuroComposedNode resolved)
     {
-        if (confirming || XamlRoot is null) return false;
+        // WinUI shows one ContentDialog at a time. A press while the last sheet fades out opens this one once it has gone.
+        if (leaving is { } last) await last.Task;
+        if (confirming || XamlRoot is null) return null;
         var sheet = resolved.Props["confirm"] as JsonObject;
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock { Text = OuroComposed.AsText(sheet?["description"]), TextWrapping = TextWrapping.Wrap });
@@ -536,23 +540,59 @@ public sealed partial class OuroComposedSurface : UserControl
             AutomationProperties.SetAutomationId(line, $"confirm.row.{i++}");
             body.Children.Add(line);
         }
-        var dialog = new ContentDialog
+        // The kit's buttons rather than the ContentDialog's own, which can't say how a press arrived. They are laid out as OuroConfirmDialog's are.
+        var stacked = OuroUI.TextScale >= OuroUI.StackAtTextScale;
+        var cancel = new OuroButton { Label = "Cancel", Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var confirm = new OuroButton { Label = resolved.Text("label"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(cancel, "composed.cancel");
+        AutomationProperties.SetAutomationId(confirm, "composed.confirm");
+        var buttons = new StackPanel
         {
-            XamlRoot = XamlRoot,
-            Title = $"{OuroComposed.AsText(sheet?["title"])}?",
-            Content = body,
-            PrimaryButtonText = resolved.Text("label"),
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
+            Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal,
+            HorizontalAlignment = stacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Right,
+            Spacing = 8,
+            Children = { cancel, confirm },
+        };
+        // The buttons take their height first and what it sends scrolls in the rest: a ContentDialog cuts off content taller than the window.
+        var title = $"{OuroComposed.AsText(sheet?["title"])}?";
+        var words = new ScrollViewer { Content = body, IsTabStop = false, UseSystemFocusVisuals = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        AutomationProperties.SetAutomationId(words, "composed.words");
+        AutomationProperties.SetName(words, title);
+        // The arrow and page keys scroll it once focus is on it, so it is a tab stop while there is more than fits.
+        void Overflow(object sender, SizeChangedEventArgs e) => DispatcherQueue.TryEnqueue(() => words.IsTabStop = words.ScrollableHeight > 1);
+        words.SizeChanged += Overflow;
+        body.SizeChanged += Overflow;
+        var content = new Grid
+        {
+            RowSpacing = 24,
+            RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }, new RowDefinition { Height = GridLength.Auto } },
+            Children = { words, buttons },
+        };
+        Grid.SetRow(buttons, 1);
+        var dialog = new ContentDialog { XamlRoot = XamlRoot, Title = title, Content = content };
+        OuroPressOrigin? origin = null;
+        dialog.Opened += (_, _) => cancel.Focus(FocusState.Programmatic);
+        dialog.Closing += (_, _) => leaving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        cancel.Click += (_, _) => dialog.Hide();
+        confirm.Click += (_, _) =>
+        {
+            // UI Automation can still reach the button while a cancelled sheet fades out.
+            if (leaving is not null) return;
+            origin = confirm.PressOrigin;
+            dialog.Hide();
         };
         confirming = true;
         try
         {
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            await dialog.ShowAsync();
+            return origin;
         }
         finally
         {
             confirming = false;
+            var gone = leaving;
+            leaving = null;
+            gone?.SetResult();
         }
     }
 }

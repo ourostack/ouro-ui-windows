@@ -51,6 +51,9 @@ public sealed record OuroCall(string ActionId, JsonObject Input, OuroDoor Door)
 
     /// <summary>A key the caller sends again when it retries this exact call. The input's own <c>idempotencyKey</c> counts too.</summary>
     public string? IdempotencyKey { get; init; }
+
+    /// <summary>How the person's press arrived, when known. This is a hint, not proof of who acted.</summary>
+    public OuroPressOrigin? Origin { get; init; }
 }
 
 /// <summary>The app's one handler: runs a declared action and returns its output.</summary>
@@ -66,7 +69,11 @@ public delegate Task<OuroPersonCheckResult> OuroPersonCheck(OuroActionInfo actio
 public sealed record OuroPersonCheckResult(bool Verified, string? Why = null);
 
 /// <summary>One call, as the audit records it. No input values are recorded, only their names.</summary>
-public sealed record OuroAuditEntry(DateTimeOffset At, string Action, OuroDoor Door, string? Caller, string? IdempotencyKey, OuroOutcomeState State, string? Code, bool Replayed, IReadOnlyList<string> InputNames);
+public sealed record OuroAuditEntry(DateTimeOffset At, string Action, OuroDoor Door, string? Caller, string? IdempotencyKey, OuroOutcomeState State, string? Code, bool Replayed, IReadOnlyList<string> InputNames)
+{
+    /// <summary>How the person's press arrived, when known; null for an agent door.</summary>
+    public OuroPressOrigin? Origin { get; init; }
+}
 
 /// <summary>Where the audit goes.</summary>
 public interface IOuroAudit
@@ -100,6 +107,7 @@ public sealed class OuroJsonlAudit(string path) : IOuroAudit
             ["at"] = e.At.ToString("O"),
             ["action"] = e.Action,
             ["door"] = e.Door.ToString(),
+            ["origin"] = e.Origin is { } origin ? OuroComposed.OriginName(origin) : null,
             ["caller"] = e.Caller,
             ["idempotencyKey"] = e.IdempotencyKey,
             ["state"] = e.State.ToString(),
@@ -150,7 +158,11 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         var key = call.IdempotencyKey ?? (call.Input["idempotencyKey"] is JsonValue k && k.TryGetValue<string>(out var s) ? s : null);
         OuroOutcome outcome;
         var replayed = false;
-        if (action is null)
+        if (call.Origin is { } origin && (call.Door != OuroDoor.Person || !Enum.IsDefined(origin)))
+        {
+            outcome = Problem(OuroOutcomeState.Invalid, call.ActionId, "invalid-origin", $"{call.ActionId}: only a person's press has an origin, and it must be pointer, keyboard or assistive-technology. Fix: use a valid origin for a person's press, or leave it out.");
+        }
+        else if (action is null)
         {
             outcome = Problem(OuroOutcomeState.Invalid, call.ActionId, "unknown-action", $"{call.ActionId}: no action has this id. Fix: call one of {string.Join(", ", Catalog.Actions.Where(a => call.Door == OuroDoor.Person || a.AgentsMayCall).Select(a => a.Id))}.");
         }
@@ -158,7 +170,10 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         {
             (outcome, replayed) = await RunAsync(action, call, key, cancellation).ConfigureAwait(false);
         }
-        Audit.Record(new OuroAuditEntry(Now(), call.ActionId, call.Door, call.Caller, key, outcome.State, outcome.Code, replayed, call.Input.Select(p => p.Key).ToArray()));
+        Audit.Record(new OuroAuditEntry(Now(), call.ActionId, call.Door, call.Caller, key, outcome.State, outcome.Code, replayed, call.Input.Select(p => p.Key).ToArray())
+        {
+            Origin = call.Door == OuroDoor.Person && call.Origin is { } pressOrigin && Enum.IsDefined(pressOrigin) ? pressOrigin : null,
+        });
         return replayed ? outcome with { Replayed = true } : outcome;
     }
 

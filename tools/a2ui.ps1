@@ -25,7 +25,8 @@ function Wait-Status([string]$Before) {
   return (Get-Status)
 }
 function Add-Step([string]$Name) {
-  $step = [ordered]@{ step = $Name; status = (Get-Status); data = (Find-Id "composed.data").Current.Name; auditLines = (Get-AuditLines) }
+  $origin = if (Test-Path $audit) { (Get-Content $audit -Tail 1 | ConvertFrom-Json).origin } else { $null }
+  $step = [ordered]@{ step = $Name; status = (Get-Status); data = (Find-Id "composed.data").Current.Name; auditLines = (Get-AuditLines); origin = $origin }
   [void]$steps.Add($step)
   Write-Host "a2ui: $Name -> $($step.status)"
 }
@@ -46,9 +47,9 @@ Add-Step "run"
 
 $before = Get-Status
 Invoke-OuroButton (Find-Id "composed.share")
-[void](Find-Id "PrimaryButton")
+[void](Find-Id "composed.confirm")
 Start-Sleep -Milliseconds 600
-Invoke-OuroButton (Find-Id "PrimaryButton")
+Invoke-OuroButton (Find-Id "composed.confirm")
 [void](Wait-Status $before)
 Add-Step "confirmed"
 

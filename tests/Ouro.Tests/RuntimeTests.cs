@@ -118,6 +118,51 @@ public class RuntimeTests
     }
 
     [Fact]
+    public async Task Origins_record_the_same_call_without_reaching_the_handler_and_agent_origins_are_invalid()
+    {
+        var audit = new OuroMemoryAudit();
+        var inputs = new List<string>();
+        var runtime = new OuroActionRuntime(OuroActions.Catalog, (action, input, _) =>
+        {
+            inputs.Add($"{action.Id}:{OuroJson.Write(input)}");
+            return Task.FromResult(new JsonObject());
+        }, audit);
+        var call = Call("add_shopping_list_item", """{"name":"eggs"}""", OuroDoor.Person);
+        var origins = new[] { OuroPressOrigin.Pointer, OuroPressOrigin.Keyboard, OuroPressOrigin.AssistiveTechnology };
+        foreach (var origin in origins)
+            Assert.Equal(OuroOutcomeState.Done, (await runtime.InvokeAsync(call with { Origin = origin })).State);
+        Assert.All(inputs, input => Assert.Equal(inputs[0], input));
+        Assert.Equal(3, inputs.Count);
+        Assert.Equal(origins.Select(o => (OuroPressOrigin?)o), audit.Entries.Select(e => e.Origin));
+        foreach (var door in new[] { OuroDoor.Mcp, OuroDoor.AppAction })
+        {
+            Assert.Equal("invalid-origin", (await runtime.InvokeAsync(call with { Door = door, Origin = OuroPressOrigin.Pointer })).Code);
+            Assert.Null(audit.Entries.Last().Origin);
+        }
+        Assert.Equal("invalid-origin", (await runtime.InvokeAsync(call with { Origin = (OuroPressOrigin)99 })).Code);
+        Assert.Null(audit.Entries.Last().Origin);
+        Assert.Equal(3, inputs.Count);
+    }
+
+    [Fact]
+    public async Task Jsonl_audit_writes_core_origin_names_and_null_for_agent_calls()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ouro-audit-{Guid.NewGuid():N}.jsonl");
+        try
+        {
+            var runtime = new OuroActionRuntime(OuroActions.Catalog, (_, _, _) => Task.FromResult(new JsonObject()), new OuroJsonlAudit(path));
+            var call = Call("add_shopping_list_item", """{"name":"eggs"}""", OuroDoor.Person);
+            foreach (var origin in new[] { OuroPressOrigin.Pointer, OuroPressOrigin.Keyboard, OuroPressOrigin.AssistiveTechnology })
+                await runtime.InvokeAsync(call with { Origin = origin });
+            await runtime.InvokeAsync(call with { Door = OuroDoor.Mcp });
+            var lines = File.ReadAllLines(path).Select(line => JsonNode.Parse(line)!.AsObject()).ToArray();
+            Assert.Equal(new[] { "pointer", "keyboard", "assistive-technology", null }, lines.Select(line => (string?)line["origin"]));
+            Assert.All(lines, line => Assert.DoesNotContain("eggs", line.ToJsonString()));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public async Task A_cancelled_call_says_so_and_a_throwing_handler_fails_without_throwing()
     {
         var runtime = new OuroActionRuntime(OuroActions.Catalog, async (_, _, ct) => { await Task.Delay(1000, ct); return new JsonObject(); });
