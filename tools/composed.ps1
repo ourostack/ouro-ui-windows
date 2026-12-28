@@ -3,7 +3,7 @@
 # hands off. Then the agent updates the card while the person has typed, sends an update the card can't take, and sends
 # the good one again. After each step it records the status line, the data model the page shows, the audit's length (one line per
 # call the runtime saw) and, for the confirm, the dialog. tools/composed.mts judges the record.
-# With -Short it only opens the confirm in a window 480 pixels tall, records whether its buttons are inside the window, and
+# With -Short it only opens the confirm in a window 400 pixels tall, records whether its buttons are inside the window, and
 # goes back from Cancel with Shift+Tab to scroll what it sends with the End key.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot, [switch]$Short)
 $ErrorActionPreference = "Stop"
@@ -62,9 +62,31 @@ function Press-Key([string]$Id) {
   if (-not $target.Current.HasKeyboardFocus) { throw "Cannot press ${Id}: keyboard focus is on '$($focused.Current.AutomationId)'." }
   [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 }
+# Where to click a button: its rectangle once the page is scrolled to show all of it. One scrolled away has no rectangle.
+function Show-Element([string]$Id) {
+  $target = Get-Composed $Id
+  $inside = {
+    $r = $target.Current.BoundingRectangle; $w = (Get-OuroWindow $ProcessName).Current.BoundingRectangle
+    -not $target.Current.IsOffscreen -and $r.Height -gt 0 -and $r.Top -ge $w.Top + 32 -and $r.Bottom -le $w.Bottom - 8
+  }
+  if (& $inside) { return $target.Current.BoundingRectangle }
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+  $scroll = $null
+  for ($up = $walker.GetParent($target); $up -and -not $scroll; $up = $walker.GetParent($up)) {
+    $pattern = $null
+    if ($up.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$pattern) -and $pattern.Current.VerticallyScrollable) { $scroll = $pattern }
+  }
+  if (-not $scroll) { throw "Cannot click ${Id}: it is off screen and nothing around it scrolls." }
+  foreach ($percent in 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100) {
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent)
+    Start-Sleep -Milliseconds 500
+    if (& $inside) { return $target.Current.BoundingRectangle }
+  }
+  throw "Cannot click ${Id}: scrolling the page never showed all of it."
+}
 function Press-Pointer([string]$Id) {
   [void][OuroPressInput]::SetForegroundWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle)
-  $r = (Get-Composed $Id).Current.BoundingRectangle
+  $r = Show-Element $Id
   [void][OuroDpi]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
   [OuroPressInput]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
   Start-Sleep -Milliseconds 60
@@ -111,7 +133,7 @@ if ($Short) {
   [void](Wait-OuroElement $ProcessName "composed.add_item")
   Start-Sleep -Milliseconds 1500
   Set-Field "composed.share_with" "pat@example.com"
-  [void][OuroPressInput]::MoveWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle, 0, 0, 700, 480, $true)
+  [void][OuroPressInput]::MoveWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle, 0, 0, 700, 400, $true)
   Start-Sleep -Milliseconds 800
   Press "composed.share"
   $dialog = Read-Dialog
