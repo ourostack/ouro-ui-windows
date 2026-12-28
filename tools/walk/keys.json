@@ -138,7 +138,7 @@
       "do": ["swipe Group|Lunch plans by 0.7", "hears action Delete", "swipe Group|Lunch plans by 0.25", "quiet", "tap Group|Lunch plans at 0.06", "hears action Delete", "swipe Group|Lunch plans by -0.7", "quiet"] },
     { "component": "swipe-actions", "says": [],
       "cases": { "removed": {} },
-      "do": ["swipe Group|Lentil soup by -0.7", "hears action Delete", "gone Button|Actions for Lentil soup", "at Button|Actions for Pea risotto"] },
+      "do": ["focus Button|Actions for Plum tart", "at Button|Actions for Plum tart", "swipe Group|Lentil soup by -0.7", "hears action Delete", "gone Button|Actions for Lentil soup", "at Button|Actions for Pea risotto"] },
 
     { "component": "reorderable", "says": ["A handle is a tab stop"], "walk": true },
     { "component": "reorderable", "says": ["Space picks the row up, the arrow keys move it, Space drops it and Escape puts it back", "a handle is named \"Reorder\" and its row, with no position", "the position is announced as the row moves"], "events": ["reorder"],

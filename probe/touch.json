@@ -354,6 +354,68 @@
     "removed": {}
    },
    "do": [
+    "focus Button|Actions for Plum tart",
+    "at Button|Actions for Plum tart",
+    "swipe Group|Lentil soup by -0.7",
+    "hears action Delete",
+    "gone Button|Actions for Lentil soup",
+    "at Button|Actions for Pea risotto"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "removed": {}
+   },
+   "do": [
+    "focus Button|Actions for Plum tart",
+    "at Button|Actions for Plum tart",
+    "swipe Group|Lentil soup by -0.7",
+    "hears action Delete",
+    "gone Button|Actions for Lentil soup",
+    "at Button|Actions for Pea risotto"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "removed": {}
+   },
+   "do": [
+    "focus Button|Actions for Plum tart",
+    "at Button|Actions for Plum tart",
+    "swipe Group|Lentil soup by -0.7",
+    "hears action Delete",
+    "gone Button|Actions for Lentil soup",
+    "at Button|Actions for Pea risotto"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "removed": {}
+   },
+   "do": [
+    "focus Button|Actions for Plum tart",
+    "at Button|Actions for Plum tart",
+    "swipe Group|Lentil soup by -0.7",
+    "hears action Delete",
+    "gone Button|Actions for Lentil soup",
+    "at Button|Actions for Pea risotto"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "removed": {}
+   },
+   "do": [
+    "focus Button|Actions for Plum tart",
+    "at Button|Actions for Plum tart",
     "swipe Group|Lentil soup by -0.7",
     "hears action Delete",
     "gone Button|Actions for Lentil soup",
