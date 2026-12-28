@@ -23,7 +23,7 @@
           "type": { "enum": ["string", "boolean", "number", "enum", "action"] },
           "description": { "type": "string", "minLength": 1 },
           "required": { "type": "boolean" },
-          "values": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*$" }, "minItems": 2, "uniqueItems": true },
+          "values": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$" }, "minItems": 2, "uniqueItems": true },
           "default": { "type": ["string", "boolean", "number"] }
         }
       }
@@ -81,6 +81,43 @@
         "apple": { "type": "string", "minLength": 1 },
         "windows": { "description": "The UI Automation control type and patterns.", "type": "string", "minLength": 1 },
         "android": { "description": "The Compose semantics TalkBack and agents read: role, actions and name.", "type": "string", "minLength": 1 }
+      }
+    },
+    "agent": {
+      "description": "What an agent can read from the component and do to it without the screen, for a component that offers it. Each action does what one of the component's events reports a person did.",
+      "type": "object",
+      "required": ["reads", "actions"],
+      "additionalProperties": false,
+      "properties": {
+        "reads": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "fields", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" },
+              "fields": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" }, "minItems": 1, "uniqueItems": true },
+              "description": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "event", "effect", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" },
+              "event": { "description": "The event a person's press of the same thing reports.", "type": "string", "pattern": "^[a-z][a-zA-Z]*$" },
+              "effect": { "description": "Who sees what it does: only the person, or others too.", "enum": ["private", "others"] },
+              "states": { "description": "The values of the state property it is allowed in. Left out, it is always allowed.", "type": "array", "items": { "type": "string" }, "minItems": 1, "uniqueItems": true },
+              "description": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
       }
     },
     "cases": {
