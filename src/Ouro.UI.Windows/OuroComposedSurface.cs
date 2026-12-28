@@ -540,7 +540,7 @@ public sealed partial class OuroComposedSurface : UserControl
         var confirm = new OuroButton { Label = resolved.Text("label"), HorizontalAlignment = HorizontalAlignment.Right };
         AutomationProperties.SetAutomationId(confirm, "composed.confirm");
         body.Children.Add(confirm);
-        var dialog = new ContentDialog
+        var dialog = new ComposedConfirmDialog
         {
             XamlRoot = XamlRoot,
             Title = $"{OuroComposed.AsText(sheet?["title"])}?",
@@ -549,6 +549,7 @@ public sealed partial class OuroComposedSurface : UserControl
             DefaultButton = ContentDialogButton.Close,
         };
         OuroPressOrigin? origin = null;
+        dialog.Opened += (_, _) => { if (!dialog.FocusCancel()) dialog.Hide(); };
         confirm.Click += (_, _) => { origin = confirm.PressOrigin; dialog.Hide(); };
         confirming = true;
         try
@@ -560,6 +561,19 @@ public sealed partial class OuroComposedSurface : UserControl
         {
             confirming = false;
         }
+    }
+
+    private sealed class ComposedConfirmDialog : ContentDialog
+    {
+        private Control? cancel;
+
+        protected override void OnApplyTemplate()
+        {
+            base.OnApplyTemplate();
+            cancel = GetTemplateChild("CloseButton") as Control;
+        }
+
+        public bool FocusCancel() => cancel?.Focus(FocusState.Programmatic) == true;
     }
 }
 

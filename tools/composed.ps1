@@ -151,7 +151,7 @@ if ($Screenshot) {
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
   $bmp.Save($Screenshot, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
 }
-Invoke-OuroButton (Get-Composed "CloseButton")
+Press-Key "CloseButton"
 Start-Sleep -Milliseconds 1500
 Add-Step "cancelled"
 Press-Key "composed.share"
