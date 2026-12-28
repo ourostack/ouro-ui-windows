@@ -123,7 +123,7 @@
       "do": ["swipe Group|Lunch plans by -0.5", "quiet", "tap Group|Lunch plans at 0.15", "quiet", "tap Group|Lunch plans at 0.15", "hears pressed"] },
     { "component": "swipe-actions", "says": [],
       "cases": { "narrow": {} },
-      "do": ["swipe Group|Lunch plans by -0.9", "hears action Delete"] },
+      "do": ["swipe Group|Lunch plans by -0.9", "hears action Delete", "gone MenuItem|Delete"] },
     { "component": "swipe-actions", "says": [],
       "cases": { "crowded": {} },
       "do": ["flick Group|Lunch plans by -0.3", "quiet", "tap Group|Lunch plans at 0.1", "quiet", "tap Group|Lunch plans at 0.1", "hears pressed"] },
