@@ -88,6 +88,8 @@ Open-Sheet "sheet" "sheet.touch"
 $scroller = Find-Now "sheet.touch.scroller"
 $scroll = $scroller.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
 $x, $y = Get-Middle $scroller
+# A tap first, so the scroll also shows that a touch with no drag leaves the scroller working.
+Drag-Down $x ($y + 60) 0
 Drag-Down $x ($y + 60) -150
 $result.scrolledTo = $scroll.Current.VerticalScrollPercent
 $result.bodyScrolls = $result.scrolledTo -gt 0

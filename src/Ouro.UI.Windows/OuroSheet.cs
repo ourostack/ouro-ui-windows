@@ -21,7 +21,7 @@ public sealed partial class OuroSheet : OuroPanel
     private Point start;
     private OuroSheetSide dragSide;
     private readonly List<ScrollViewer> scrollers = [];
-    private bool held;
+    private UIElement? held;
     private bool dragging;
 
     public OuroSheet()
@@ -29,6 +29,7 @@ public sealed partial class OuroSheet : OuroPanel
         Frame.RenderTransform = drag;
         Frame.AddHandler(PointerPressedEvent, new PointerEventHandler(DragStarted), true);
         Frame.AddHandler(PointerMovedEvent, new PointerEventHandler(DragMoved), true);
+        Frame.PointerExited += DragLeft;
         Frame.AddHandler(PointerReleasedEvent, new PointerEventHandler(DragEnded), true);
         Frame.AddHandler(PointerCanceledEvent, new PointerEventHandler(DragCanceled), true);
         Frame.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(DragCanceled), true);
@@ -71,16 +72,18 @@ public sealed partial class OuroSheet : OuroPanel
             if (node is ScrollViewer scroller) scrollers.Add(scroller);
             else if (KeepsTouch(node)) return;
         }
+        dragSide = Side;
+        if (scrollers.Count > 0)
+        {
+            if (!scrollers.All(s => OuroPanelRules.SheetScrollIsAtEdge(dragSide, s.HorizontalOffset, s.ScrollableWidth, s.VerticalOffset, s.ScrollableHeight))) return;
+            // A scroller takes a finger before its first move arrives here, and at the press it has nothing to cancel yet, so the touch is kept from it until its direction is known.
+            held = e.OriginalSource as UIElement;
+            if (held is null) return;
+            held.ManipulationMode = ManipulationModes.None;
+        }
         pointer = e.Pointer.PointerId;
         start = e.GetCurrentPoint(this).Position;
-        dragSide = Side;
-        // A scroller takes a finger before its first move arrives here, so one with nowhere left to go gives it up at the press.
-        if (scrollers.Count == 0) return;
-        if (AtEdge()) held = (e.OriginalSource as UIElement)?.CancelDirectManipulations() == true;
-        else pointer = null;
     }
-
-    private bool AtEdge() => scrollers.All(s => OuroPanelRules.SheetScrollIsAtEdge(dragSide, s.HorizontalOffset, s.ScrollableWidth, s.VerticalOffset, s.ScrollableHeight));
 
     // Content that does something of its own with a touch: a control, text a person can select or follow, or anything they can drag.
     private static bool KeepsTouch(DependencyObject node) => node switch
@@ -103,9 +106,8 @@ public sealed partial class OuroSheet : OuroPanel
             if (Math.Max(Math.Abs(x), Math.Abs(y)) < 3) return;
             if (scrollers.Count > 0 && !OuroPanelRules.SheetDragLeads(dragSide, x, y))
             {
-                var scroll = held;
                 ResetDrag();
-                if (scroll) TryStartDirectManipulation(e.Pointer);
+                TryStartDirectManipulation(e.Pointer);
                 return;
             }
             // Only once it is a drag, so a tap still reaches what it lands on.
@@ -132,10 +134,19 @@ public sealed partial class OuroSheet : OuroPanel
         if (pointer == e.Pointer.PointerId) ResetDrag();
     }
 
+    // A finger that leaves before it is a drag isn't captured, so its release never arrives here.
+    private void DragLeft(object sender, PointerRoutedEventArgs e)
+    {
+        if (pointer != e.Pointer.PointerId || dragging) return;
+        var point = e.GetCurrentPoint(Frame).Position;
+        if (point.X < 0 || point.Y < 0 || point.X >= Frame.ActualWidth || point.Y >= Frame.ActualHeight) ResetDrag();
+    }
+
     private void ResetDrag()
     {
         pointer = null;
-        held = false;
+        if (held is not null) held.ManipulationMode = ManipulationModes.System;
+        held = null;
         dragging = false;
         scrollers.Clear();
         Frame.ReleasePointerCaptures();
