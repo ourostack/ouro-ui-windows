@@ -1,0 +1,49 @@
+name: Probe touch
+on:
+  push:
+    branches: ['probe/touch-83*']
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Ouro.Tests -c Release 2>&1 | tail -40
+  touch:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          cmd /c "dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app > evidence\build.log 2>&1"
+          cmd /c "dotnet publish tools/walk -c Release -o out/walk >> evidence\build.log 2>&1"
+          Select-String -Path evidence\build.log -Pattern 'error' | Select-Object -First 20 | ForEach-Object { $_.Line } | Tee-Object evidence\errors.txt
+      - name: Touch
+        continue-on-error: true
+        run: |
+          $shots = Start-Job -ArgumentList "$PWD\evidence" { param($to); Add-Type -AssemblyName System.Drawing; $jpg = [System.Drawing.Imaging.ImageFormat]::Jpeg
+            for ($i = 0; $i -lt 400; $i++) { $b = New-Object System.Drawing.Bitmap 1000, 740; $g = [System.Drawing.Graphics]::FromImage($b); try { $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$to\s$('{0:000}' -f $i).jpg", $jpg) } catch {}; $g.Dispose(); $b.Dispose(); Start-Sleep -Milliseconds 100 } }
+          cmd /c "out\walk\OuroShop.Walk.exe keys out\app\OuroShop.WinUI.exe evidence\touch.json probe\touch.json > evidence\touch.log 2>&1"
+          Get-Content evidence\touch.log, evidence\touch.json
+          '```' + "`n" + (Get-Content evidence\touch.log, evidence\errors.txt -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: touch
+          path: evidence
