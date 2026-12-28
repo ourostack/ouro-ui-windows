@@ -21,12 +21,42 @@ public class ListTests
         Assert.Equal(line, OuroListRules.LineAbove(variant, index));
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(2, false)]
-    [InlineData(3, false)]
-    public void A_swipe_past_the_end_commits_only_a_side_with_one_action(int actions, bool commits) =>
-        Assert.Equal(commits, OuroListRules.SwipeCommits(actions));
+    [InlineData(-239, 0, 2, OuroSwipeRelease.Open)]
+    [InlineData(-240, 0, 2, OuroSwipeRelease.Run)]
+    [InlineData(240, 0, 1, OuroSwipeRelease.Run)]
+    [InlineData(-300, -1, 2, OuroSwipeRelease.Run)]
+    [InlineData(-300, 0.05, 2, OuroSwipeRelease.Run)]
+    [InlineData(-300, 1, 2, OuroSwipeRelease.Close)]
+    [InlineData(-300, 0, 0, OuroSwipeRelease.Close)]
+    [InlineData(-80, 0, 2, OuroSwipeRelease.Close)]
+    [InlineData(-81, 0, 2, OuroSwipeRelease.Open)]
+    [InlineData(-20, -0.11, 2, OuroSwipeRelease.Open)]
+    [InlineData(-150, 0.11, 2, OuroSwipeRelease.Close)]
+    [InlineData(20, 0.5, 2, OuroSwipeRelease.Open)]
+    public void A_swipe_past_60_percent_runs_the_first_action_and_a_shorter_one_opens_or_closes(double place, double speed, int actions, OuroSwipeRelease release) =>
+        Assert.Equal(release, OuroSwipeRules.Release(place, speed, 400, 160, actions));
+
+    [Fact]
+    public void A_swiped_row_follows_the_finger_and_resists_where_there_is_nothing()
+    {
+        Assert.Equal(-250, OuroSwipeRules.Follow(-250, 400, true));
+        Assert.InRange(OuroSwipeRules.Follow(-500, 400, true), -455, -401);
+        Assert.InRange(OuroSwipeRules.Follow(100, 400, false), 1, 55);
+        Assert.Equal(0, OuroSwipeRules.Follow(100, 0, false));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_released_row_starts_where_it_was_let_go_and_rests_where_it_should(bool flick)
+    {
+        var start = OuroSwipeRules.Spring(-120, -160, -0.5, 0, flick);
+        Assert.Equal(-120, start.Place, 6);
+        Assert.Equal(-0.5, start.Speed, 6);
+        Assert.False(OuroSwipeRules.AtRest(start.Place, -160, start.Speed));
+        var end = OuroSwipeRules.Spring(-120, -160, -0.5, 1000, flick);
+        Assert.True(OuroSwipeRules.AtRest(end.Place, -160, end.Speed));
+    }
 
     [Theory]
     [InlineData(1, 4, 1)]
