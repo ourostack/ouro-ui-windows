@@ -89,6 +89,7 @@ public sealed partial class OuroConversationList : Control
     private string label = "", selectedId = "", empty = "", moreLabel = "", unreadLabel = "", look = "";
     private OuroConversationDensity density;
     private bool quiet, pending;
+    private FlyoutBase? opened;
     private int tries;
 
     public OuroConversationList()
@@ -133,6 +134,8 @@ public sealed partial class OuroConversationList : Control
             e.Handled = true;
             Menu(row, e.TryGetPosition(list, out var at) ? at : null);
         };
+        // Lifting the finger that opened the menu is a right tap. WinUI's ScrollViewer can take focus on one nobody handled, and Escape would then miss the menu (#153).
+        list.RightTapped += (_, e) => e.Handled |= opened is { IsOpen: true };
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
     }
@@ -246,6 +249,7 @@ public sealed partial class OuroConversationList : Control
     {
         MoreRequested?.Invoke(this, row.Id);
         if (RowMenu?.Invoke(row.Id) is not { } menu || list.ContainerFromItem(row) is not ListViewItem item) return;
+        opened = menu;
         var place = shown.IndexOf(row);
         void Closed(object? sender, object e)
         {
