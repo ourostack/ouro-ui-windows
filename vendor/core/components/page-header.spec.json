@@ -91,7 +91,8 @@
     "name": "Its title, a heading at its level.",
     "web": "A <div> whose title is an <h1> (or <h2>).",
     "apple": "The title has the header trait and accessibilityHeading at its level; the actions are their own controls.",
-    "windows": "UI Automation ControlType.Group; the title is ControlType.Text with HeadingLevel 1 or 2."
+    "windows": "UI Automation ControlType.Group; the title is ControlType.Text with HeadingLevel 1 or 2.",
+    "android": "A traversal group whose title has the heading semantics, which carry no level; the actions keep their own nodes."
   },
   "cases": [
     {
@@ -145,7 +146,10 @@
       "type": "Ouro.UI.Windows.OuroPageHeader"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroPageHeader, in Jetpack Compose (ourostack/ouro-ui-android) (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroPageHeader, in Jetpack Compose (ourostack/ouro-ui-android)",
+      "deviations": [
+        "level is the Int 1 or 2, and sets only the title's size: Android's headings have no level for TalkBack to say."
+      ]
     }
   }
 }
