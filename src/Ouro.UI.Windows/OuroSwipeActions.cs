@@ -9,11 +9,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Hx.Tokens;
-using Windows.Foundation;
 
 namespace Ouro.UI.Windows;
 
@@ -40,14 +38,10 @@ public sealed partial class OuroSwipeActions : Control
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
         button.Flyout = Menu();
-        var context = Menu(context: true);
-        swipe.ContextRequested += (_, e) =>
-        {
-            e.Handled = true;
-            var options = new FlyoutShowOptions { ShowMode = FlyoutShowMode.Standard };
-            if (e.TryGetPosition(swipe, out Point position)) options.Position = position;
-            context.ShowAt(swipe, options);
-        };
+        var context = Menu();
+        swipe.ContextFlyout = context;
+        // Lifting the finger that opened the menu is a right tap. WinUI's ScrollViewer takes focus on one nobody handled, and Escape would then miss the menu (#153).
+        swipe.RightTapped += (_, e) => e.Handled |= context.IsOpen;
         button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPressedProperty, (_, _) => Press());
         button.GotFocus += (_, _) => Show(true);
         button.LostFocus += (_, _) => Show(!touched);
@@ -135,20 +129,14 @@ public sealed partial class OuroSwipeActions : Control
         return null;
     }
 
-    private MenuFlyout Menu(bool context = false)
+    private MenuFlyout Menu()
     {
         var menu = new MenuFlyout();
-        OuroFocus? focus = null;
         menu.Opened += (_, _) => OuroFocus.KeepFromPage(XamlRoot);
         menu.Opening += (_, _) =>
         {
-            if (context) focus = new OuroFocus(XamlRoot);
             Fill(menu);
             MenuOpened?.Invoke(this, EventArgs.Empty);
-        };
-        menu.Closed += (_, _) =>
-        {
-            focus?.Return();
         };
         return menu;
     }
