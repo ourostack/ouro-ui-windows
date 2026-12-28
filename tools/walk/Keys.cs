@@ -18,6 +18,7 @@ internal sealed class Keys(string app)
 {
     private Shop shop = Open(app);
     private int before;
+    private System.Windows.Rect row;
 
     private static Shop Open(string app)
     {
@@ -118,13 +119,21 @@ internal sealed class Keys(string app)
                 Mark();
                 var cut = what.LastIndexOf(verb == "tap" ? " at " : " by ", StringComparison.Ordinal);
                 var by = double.Parse(what[(cut + 4)..], System.Globalization.CultureInfo.InvariantCulture);
-                var r = (Wait.For(() => shop.Find(what[..cut], scope), wait) ?? throw new InvalidOperationException($"no {what[..cut]}")).Current.BoundingRectangle;
+                Thread.Sleep(500);
+                var on = Wait.For(() => shop.Find(what[..cut], scope), wait) ?? throw new InvalidOperationException($"no {what[..cut]}");
+                var said = string.Join(" / ", on.FindAll(TreeScope.Subtree, Condition.TrueCondition).Cast<AutomationElement>().Select(e => $"{Shop.Role(e)} {e.Current.Name} {e.Current.BoundingRectangle}"));
+                var r = on.Current.BoundingRectangle;
+                if (r.IsEmpty)
+                {
+                    foreach (AutomationElement e in on.FindAll(TreeScope.Descendants, Condition.TrueCondition)) r.Union(e.Current.BoundingRectangle);
+                }
+                if (verb == "tap") r = row; else row = r;
                 // A swipe is centred on X, so it starts and ends on it whichever way it goes.
                 var (from, to) = verb == "tap" ? (by, by) : (0.5 - by / 2, 0.5 + by / 2);
                 var steps = verb switch { "swipe" => 40, "flick" => 8, _ => 0 };
                 var path = Enumerable.Range(0, steps + 1).Select(i => ((int)(r.X + r.Width * (from + (to - from) * i / Math.Max(steps, 1))), (int)(r.Y + r.Height / 2))).ToList();
                 Hands.Touch(path, verb switch { "swipe" => 300, "flick" => 0, _ => 60 });
-                got = $"{r.Width:0} px wide, {path[0].Item1},{path[0].Item2} to {path[^1].Item1},{path[^1].Item2}";
+                got = $"{r.Width:0} px wide ({said}), {path[0].Item1},{path[0].Item2} to {path[^1].Item1},{path[^1].Item2}";
                 Thread.Sleep(600);
                 return true;
             }

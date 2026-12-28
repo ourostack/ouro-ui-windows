@@ -1,6 +1,8 @@
 // Core's SwipeActions (vendor/core/components/swipe-actions.spec.json): a list row whose actions a swipe reveals, and the same actions in a menu always one
 // press away, so a swipe is never the only way. UI Automation sees a Group named by the row's label, with a Button ("Actions for {label}") that opens a
-// MenuFlyout; the swipe is WinUI's SwipeControl, a touch gesture only. A chosen action that removes the row moves focus to the next row, or the one before
+// MenuFlyout; the swipe is a touch gesture only. It is our own, because WinUI's SwipeControl can't both reveal several actions and run the first on a long swipe
+// ("Execute items should only have one item", microsoft-ui-xaml SwipeItems.cpp). It takes sideways drags as WinUI manipulations and leaves the rest to the system, so a list
+// still scrolls under a finger that lands on a row, as the Windows Community Toolkit's SlidableListItem does; OuroSwipeRules says where the row goes. A chosen action that removes the row moves focus to the next row, or the one before
 // when it was last.
 using System.Numerics;
 using Microsoft.UI.Dispatching;
@@ -21,14 +23,36 @@ public sealed partial class OuroSwipeActions : Control
     /// <summary>Core's metric, in effective pixels: the menu button's target.</summary>
     public const double MenuTarget = 44;
 
-    private readonly SwipeControl swipe = new() { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, MinHeight = MenuTarget };
+    private readonly Grid track = new() { Background = OuroUI.Brush(0), MinHeight = MenuTarget };
+    private readonly ContentPresenter row = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+    // Over the row while a side is open, so a tap there closes it and never reaches what the row holds.
+    private readonly Border shield = new() { Background = OuroUI.Brush(0), Visibility = Visibility.Collapsed };
+    private readonly TranslateTransform moved = new();
+    private readonly Strip before = new(true), after = new(false);
     private readonly Button button = new() { Width = MenuTarget, Height = MenuTarget, Padding = new Thickness(0), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
     private readonly FontIcon icon = new() { Glyph = "\uE712", FontSize = 16, FontFamily = new FontFamily("Segoe Fluent Icons"), IsTextScaleFactorEnabled = false };
     private Grid? root;
     private string label = "", actionsLabel = "", leading = "", trailing = "";
     private OuroTone tone = OuroTone.Secondary;
     private UIElement? content;
-    private bool touched;
+    private bool touched, menuOpen;
+
+    // Where the row is, in effective pixels from rest and above 0 toward the end, and which side it is open on or going to: -1 trailing, 1 leading, 0 neither.
+    private double place;
+    private int open;
+    // The finger that has the row, and where the row was when it took it.
+    private Pointer? finger;
+    private bool dragging, caught;
+    private double taken;
+    // The spring taking a released row to rest.
+    private bool springing, flicked;
+    private double from, target, speed;
+    private readonly System.Diagnostics.Stopwatch clock = new();
+    // What an open row listens to, to close: the top of its tree and every scroller it is in.
+    private UIElement? top;
+    private readonly List<ScrollViewer> scrollers = [];
+    private readonly PointerEventHandler pressedElsewhere;
+    private readonly KeyEventHandler escaped;
 
     public OuroSwipeActions()
     {
@@ -38,7 +62,30 @@ public sealed partial class OuroSwipeActions : Control
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
         button.Flyout = Menu();
-        swipe.ContextFlyout = Menu();
+        track.ContextFlyout = Menu();
+        track.RenderTransform = moved;
+        track.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        track.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        Grid.SetColumn(button, 1);
+        Grid.SetColumnSpan(shield, 2);
+        track.Children.Add(row);
+        track.Children.Add(button);
+        track.Children.Add(shield);
+        shield.Tapped += (_, _) => Settle(0);
+        // TranslateX takes the sideways part of a drag; System leaves the rest, such as scrolling the list, to Windows.
+        ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.System;
+        ManipulationStarted += (_, e) => Take(e);
+        ManipulationDelta += (_, e) => Move(e);
+        ManipulationCompleted += (_, e) => Release(e);
+        pressedElsewhere = (_, e) => { if (!Holds(e.OriginalSource as DependencyObject)) Settle(0); };
+        escaped = (_, e) =>
+        {
+            if (e.Key != global::Windows.System.VirtualKey.Escape) return;
+            // This Escape closes the row only, not a dialog or a sheet the row sits in.
+            e.Handled = true;
+            Settle(0);
+        };
+        Unloaded += (_, _) => Rest();
         button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPressedProperty, (_, _) => Press());
         button.GotFocus += (_, _) => Show(true);
         button.LostFocus += (_, _) => Show(!touched);
@@ -46,16 +93,26 @@ public sealed partial class OuroSwipeActions : Control
         {
             touched = e.Pointer.PointerDeviceType == PointerDeviceType.Touch;
             Show(!touched);
+            finger = e.Pointer;
+            // A row still springing to rest stops under the finger, where it is.
+            if (!touched || !springing) return;
+            Hold();
+            caught = true;
         }), true);
+        // Only a tap, or a scroll: a caught row goes on to where it was going.
+        var lifted = new PointerEventHandler((_, _) => { if (caught && !dragging) Settle(open); });
+        AddHandler(PointerReleasedEvent, lifted, true);
+        AddHandler(PointerCanceledEvent, lifted, true);
+        AddHandler(PointerCaptureLostEvent, lifted, true);
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
-        swipe.SizeChanged += (_, _) => Refresh();
+        row.SizeChanged += (_, _) => Refresh();
     }
 
     /// <summary>Raised when the actions menu opens, from the button or by a long press or right click on the row.</summary>
     public event EventHandler? MenuOpened;
 
-    /// <summary>Raised when an action is chosen, by a press on an action a swipe revealed, a swipe past the end of a side with one action, or from the menu, with its label. The app does what it names.</summary>
+    /// <summary>Raised when an action is chosen, by a press on an action a swipe revealed, a swipe past 60% of the row's width, which runs the side's first action, or from the menu, with its label. The app does what it names.</summary>
     public event EventHandler<string>? ActionInvoked;
 
     /// <summary>What the row is, such as a message's subject. It names the row and the actions button.</summary>
@@ -97,7 +154,7 @@ public sealed partial class OuroSwipeActions : Control
     public UIElement? Content
     {
         get => content;
-        set { content = value; swipe.Content = value; Refresh(); }
+        set { content = value; row.Content = value; Refresh(); }
     }
 
     /// <summary>The name of the actions button.</summary>
@@ -109,9 +166,9 @@ public sealed partial class OuroSwipeActions : Control
         root = GetTemplateChild("Root") as Grid;
         if (root is null) return;
         root.Children.Clear();
-        root.Children.Add(swipe);
-        Grid.SetColumn(button, 1);
-        root.Children.Add(button);
+        root.Children.Add(before);
+        root.Children.Add(after);
+        root.Children.Add(track);
         Build();
     }
 
@@ -130,8 +187,12 @@ public sealed partial class OuroSwipeActions : Control
     {
         var menu = new MenuFlyout();
         menu.Opened += (_, _) => OuroFocus.KeepFromPage(XamlRoot);
+        menu.Closed += (_, _) => menuOpen = false;
         menu.Opening += (_, _) =>
         {
+            // The menu is now the way to the actions, and the press that opened it is not a swipe.
+            menuOpen = true;
+            Settle(0);
             Fill(menu);
             MenuOpened?.Invoke(this, EventArgs.Empty);
         };
@@ -149,20 +210,6 @@ public sealed partial class OuroSwipeActions : Control
         }
     }
 
-    private SwipeItems Items(string labels, OuroPaintResult primary, OuroPaintResult rest)
-    {
-        var names = OuroListRules.Actions(labels);
-        var items = new SwipeItems { Mode = OuroListRules.SwipeCommits(names.Count) ? SwipeMode.Execute : SwipeMode.Reveal };
-        foreach (var (name, i) in names.Select((name, i) => (name, i)))
-        {
-            var paint = i == 0 ? primary : rest;
-            var item = new SwipeItem { Text = name, Background = OuroUI.Brush(paint.Fill), Foreground = OuroUI.Brush(paint.Label), BehaviorOnInvoked = SwipeBehaviorOnInvoked.Close };
-            item.Invoked += (_, _) => Choose(name);
-            items.Add(item);
-        }
-        return items;
-    }
-
     // The row's place is read before the app acts, because the app removes the row from its parent as it handles the action; once the menu has closed, focus goes to
     // the row that took its place.
     private void Choose(string action)
@@ -178,6 +225,151 @@ public sealed partial class OuroSwipeActions : Control
             if (next < 0) return;
             (FocusManager.FindFirstFocusableElement(parent.Children[next]) as Control)?.Focus(FocusState.Keyboard);
         });
+    }
+
+    private Strip Side(double at) => at > 0 ? before : after;
+
+    // A choice closes the row, and tells the app what was chosen.
+    private void Tapped(string action)
+    {
+        Settle(0);
+        Choose(action);
+    }
+
+    private void Take(ManipulationStartedRoutedEventArgs e)
+    {
+        // A mouse's way to the actions is the menu button, and a finger that opened the menu is choosing from it.
+        if (e.PointerDeviceType != PointerDeviceType.Touch || menuOpen)
+        {
+            e.Complete();
+            return;
+        }
+        Hold();
+        caught = false;
+        dragging = true;
+        taken = place;
+        // The row takes the finger from what it was pressing, so a swipe that starts on a button in the row does not press it.
+        if (finger is not null) CapturePointer(finger);
+        e.Handled = true;
+    }
+
+    private void Move(ManipulationDeltaRoutedEventArgs e)
+    {
+        if (!dragging) return;
+        e.Handled = true;
+        var wanted = taken + Toward(e.Cumulative.Translation.X);
+        Put(OuroSwipeRules.Follow(wanted, ActualWidth, Side(wanted).Count > 0));
+    }
+
+    private void Release(ManipulationCompletedRoutedEventArgs e)
+    {
+        if (!dragging) return;
+        e.Handled = true;
+        dragging = false;
+        ReleasePointerCaptures();
+        var at = Toward(e.Velocities.Linear.X);
+        var side = Side(place);
+        var flick = OuroSwipeRules.IsFlick(at);
+        var release = OuroSwipeRules.Release(place, at, ActualWidth, side.Natural, side.Count);
+        var primary = side.Primary;
+        Settle(release == OuroSwipeRelease.Open ? Math.Sign(place) : 0, at, flick);
+        if (release == OuroSwipeRelease.Run) Choose(primary);
+    }
+
+    // A manipulation is told in the window's direction; the row's own runs the other way when it reads from the right.
+    private double Toward(double x) => FlowDirection == FlowDirection.RightToLeft ? -x : x;
+
+    // Stops the spring where the row is, for a finger to take.
+    private void Hold()
+    {
+        if (!springing) return;
+        springing = false;
+        CompositionTarget.Rendering -= Frame;
+    }
+
+    // Takes the row to rest, on a side or closed, from where it is and at the speed the finger left it. With Windows' animations off it is there at once.
+    private void Settle(int side, double at = 0, bool flick = false)
+    {
+        Hold();
+        caught = false;
+        open = Side(side).Count == 0 ? 0 : side;
+        Listen(open != 0);
+        shield.Visibility = open != 0 ? Visibility.Visible : Visibility.Collapsed;
+        target = open * Side(open).Natural;
+        if (place == target || !OuroUI.AnimationsEnabled || !IsLoaded)
+        {
+            Put(target);
+            return;
+        }
+        (from, speed, flicked) = (place, at, flick);
+        clock.Restart();
+        springing = true;
+        CompositionTarget.Rendering += Frame;
+    }
+
+    private void Frame(object? sender, object e)
+    {
+        var (now, at) = OuroSwipeRules.Spring(from, target, speed, clock.Elapsed.TotalMilliseconds, flicked);
+        if (OuroSwipeRules.AtRest(now, target, at))
+        {
+            Hold();
+            now = target;
+        }
+        Put(now);
+    }
+
+    // A row taken off the page stops where it is, and comes back closed.
+    private void Rest()
+    {
+        dragging = false;
+        Hold();
+        open = 0;
+        Listen(false);
+        shield.Visibility = Visibility.Collapsed;
+        Put(0);
+    }
+
+    // Draws the row at a place, with the actions on the side it uncovered. The edges are cut only while it is away from rest, so the button's focus ring is whole.
+    private void Put(double at)
+    {
+        place = at;
+        moved.X = at;
+        if (root is null) return;
+        root.Clip = at == 0 ? null : new RectangleGeometry { Rect = new(0, 0, root.ActualWidth, root.ActualHeight) };
+        before.Reveal(Math.Max(at, 0), OuroSwipeRules.Commits(at, ActualWidth, before.Count));
+        after.Reveal(Math.Max(-at, 0), OuroSwipeRules.Commits(at, ActualWidth, after.Count));
+    }
+
+    // An open row closes on a press outside it, on Escape and when a list it is in scrolls.
+    private void Listen(bool on)
+    {
+        if (on == (top is not null)) return;
+        if (!on)
+        {
+            top!.RemoveHandler(PointerPressedEvent, pressedElsewhere);
+            top.RemoveHandler(PreviewKeyDownEvent, escaped);
+            foreach (var scroller in scrollers) scroller.ViewChanging -= Scrolled;
+            scrollers.Clear();
+            top = null;
+            return;
+        }
+        for (DependencyObject? node = this; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is UIElement element) top = element;
+            if (node is ScrollViewer scroller) scrollers.Add(scroller);
+        }
+        top!.AddHandler(PointerPressedEvent, pressedElsewhere, true);
+        top.AddHandler(PreviewKeyDownEvent, escaped, true);
+        foreach (var scroller in scrollers) scroller.ViewChanging += Scrolled;
+    }
+
+    private void Scrolled(object? sender, ScrollViewerViewChangingEventArgs e) => Settle(0);
+
+    private bool Holds(DependencyObject? node)
+    {
+        for (; node is not null; node = VisualTreeHelper.GetParent(node))
+            if (ReferenceEquals(node, this)) return true;
+        return false;
     }
 
     // Under touch the button is drawn clear and takes no taps, so it never covers the row; it stays in the UI Automation tree and keeps its tab stop.
@@ -200,8 +392,11 @@ public sealed partial class OuroSwipeActions : Control
         if (root is null) return;
         var primary = OuroUI.Paint(this, tone, OuroVariant.Solid);
         var rest = OuroUI.Paint(this, OuroTone.Secondary, OuroVariant.Solid);
-        swipe.LeftItems = OuroListRules.Actions(leading).Count == 0 ? null : Items(leading, primary, rest);
-        swipe.RightItems = OuroListRules.Actions(trailing).Count == 0 ? null : Items(trailing, primary, rest);
+        before.Fill(OuroListRules.Actions(leading), primary, rest, Tapped);
+        after.Fill(OuroListRules.Actions(trailing), primary, rest, Tapped);
+        // An open side whose actions the app took away closes.
+        if (open != 0) Settle(Side(open).Count == 0 ? 0 : open);
+        else Put(place);
         Refresh();
     }
 
@@ -219,6 +414,83 @@ public sealed partial class OuroSwipeActions : Control
             ("action", OuroPaint.Hex(primary.Label)), ("actionFill", OuroPaint.Hex(primary.Fill)), ("menu", OuroPaint.Hex(p.Muted)), ("behind", OuroPaint.Hex(p.Behind)),
             ("tone", tone), ("actions", OuroListRules.Actions(leading).Count + OuroListRules.Actions(trailing).Count), ("button", ButtonName),
             ("pressScale", OuroUI.PressScale), ("trimmed", (words as TextBlock)?.IsTextTrimmed ?? false), ("textHeight", Math.Round(words?.ActualHeight ?? 0)));
+    }
+}
+
+/// <summary>
+/// One side's actions, drawn beside the row at its edge and uncovered as it moves: the first is outermost, and takes the whole space when a release would run it. They
+/// are for a finger; UI Automation and the keyboard have the same actions in the menu.
+/// </summary>
+internal sealed partial class Strip : Grid
+{
+    private readonly bool leading;
+    private readonly TranslateTransform shift = new();
+
+    public Strip(bool leading)
+    {
+        this.leading = leading;
+        HorizontalAlignment = leading ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        RenderTransform = shift;
+        Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
+    }
+
+    /// <summary>How many actions this side has.</summary>
+    public int Count { get; private set; }
+
+    /// <summary>The side's first action, the one a long swipe runs.</summary>
+    public string Primary { get; private set; } = "";
+
+    /// <summary>The width the actions want, which is how far the row opens.</summary>
+    public double Natural { get; private set; }
+
+    public void Fill(IReadOnlyList<string> actions, OuroPaintResult primary, OuroPaintResult rest, Action<string> chosen)
+    {
+        Children.Clear();
+        ColumnDefinitions.Clear();
+        Count = actions.Count;
+        Primary = Count == 0 ? "" : actions[0];
+        Natural = 0;
+        // In reading order, so the first is last on the trailing side.
+        foreach (var action in leading ? actions : actions.Reverse())
+        {
+            var paint = action == Primary ? primary : rest;
+            var words = new TextBlock { Text = action, Foreground = OuroUI.Brush(paint.Label), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
+            AutomationProperties.SetAccessibilityView(words, AccessibilityView.Raw);
+            var cell = new Border { Background = OuroUI.Brush(paint.Fill), Padding = new Thickness(12, 0, 12, 0), Child = words };
+            words.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            var width = Math.Max(OuroSwipeRules.ActionWidth, Math.Ceiling(words.DesiredSize.Width) + 24);
+            Natural += width;
+            void Press(bool down)
+            {
+                words.CenterPoint = new Vector3((float)words.ActualWidth / 2, (float)words.ActualHeight / 2, 0);
+                words.ScaleTransition = OuroUI.AnimationsEnabled ? new Vector3Transition { Duration = TimeSpan.FromMilliseconds(OuroTokens.Duration.Press) } : null;
+                var s = down ? OuroUI.PressScale : 1f;
+                words.Scale = new Vector3(s, s, 1);
+            }
+            cell.PointerPressed += (_, _) => Press(true);
+            cell.PointerReleased += (_, _) => Press(false);
+            cell.PointerExited += (_, _) => Press(false);
+            cell.PointerCanceled += (_, _) => Press(false);
+            cell.PointerCaptureLost += (_, _) => Press(false);
+            cell.Tapped += (_, _) => chosen(action);
+            SetColumn(cell, ColumnDefinitions.Count);
+            ColumnDefinitions.Add(new() { Width = new GridLength(width, GridUnitType.Star) });
+            Children.Add(cell);
+        }
+    }
+
+    /// <summary>Shows the actions with <paramref name="shown"/> effective pixels of them uncovered; <paramref name="all"/> gives the first one the whole space.</summary>
+    public void Reveal(double shown, bool all)
+    {
+        Visibility = shown > 0 && Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (Visibility == Visibility.Collapsed) return;
+        Width = Math.Max(Natural, shown);
+        shift.X = (Width - shown) * (leading ? -1 : 1);
+        var first = leading ? 0 : Count - 1;
+        for (var i = 0; i < Count; i++) Children[i].Opacity = all && i != first ? 0 : 1;
+        SetColumn((FrameworkElement)Children[first], all ? 0 : first);
+        SetColumnSpan((FrameworkElement)Children[first], all ? Count : 1);
     }
 }
 
