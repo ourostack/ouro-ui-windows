@@ -86,6 +86,7 @@ internal sealed class Keys(string app)
             var scroll = (ScrollPattern)page.GetCurrentPattern(ScrollPattern.Pattern);
             var view = page.Current.BoundingRectangle;
             bool Clear(System.Windows.Rect r) => !r.IsEmpty && r.Top > view.Top + view.Height / 4 && r.Bottom < view.Bottom - view.Height / 8;
+            var focused = Shop.Focused();
             var step = Math.Max(scroll.Current.VerticalViewSize / 3, 0.05);
             for (var at = 0.0; at <= 100 && !Clear(on.Current.BoundingRectangle); at += step)
             {
@@ -93,6 +94,8 @@ internal sealed class Keys(string app)
                 Thread.Sleep(60);
             }
             Thread.Sleep(400);
+            // Scrolling through UI Automation moves focus to the page's first control, which no finger does.
+            if (focused is not null && Shop.Focused() is { } now && !Automation.Compare(now, focused)) Shop.Focus(focused);
         }
         var r = on.Current.BoundingRectangle;
         return r.IsEmpty ? throw new InvalidOperationException($"{what} isn't in view") : r;
