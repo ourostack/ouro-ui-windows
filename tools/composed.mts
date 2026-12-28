@@ -136,7 +136,10 @@ if (!short) row("the confirm fits a short window with text at 225%", "share", nu
 else {
   const inside = (box: any) => Boolean(box && !box.offscreen && box.bottom > box.top && box.top >= short.window.top && box.bottom <= short.window.bottom);
   const span = (box: any) => `${box?.top} to ${box?.bottom}${box?.offscreen ? ", off screen" : ""}`;
-  row("both buttons of the confirm are inside a short window with text at 225%", "share", inside(short.cancel) && inside(short.confirm) && short.focused === "Cancel", `window ${span(short.window)}; Cancel ${span(short.cancel)}; confirm ${span(short.confirm)}; focus on "${short.focused}"`);
+  // UI Automation gives only the part of a button that shows, so a cut-off one is shorter than the other.
+  const tall = (box: any) => box ? box.bottom - box.top : 0;
+  const whole = tall(short.confirm) >= 44 && Math.abs(tall(short.confirm) - tall(short.cancel)) <= 2;
+  row("both buttons of the confirm are inside a short window with text at 225%", "share", inside(short.cancel) && inside(short.confirm) && whole && short.focused === "Cancel", `window ${span(short.window)}; Cancel ${span(short.cancel)}; confirm ${span(short.confirm)}; focus on "${short.focused}"`);
   row("the keyboard scrolls what the confirm sends when it doesn't fit", "share", Boolean(short.scrollable && inside(short.words) && short.back === "composed.words" && short.from === 0 && short.to > 99), `words ${span(short.words)}; scrollable ${short.scrollable}; Shift+Tab to "${short.back}"; End from ${short.from}% to ${short.to}%`);
 }
 
