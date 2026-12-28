@@ -336,12 +336,9 @@ public sealed partial class OuroSwipeActions : Control
     {
         Hold();
         caught = false;
-        // What settles a row under a finger, such as Escape or a scroll, takes it from the finger.
-        if (dragging)
-        {
-            dragging = false;
-            ReleasePointerCaptures();
-        }
+        // What settles a row under a finger, such as Escape or a scroll, stops it following. The row still holds the finger until it lifts: Windows ends a drag before it
+        // tells of the lift, which would press a button in the row if the row had let go.
+        dragging = false;
         open = Side(side).Count == 0 ? 0 : side;
         Listen(open != 0);
         shield.Visibility = open != 0 ? Visibility.Visible : Visibility.Collapsed;
