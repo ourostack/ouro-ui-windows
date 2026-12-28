@@ -310,6 +310,7 @@
       "type": "OuroButton",
       "deviations": [
         "Adds a glass variant (Liquid Glass) and a pill or rounded shape; neither exists on other platforms yet.",
+        "On touch a medium button is 50 tall with 20 points at each side, and a large one 56 with 24, the proportions of iOS 26's prominent buttons; the wider sides give a pill's ends room to round.",
         "Outside macOS, a hardware keyboard's press records pointer, because SwiftUI's Button action doesn't say what pressed it; on macOS the key event that fired it records keyboard (OuroPressOrigin.ofButtonAction in the generated OuroActions.swift, checked by apple/actions-check)."
       ]
     },
