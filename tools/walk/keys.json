@@ -147,7 +147,9 @@
       "do": ["focus Button|Load older messages", "keys Enter", "hears loadOlder", "keys Space", "hears loadOlder"] },
     { "component": "message-list", "says": ["and jump buttons, which appear only when they apply", "Pressing the jump button from the keyboard removes it, so focus moves to the newest message, or to the list where messages take no focus; Tab goes on from there"],
       "cases": { "long": {} },
-      "do": ["gone Button|Jump*", "focus Pane|Long chat", "keys Home", "shown Button|Jump*", "keys Tab", "at Button|Jump*", "keys Enter", "gone Button|Jump*", "at Pane|Long chat", "keys PageUp", "shown Button|Jump*", "keys Tab", "at Button|Jump*"] },
+      "do": ["gone Button|Jump*", "focus #message-list-items", "keys Home", "shown Button|Jump*", "rememberbounds first ListItem|Guest, 9:01, Message 1*", "keys Down", "movedbounds first 1", "keys Up", "samebounds first 1", "keys End", "gone Button|Jump*", "keys Home", "shown Button|Jump*", "keys Tab", "at Button|Jump*", "keys Enter", "gone Button|Jump*", "at #message-list-items", "keys PageUp", "shown Button|Jump*", "keys Tab", "at Button|Jump*"] },
+    { "component": "message-list", "says": ["Messages are read in order"], "cases": { "prepend": {} },
+      "do": ["focus #message-list-items", "keys Home", "rememberbounds anchor ListItem|Guest, 9:01, Message 1*", "click Button|Load older messages", "hears loadOlder", "samebounds anchor 1"] },
     { "component": "message-list", "says": [], "events": ["newMessage"], "unobserved": "newMessage says that someone else's message arrived; no key or pointer raises it" },
 
     { "component": "composer", "says": ["Tab reaches the box, then Send"], "walk": true },

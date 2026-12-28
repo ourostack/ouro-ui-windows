@@ -4,24 +4,32 @@
 // person's own messages and the history the list opened with raise none. A "Jump to latest" button appears once the reader
 // scrolls up and a "Load older messages" button sits above the first message when older ones can be loaded; both are at least
 // 44 by 44 epx and reachable by Tab.
+using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Ouro.UI.Windows;
 
 /// <summary>A conversation of <see cref="OuroMessage"/>s that opens at the newest. Use <see cref="OuroMessage"/> alone for a single note.</summary>
 public sealed partial class OuroMessageList : Control
 {
-    private readonly StackPanel stack = new() { Spacing = OuroChatRules.MessageGap };
-    private readonly ScrollViewer scroller = new() { IsTabStop = false, UseSystemFocusVisuals = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Disabled };
+    private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = false, IsTabStop = false };
+    private readonly ObservableCollection<OuroListMessage> rows = [];
+    private readonly HashSet<ListViewItem> realized = [];
     private readonly OuroButton older = new() { Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly OuroButton jump = new() { Tone = OuroTone.Primary, Variant = OuroVariant.Solid, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8) };
-    private readonly Dictionary<string, OuroMessage> made = [];
     private Grid? root;
+    private ScrollViewer? scroller;
+    private ItemsUpdatingScrollMode scrollMode = ItemsUpdatingScrollMode.KeepItemsInView;
     private string label = "", jumpLabel = "Jump to latest", olderLabel = "Load older messages", slot = "";
     private bool hasOlder;
+    private bool openAtNewest;
     private int notified;
     private IReadOnlyList<OuroListMessage> messages = [];
 
@@ -30,11 +38,26 @@ public sealed partial class OuroMessageList : Control
         DefaultStyleKey = typeof(OuroMessageList);
         IsTabStop = false;
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        scroller.Content = stack;
+        list.ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid /></DataTemplate>");
+        list.ItemsSource = rows;
+        list.ContainerContentChanging += (_, e) =>
+        {
+            if (e.ItemContainer is not ListViewItem item) return;
+            if (e.InRecycleQueue)
+            {
+                realized.Remove(item);
+                return;
+            }
+            if (e.Item is not OuroListMessage message) return;
+            realized.Add(item);
+            Fill(item, message);
+            e.Handled = true;
+        };
+        list.Loaded += (_, _) => OnListLoaded();
+        list.PreviewKeyDown += OnListPreviewKeyDown;
+        AutomationProperties.SetAutomationId(list, "message-list-items");
         older.Click += (_, _) => LoadOlder?.Invoke(this, EventArgs.Empty);
         jump.Click += (_, _) => ToNewest();
-        scroller.ViewChanged += (_, _) => Refresh();
-        stack.SizeChanged += (_, _) => Refresh();
         OuroUI.Follow(this, Refresh);
         SizeChanged += (_, _) => Refresh();
     }
@@ -80,20 +103,20 @@ public sealed partial class OuroMessageList : Control
     /// <summary>A message from someone else arrived while the list is in use; the event argument is the words announced, "author: text".</summary>
     public event EventHandler<string>? NewMessage;
 
-    internal bool Trimmed => stack.Children.OfType<OuroMessage>().Any(m => m.Trimmed);
+    internal bool Trimmed => realized.Any(item => item.ContentTemplateRoot is Grid grid && grid.Children.OfType<OuroMessage>().Any(m => m.Trimmed));
 
     protected override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
         root = GetTemplateChild("Root") as Grid;
-        if (root is not null && !root.Children.Contains(scroller))
+        if (root is not null && !root.Children.Contains(list))
         {
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            Grid.SetRow(scroller, 1);
+            Grid.SetRow(list, 1);
             Grid.SetRow(jump, 1);
             root.Children.Add(older);
-            root.Children.Add(scroller);
+            root.Children.Add(list);
             root.Children.Add(jump);
         }
         Refresh();
@@ -104,42 +127,124 @@ public sealed partial class OuroMessageList : Control
     private void Update(string value)
     {
         var before = messages;
-        var wasAtBottom = OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight);
+        var wasAtBottom = before.Count == 0 || scroller is null || OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight);
         slot = value;
         messages = OuroChatRules.ParseMessages(value);
-        stack.Children.Clear();
-        foreach (var m in messages)
-        {
-            if (!made.TryGetValue(m.Id, out var view)) made[m.Id] = view = new OuroMessage();
-            view.Author = m.Author;
-            view.Time = m.Time;
-            view.Text = m.Text;
-            view.Role = m.Mine ? OuroMessageRole.User : OuroMessageRole.Assistant;
-            stack.Children.Add(view);
-        }
-        foreach (var gone in made.Keys.Where(k => messages.All(m => m.Id != k)).ToList()) made.Remove(gone);
+        var appended = before.Count > 0 && messages.Count > before.Count &&
+            before.Select((m, i) => m.Id == messages[i].Id).All(same => same);
+        SetScrollMode(appended && wasAtBottom ? ItemsUpdatingScrollMode.KeepLastItemInView : ItemsUpdatingScrollMode.KeepItemsInView);
+        OuroChatRules.ReconcileMessages(rows, messages);
         foreach (var m in OuroChatRules.ToAnnounce(before, messages)) Announce(m);
-        if (before.Count == 0 || wasAtBottom)
+        if (before.Count == 0 || appended && wasAtBottom)
         {
-            scroller.Loaded -= OpenAtNewest;
-            if (scroller.IsLoaded)
+            openAtNewest = true;
+            if (list.IsLoaded)
             {
-                scroller.UpdateLayout();
+                list.UpdateLayout();
                 ToNewest();
+                openAtNewest = false;
             }
-            else scroller.Loaded += OpenAtNewest;
         }
         Refresh();
     }
 
-    private void OpenAtNewest(object sender, RoutedEventArgs e)
+    private void OnListLoaded()
     {
-        scroller.Loaded -= OpenAtNewest;
-        scroller.UpdateLayout();
-        ToNewest();
+        var viewer = FindScrollViewer(list);
+        if (!ReferenceEquals(scroller, viewer))
+        {
+            if (scroller is not null) scroller.ViewChanged -= OnViewChanged;
+            scroller = viewer;
+            if (scroller is not null) scroller.ViewChanged += OnViewChanged;
+        }
+        SetScrollMode(scrollMode);
+        if (openAtNewest)
+        {
+            list.UpdateLayout();
+            ToNewest();
+            openAtNewest = false;
+        }
+        Refresh();
     }
 
-    private void ToNewest() => scroller.ChangeView(null, scroller.ScrollableHeight, null, true);
+    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) => Refresh();
+
+    private void SetScrollMode(ItemsUpdatingScrollMode mode)
+    {
+        scrollMode = mode;
+        if (list.ItemsPanelRoot is ItemsStackPanel panel) panel.ItemsUpdatingScrollMode = mode;
+    }
+
+    private void ToNewest()
+    {
+        if (rows.Count == 0) return;
+        list.ScrollIntoView(rows[^1]);
+        list.UpdateLayout();
+        scroller?.ChangeView(null, scroller.ScrollableHeight, null, true);
+    }
+
+    private void ToOldest()
+    {
+        if (rows.Count == 0) return;
+        list.ScrollIntoView(rows[0]);
+        scroller?.ChangeView(null, 0, null, true);
+    }
+
+    private void OnListPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (scroller is null) return;
+        var offset = scroller.VerticalOffset;
+        switch (e.Key)
+        {
+            case VirtualKey.Up:
+                scroller.ChangeView(null, Math.Max(0, offset - 48), null, true);
+                break;
+            case VirtualKey.Down:
+                scroller.ChangeView(null, Math.Min(scroller.ScrollableHeight, offset + 48), null, true);
+                break;
+            case VirtualKey.Home:
+                ToOldest();
+                break;
+            case VirtualKey.End:
+                ToNewest();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private static ScrollViewer? FindScrollViewer(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is ScrollViewer viewer) return viewer;
+            if (FindScrollViewer(child) is { } found) return found;
+        }
+        return null;
+    }
+
+    private static void Fill(ListViewItem item, OuroListMessage message)
+    {
+        item.Padding = new Thickness(0);
+        item.Margin = new Thickness(0, 0, 0, OuroChatRules.MessageGap);
+        item.MinHeight = 0;
+        item.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        item.IsTabStop = false;
+        AutomationProperties.SetName(item, OuroChatRules.MessageName(message.Author, message.Time, message.Text, false, false));
+        if (item.ContentTemplateRoot is not Grid grid) return;
+        if (grid.Children.OfType<OuroMessage>().FirstOrDefault() is not { } view)
+        {
+            view = new OuroMessage();
+            AutomationProperties.SetAccessibilityView(view, AccessibilityView.Raw);
+            grid.Children.Add(view);
+        }
+        view.Author = message.Author;
+        view.Time = message.Time;
+        view.Text = message.Text;
+        view.Role = message.Mine ? OuroMessageRole.User : OuroMessageRole.Assistant;
+    }
 
     private void Announce(OuroListMessage m)
     {
@@ -153,7 +258,7 @@ public sealed partial class OuroMessageList : Control
     // A button that goes while focus is on it hands focus to the conversation, not to the top of the page.
     private void Show(OuroButton button, bool shown)
     {
-        if (!shown && button.FocusState != FocusState.Unfocused) scroller.Focus(FocusState.Programmatic);
+        if (!shown && button.FocusState != FocusState.Unfocused) list.Focus(FocusState.Programmatic);
         button.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -162,17 +267,21 @@ public sealed partial class OuroMessageList : Control
         if (root is null) return;
         var p = OuroUI.SurfacePaint(this);
         older.Label = olderLabel;
-        // A long conversation scrolls with the arrow and page keys once focus is on it, so it is a tab stop while there is more than fits.
-        scroller.IsTabStop = scroller.ScrollableHeight > 1;
-        AutomationProperties.SetName(scroller, label);
+        // The list is one tab stop; PreviewKeyDown scrolls before its internal ScrollViewer consumes the navigation keys.
+        list.IsTabStop = scroller is { ScrollableHeight: > 1 };
+        AutomationProperties.SetName(list, label);
         Show(older, hasOlder);
         jump.Label = jumpLabel;
-        Show(jump, !OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight));
+        Show(jump, scroller is not null && !OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight));
         OuroUI.Report(this, "", "message-list",
             ("words", OuroPaint.Hex(p.Text)), ("behind", OuroPaint.Hex(p.Behind)),
             ("messages", messages.Count), ("hasOlder", hasOlder), ("olderName", olderLabel),
             ("announce", "polite"), ("notified", notified),
-            ("trimmed", Trimmed), ("textHeight", Math.Round(stack.Children.OfType<OuroMessage>().Sum(m => m.TextHeight))));
+            ("realized", realized.Count), ("trimmed", Trimmed),
+            ("textHeight", Math.Round(realized
+                .Where(item => item.ContentTemplateRoot is Grid)
+                .SelectMany(item => ((Grid)item.ContentTemplateRoot).Children.OfType<OuroMessage>())
+                .Sum(m => m.TextHeight)));
     }
 }
 

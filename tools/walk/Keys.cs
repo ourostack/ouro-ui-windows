@@ -3,10 +3,13 @@
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
+//   rememberbounds K X   remember X's screen bounds as K     samebounds K P   X has not moved by more than P pixels
+//   movedbounds K P      X has moved by more than P pixels
 //   shown X      X is there                                  gone X       X is not
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
 //   says W       a screen reader was told W since the last keys
 // X is Role|Name, Role|Start of a name*, *|Name for any role, or #automationId. {case} is the scenario's component.case.
+using System.Diagnostics;
 using System.Text.Json;
 using System.Windows.Automation;
 
@@ -16,6 +19,7 @@ internal sealed class Keys(string app)
 {
     private Shop shop = Open(app);
     private int before;
+    private readonly Dictionary<string, (string Target, double X, double Y, double Width, double Height)> bounds = [];
 
     private static Shop Open(string app)
     {
@@ -32,6 +36,7 @@ internal sealed class Keys(string app)
             if (!s.TryGetProperty("do", out var steps)) continue;
             foreach (var on in s.GetProperty("cases").EnumerateObject())
             {
+                bounds.Clear();
                 var at = $"{s.GetProperty("component").GetString()}.{on.Name}";
                 var record = new List<object>();
                 string? failed = null;
@@ -111,6 +116,73 @@ internal sealed class Keys(string app)
                 }
                 Thread.Sleep(150);
                 return true;
+            case "rememberbounds":
+            {
+                var cut = what.IndexOf(' ');
+                var key = what[..cut];
+                var target = what[(cut + 1)..];
+                var element = Wait.For(() => shop.Find(target, scope), wait) ?? throw new InvalidOperationException($"no {target}");
+                var rect = element.Current.BoundingRectangle;
+                bounds[key] = (target, rect.X, rect.Y, rect.Width, rect.Height);
+                got = $"{rect.X:0.##},{rect.Y:0.##} {rect.Width:0.##}x{rect.Height:0.##}";
+                return true;
+            }
+            case "samebounds":
+            {
+                var cut = what.LastIndexOf(' ');
+                var key = what[..cut];
+                var tolerance = double.Parse(what[(cut + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+                var movement = double.NaN;
+                var stableSince = Stopwatch.StartNew();
+                var stable = false;
+                var stayed = Wait.For(() =>
+                {
+                    var anchor = bounds[key];
+                    var element = shop.Find(anchor.Target, scope);
+                    if (element is null) return null;
+                    var rect = element.Current.BoundingRectangle;
+                    movement = new[]
+                    {
+                        Math.Abs(rect.X - anchor.X), Math.Abs(rect.Y - anchor.Y),
+                        Math.Abs(rect.Width - anchor.Width), Math.Abs(rect.Height - anchor.Height),
+                    }.Max();
+                    if (movement > tolerance)
+                    {
+                        stable = false;
+                        return null;
+                    }
+                    if (!stable)
+                    {
+                        stable = true;
+                        stableSince.Restart();
+                    }
+                    return stableSince.ElapsedMilliseconds >= 250 ? element : null;
+                }, wait);
+                got = double.IsNaN(movement) ? "anchor not found" : $"{movement:0.##} px";
+                return stayed is not null;
+            }
+            case "movedbounds":
+            {
+                var cut = what.LastIndexOf(' ');
+                var key = what[..cut];
+                var tolerance = double.Parse(what[(cut + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+                var movement = double.NaN;
+                var moved = Wait.For(() =>
+                {
+                    var anchor = bounds[key];
+                    var element = shop.Find(anchor.Target, scope);
+                    if (element is null) return null;
+                    var rect = element.Current.BoundingRectangle;
+                    movement = new[]
+                    {
+                        Math.Abs(rect.X - anchor.X), Math.Abs(rect.Y - anchor.Y),
+                        Math.Abs(rect.Width - anchor.Width), Math.Abs(rect.Height - anchor.Height),
+                    }.Max();
+                    return movement > tolerance ? element : null;
+                }, wait);
+                got = double.IsNaN(movement) ? "anchor not found" : $"{movement:0.##} px";
+                return moved is not null;
+            }
             case "at":
             {
                 var found = Wait.For(() => Shop.Focused() is { } now && Shop.Matches(now, what) && Mine(now, scope) ? now : null, wait);

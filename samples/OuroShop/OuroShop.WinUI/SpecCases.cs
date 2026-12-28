@@ -304,9 +304,17 @@ internal sealed class SpecCases
         var older = new OuroMessageList { Label = "Team chat", HasOlder = true, Messages = "a: Ana | 9:41 | Morning." };
         older.LoadOlder += (_, _) => Hear("message-list.older-available", "loadOlder");
         Case("message-list", "older-available", older);
-        var lines = Enumerable.Range(1, 20).Select(i => $"m{i}: {(i % 2 == 0 ? "You" : "Ana")} | 9:{i + 10} | Message {i}.{(i % 2 == 0 ? " | mine" : "")}");
+        var lines = Enumerable.Range(1, 2000).Select(i => $"m{i}: Guest | 9:{i % 60:00} | Message {i} {new string('x', i % 7 * 35)}{(i % 2 == 0 ? " | mine" : "")}");
         var log = new OuroMessageList { Label = "Long chat", Messages = string.Join("; ", lines), Height = 240 };
         Extra("message-list", "long", log);
+        var history = new OuroMessageList { Label = "Conversation history", HasOlder = true, Messages = string.Join("; ", lines), Height = 240 };
+        history.LoadOlder += (_, _) =>
+        {
+            var olderLines = Enumerable.Range(1, 100).Select(i => $"older{i}: Guest | 8:00 | Earlier {i}.");
+            history.Messages = string.Join("; ", olderLines) + "; " + history.Messages;
+            Hear("message-list.prepend", "loadOlder");
+        };
+        Extra("message-list", "prepend", history);
         OuroComposer Write(string id, OuroComposer c)
         {
             c.Send += (_, text) =>
