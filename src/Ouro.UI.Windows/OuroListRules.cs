@@ -45,8 +45,7 @@ public static class OuroListRules
     public static IReadOnlyList<string> Actions(string? labels) =>
         (labels ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-    /// <summary>Whether a side has an action for a long swipe to run, which every side with actions now does.</summary>
-    [Obsolete("Use OuroSwipeRules.Commits, which also takes how far the row went.")]
+    /// <summary>Whether a side has an action for a long swipe to run, as every side with actions does. <see cref="OuroSwipeRules.Commits"/> also takes how far the row went.</summary>
     public static bool SwipeCommits(int actions) => actions > 0;
 
     /// <summary>The name of a row's actions button: the name the app gave it, else "Actions for {label}".</summary>
@@ -114,13 +113,26 @@ public static class OuroSwipeRules
     /// <summary>The slowest release that is a flick, whose direction decides however short the swipe was.</summary>
     public const double Flick = 0.11;
 
+    /// <summary>How much further a row that is already open has to go for a release to run the first action, so a touch that barely moves it runs nothing.</summary>
+    public const double Further = 40;
+
+    /// <summary>How much of a row stays in view when its actions are wider than it, for a finger to press or drag it back.</summary>
+    public const double Kept = 44;
+
     private const double Resistance = 0.55, Response = 0.3, RestDistance = 0.5, RestSpeed = 0.01;
 
     /// <summary>Whether a release at this speed is a flick.</summary>
     public static bool IsFlick(double speed) => Math.Abs(speed) >= Flick;
 
-    /// <summary>Whether a release here would run the first action of a side that has <paramref name="actions"/> actions.</summary>
-    public static bool Commits(double place, double width, int actions) => actions > 0 && width > 0 && Math.Abs(place) >= width * CommitFraction;
+    /// <summary>How far a row opens on a side whose actions want <paramref name="wanted"/>: all of it, or less where that would push the row out of view.</summary>
+    public static double Opening(double wanted, double width) => Math.Min(wanted, Math.Max(width - Kept, 0));
+
+    /// <summary>
+    /// Whether a release here would run the first action of a side that has <paramref name="actions"/> actions: past 60% of the row, and further than
+    /// <paramref name="taken"/>, where the finger took the row, when that was already on this side.
+    /// </summary>
+    public static bool Commits(double place, double width, int actions, double taken = 0) =>
+        actions > 0 && width > 0 && Math.Abs(place) >= Math.Max(width * CommitFraction, taken * Math.Sign(place) > 0 ? Math.Abs(taken) + Further : 0);
 
     /// <summary>Where the row is when the finger has taken it to <paramref name="wanted"/>: under the finger, resisting past its own width, and all the way on a side with no actions.</summary>
     public static double Follow(double wanted, double width, bool actions) =>
@@ -130,14 +142,14 @@ public static class OuroSwipeRules
 
     /// <summary>
     /// What a release does. Past 60% of the row it runs the first action, unless the finger was flicking the row back. Short of that, a flick goes the way it was
-    /// moving and a slow release opens past half of the actions' width.
+    /// moving and a slow release opens past half of the actions' width. <paramref name="taken"/> is where the finger took the row.
     /// </summary>
-    public static OuroSwipeRelease Release(double place, double speed, double width, double strip, int actions)
+    public static OuroSwipeRelease Release(double place, double speed, double width, double strip, int actions, double taken = 0)
     {
         if (actions == 0 || place == 0) return OuroSwipeRelease.Close;
         var flick = IsFlick(speed);
         var opening = Math.Sign(speed) == Math.Sign(place);
-        if (Commits(place, width, actions) && (opening || !flick)) return OuroSwipeRelease.Run;
+        if (Commits(place, width, actions, taken) && (opening || !flick)) return OuroSwipeRelease.Run;
         return (flick ? opening : Math.Abs(place) > strip / 2) ? OuroSwipeRelease.Open : OuroSwipeRelease.Close;
     }
 

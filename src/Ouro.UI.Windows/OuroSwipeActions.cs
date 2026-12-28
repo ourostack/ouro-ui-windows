@@ -89,10 +89,17 @@ public sealed partial class OuroSwipeActions : Control
         };
         Unloaded += (_, _) => Rest();
         button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPressedProperty, (_, _) => Press());
-        button.GotFocus += (_, _) => Show(true);
+        button.GotFocus += (_, _) =>
+        {
+            Show(true);
+            // An open row can have its button past the edge, where focus would not be seen.
+            if (open != 0 && !dragging) Settle(0);
+        };
         button.LostFocus += (_, _) => Show(!touched);
         AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
+            // A second finger changes nothing for the one that has the row.
+            if (dragging) return;
             touched = e.Pointer.PointerDeviceType == PointerDeviceType.Touch;
             Show(!touched);
             finger = e.Pointer;
@@ -103,23 +110,29 @@ public sealed partial class OuroSwipeActions : Control
             caught = true;
         }), true);
         // Only a tap, or a scroll: a caught row goes on to where it was going.
-        AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) =>
+        AddHandler(PointerReleasedEvent, new PointerEventHandler((_, e) =>
         {
+            if (e.Pointer.PointerId != finger?.PointerId) return;
             lifted = true;
             if (caught && !dragging) Settle(open);
         }), true);
         // Windows can take the finger away mid-drag, which is not a person letting go: the row goes back to where it was and nothing runs.
-        AddHandler(PointerCanceledEvent, new PointerEventHandler((_, _) => { if (caught || dragging) Settle(open); }), true);
+        AddHandler(PointerCanceledEvent, new PointerEventHandler((_, e) =>
+        {
+            if (e.Pointer.PointerId == finger?.PointerId && (caught || dragging)) Settle(open);
+        }), true);
         // A lift ends the capture too, and so does the row taking the finger from a button inside it.
         AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, e) =>
         {
+            if (e.Pointer.PointerId != finger?.PointerId) return;
             if (dragging ? !lifted && ReferenceEquals(e.OriginalSource, this) : caught) Settle(open);
         }), true);
         // The strips' widths follow the text size.
         OuroUI.Follow(this, Build);
         SizeChanged += (_, _) =>
         {
-            Put(place);
+            if (open != 0) target = open * Opening(open);
+            Put(open != 0 && !dragging && !springing ? target : place);
             Refresh();
         };
         row.SizeChanged += (_, _) => Refresh();
@@ -235,7 +248,7 @@ public sealed partial class OuroSwipeActions : Control
 
     // The row's place is read before the app acts, because the app removes the row from its parent as it handles the action; once the menu has closed, focus goes to
     // the row that took its place.
-    private void Choose(string action)
+    private void Choose(string action, FocusState how = FocusState.Keyboard)
     {
         var parent = Parent as Panel;
         var at = parent?.Children.IndexOf(this) ?? -1;
@@ -246,17 +259,19 @@ public sealed partial class OuroSwipeActions : Control
             if (parent.Children.Contains(this)) return;
             var next = OuroListRules.FocusAfterRemoval(at, parent.Children.Count);
             if (next < 0) return;
-            (FocusManager.FindFirstFocusableElement(parent.Children[next]) as Control)?.Focus(FocusState.Keyboard);
+            (FocusManager.FindFirstFocusableElement(parent.Children[next]) as Control)?.Focus(how);
         });
     }
 
     private Strip Side(double at) => at > 0 ? before : after;
 
-    // A choice closes the row, and tells the app what was chosen.
+    private double Opening(int side) => OuroSwipeRules.Opening(Side(side).Natural, ActualWidth);
+
+    // A choice closes the row, and tells the app what was chosen. It was a finger's, so the focus it moves draws no ring.
     private void Pick(string action)
     {
         Settle(0);
-        Choose(action);
+        Choose(action, FocusState.Pointer);
     }
 
     private void Take(ManipulationStartedRoutedEventArgs e)
@@ -291,10 +306,10 @@ public sealed partial class OuroSwipeActions : Control
         var at = Toward(e.Velocities.Linear.X);
         var side = Side(place);
         var flick = OuroSwipeRules.IsFlick(at);
-        var release = OuroSwipeRules.Release(place, at, ActualWidth, side.Natural, side.Count);
+        var release = OuroSwipeRules.Release(place, at, ActualWidth, OuroSwipeRules.Opening(side.Natural, ActualWidth), side.Count, taken);
         var primary = side.Primary;
         Settle(release == OuroSwipeRelease.Open ? Math.Sign(place) : 0, at, flick);
-        if (release == OuroSwipeRelease.Run) Choose(primary);
+        if (release == OuroSwipeRelease.Run) Choose(primary, FocusState.Pointer);
     }
 
     // A manipulation is told in the window's direction; the row's own runs the other way when it reads from the right.
@@ -322,7 +337,7 @@ public sealed partial class OuroSwipeActions : Control
         open = Side(side).Count == 0 ? 0 : side;
         Listen(open != 0);
         shield.Visibility = open != 0 ? Visibility.Visible : Visibility.Collapsed;
-        target = open * Side(open).Natural;
+        target = open * Opening(open);
         if (place == target || !OuroUI.AnimationsEnabled || !IsLoaded)
         {
             Put(target);
@@ -364,8 +379,8 @@ public sealed partial class OuroSwipeActions : Control
         if (root is null) return;
         root.Clip = at == 0 ? null : new RectangleGeometry { Rect = new(0, 0, root.ActualWidth, root.ActualHeight) };
         // Only under a finger: a side wide enough to rest open past 60% of a narrow row keeps all its actions.
-        before.Reveal(Math.Max(at, 0), dragging && OuroSwipeRules.Commits(at, ActualWidth, before.Count));
-        after.Reveal(Math.Max(-at, 0), dragging && OuroSwipeRules.Commits(at, ActualWidth, after.Count));
+        before.Reveal(Math.Max(at, 0), OuroSwipeRules.Opening(before.Natural, ActualWidth), dragging && OuroSwipeRules.Commits(at, ActualWidth, before.Count, taken));
+        after.Reveal(Math.Max(-at, 0), OuroSwipeRules.Opening(after.Natural, ActualWidth), dragging && OuroSwipeRules.Commits(at, ActualWidth, after.Count, taken));
     }
 
     // An open row closes on a press outside it, on Escape and when a list it is in scrolls.
@@ -475,7 +490,7 @@ internal sealed partial class Strip : Grid
     /// <summary>The side's first action, the one a long swipe runs.</summary>
     public string Primary { get; private set; } = "";
 
-    /// <summary>The width the actions want, which is how far the row opens.</summary>
+    /// <summary>The width the actions want, which is how far the row opens where it has the room.</summary>
     public double Natural { get; private set; }
 
     public void Fill(IReadOnlyList<string> actions, OuroPaintResult primary, OuroPaintResult rest, Action<string> chosen)
@@ -489,9 +504,11 @@ internal sealed partial class Strip : Grid
         foreach (var action in leading ? actions : actions.Reverse())
         {
             var paint = action == Primary ? primary : rest;
-            var words = new TextBlock { Text = action, Foreground = OuroUI.Brush(paint.Label), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
+            var words = new TextBlock { Text = action, Foreground = OuroUI.Brush(paint.Label), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
             AutomationProperties.SetAccessibilityView(words, AccessibilityView.Raw);
             var cell = new Border { Background = OuroUI.Brush(paint.Fill), Padding = new Thickness(12, 0, 12, 0), Child = words };
+            // Measured on the page, with the font it inherits there.
+            Children.Add(cell);
             words.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
             var width = Math.Max(OuroSwipeRules.ActionWidth, Math.Ceiling(words.DesiredSize.Width) + 24);
             Natural += width;
@@ -510,16 +527,15 @@ internal sealed partial class Strip : Grid
             cell.Tapped += (_, _) => chosen(action);
             SetColumn(cell, ColumnDefinitions.Count);
             ColumnDefinitions.Add(new() { Width = new GridLength(width, GridUnitType.Star) });
-            Children.Add(cell);
         }
     }
 
-    /// <summary>Shows the actions with <paramref name="shown"/> effective pixels of them uncovered; <paramref name="all"/> gives the first one the whole space.</summary>
-    public void Reveal(double shown, bool all)
+    /// <summary>Shows the actions, <paramref name="whole"/> wide, with <paramref name="shown"/> effective pixels of them uncovered; <paramref name="all"/> gives the first one the whole space.</summary>
+    public void Reveal(double shown, double whole, bool all)
     {
         Visibility = shown > 0 && Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (Visibility == Visibility.Collapsed) return;
-        Width = Math.Max(Natural, shown);
+        Width = Math.Max(whole, shown);
         shift.X = (Width - shown) * (leading ? -1 : 1);
         var first = leading ? 0 : Count - 1;
         for (var i = 0; i < Count; i++) Children[i].Opacity = all && i != first ? 0 : 1;

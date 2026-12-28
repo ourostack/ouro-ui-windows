@@ -36,6 +36,25 @@ public class ListTests
     public void A_swipe_past_60_percent_runs_the_first_action_and_a_shorter_one_opens_or_closes(double place, double speed, int actions, OuroSwipeRelease release) =>
         Assert.Equal(release, OuroSwipeRules.Release(place, speed, 400, 160, actions));
 
+    [Theory]
+    [InlineData(-160, -163, OuroSwipeRelease.Open)]
+    [InlineData(-160, -199, OuroSwipeRelease.Open)]
+    [InlineData(-160, -200, OuroSwipeRelease.Run)]
+    [InlineData(0, -160, OuroSwipeRelease.Run)]
+    [InlineData(160, -160, OuroSwipeRelease.Run)]
+    public void A_row_already_open_past_60_percent_runs_its_first_action_only_when_dragged_further(double taken, double place, OuroSwipeRelease release) =>
+        Assert.Equal(release, OuroSwipeRules.Release(place, 0, 260, 160, 2, taken));
+
+    [Fact]
+    public void Actions_wider_than_the_row_leave_part_of_it_in_view()
+    {
+        Assert.Equal(160, OuroSwipeRules.Opening(160, 400));
+        Assert.Equal(156, OuroSwipeRules.Opening(400, 200));
+        Assert.Equal(0, OuroSwipeRules.Opening(160, 20));
+        Assert.True(OuroListRules.SwipeCommits(2));
+        Assert.False(OuroListRules.SwipeCommits(0));
+    }
+
     [Fact]
     public void A_swiped_row_follows_the_finger_and_resists_where_there_is_nothing()
     {

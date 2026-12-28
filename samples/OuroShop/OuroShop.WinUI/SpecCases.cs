@@ -224,10 +224,20 @@ internal sealed class SpecCases
             s.ActionInvoked += (_, action) => Hear($"swipe-actions.{id}", $"action {action}");
             return s;
         }
+        // Row content as wide as the row that says when it was pressed, which a swipe across it must not do.
+        OuroButton Pressed(string id)
+        {
+            var b = Slot("content", "Lunch plans");
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            b.Click += (_, _) => Hear($"swipe-actions.{id}", "pressed");
+            return b;
+        }
         Case("swipe-actions", "trailing-delete", Swipe("trailing-delete", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Content = Slot("content", "Lunch plans") }));
         Case("swipe-actions", "named-actions-button", Swipe("named-actions-button", new() { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Slot("content", "Lunch plans") }));
         // The two actions are wider than 60% of the row, so it rests open past where a release runs the first.
-        Extra("swipe-actions", "narrow", Swipe("narrow", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Width = 260, HorizontalAlignment = HorizontalAlignment.Left, Content = Slot("content", "Lunch plans") }));
+        Extra("swipe-actions", "narrow", Swipe("narrow", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Width = 260, HorizontalAlignment = HorizontalAlignment.Left, Content = Pressed("narrow") }));
+        // Three actions wider than the row, which keeps part of itself in view.
+        Extra("swipe-actions", "crowded", Swipe("crowded", new() { Label = "Lunch plans", Trailing = "Delete, Archive, Remind me later", Tone = OuroTone.Destructive, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Content = Pressed("crowded") }));
         Extra("swipe-actions", "right-to-left", Swipe("right-to-left", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, FlowDirection = FlowDirection.RightToLeft, Content = Slot("content", "Lunch plans") }));
         var gone = new StackPanel();
         foreach (var name in new[] { "Lentil soup", "Pea risotto", "Plum tart" })
