@@ -3,6 +3,7 @@
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
 //   swipe X by F take a finger across X by F of its width, toward the start when F is below 0, stop, and lift it; "flick X by F" lifts it as it moves
+//   lose X by F  a swipe that Windows cancels before the finger lifts
 //   tap X at F   put a finger on X, F of its width from its start edge, and lift it; "hold X at F" lifts it after a second and a half
 //   pan X        take a finger that starts on X up or down, and the page scrolls
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
@@ -139,7 +140,7 @@ internal sealed class Keys(string app)
                 }
                 Thread.Sleep(150);
                 return true;
-            case "swipe" or "flick" or "tap" or "hold":
+            case "swipe" or "flick" or "lose" or "tap" or "hold":
             {
                 Mark();
                 var cut = what.LastIndexOf(verb is "tap" or "hold" ? " at " : " by ", StringComparison.Ordinal);
@@ -148,9 +149,9 @@ internal sealed class Keys(string app)
                 var r = verb is "tap" or "hold" && !row.IsEmpty ? row : row = InView(what[..cut], scope);
                 // A swipe is centred on X, so it starts and ends on it whichever way it goes.
                 var (from, to) = verb is "tap" or "hold" ? (by, by) : (0.5 - by / 2, 0.5 + by / 2);
-                var steps = verb switch { "swipe" => 40, "flick" => 8, _ => 0 };
+                var steps = verb switch { "swipe" or "lose" => 40, "flick" => 8, _ => 0 };
                 var path = Enumerable.Range(0, steps + 1).Select(i => ((int)(r.X + r.Width * (from + (to - from) * i / Math.Max(steps, 1))), (int)(r.Y + r.Height / 2))).ToList();
-                Hands.Touch(path, verb switch { "swipe" => 300, "flick" => 0, "hold" => 1500, _ => 60 });
+                Hands.Touch(path, verb switch { "swipe" or "lose" => 300, "flick" => 0, "hold" => 1500, _ => 60 }, taken: verb == "lose");
                 got = $"{r.Width:0} px wide, {path[0].Item1},{path[0].Item2} to {path[^1].Item1},{path[^1].Item2}";
                 Thread.Sleep(600);
                 return true;

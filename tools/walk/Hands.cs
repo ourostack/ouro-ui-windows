@@ -101,14 +101,14 @@ internal static class Hands
     [DllImport("user32.dll", SetLastError = true)] private static extern bool InitializeTouchInjection(uint fingers, uint feedback);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool InjectTouchInput(uint count, Finger[] fingers);
 
-    private const uint InRange = 2, InContact = 4, FingerDown = 0x10000, FingerMoved = 0x20000, FingerUp = 0x40000;
+    private const uint InRange = 2, InContact = 4, FingerDown = 0x10000, FingerMoved = 0x20000, FingerUp = 0x40000, Canceled = 0x8000;
     private static bool touching;
 
     /// <summary>
     /// Puts a finger down at the first point, takes it through the others, one every <paramref name="frame"/> ms, and holds it at the last for
-    /// <paramref name="hold"/> ms before it lifts, so a hold of zero is a flick.
+    /// <paramref name="hold"/> ms before it lifts, so a hold of zero is a flick. With <paramref name="taken"/> Windows cancels the touch in place of the lift.
     /// </summary>
-    public static void Touch(IReadOnlyList<(int X, int Y)> path, int hold, int frame = 10)
+    public static void Touch(IReadOnlyList<(int X, int Y)> path, int hold, int frame = 10, bool taken = false)
     {
         // 3 is TOUCH_FEEDBACK_NONE: Windows draws no ring under the finger, so a screenshot shows the app alone.
         if (!touching && !InitializeTouchInjection(1, 3)) throw new InvalidOperationException($"Windows refused touch injection, error {Marshal.GetLastWin32Error()}");
@@ -125,7 +125,7 @@ internal static class Hands
             Thread.Sleep(frame);
             Inject(path[^1], FingerMoved | InRange | InContact);
         }
-        Inject(path[^1], FingerUp);
+        Inject(path[^1], taken ? FingerUp | Canceled : FingerUp);
     }
 
     private static void Inject((int X, int Y) at, uint flags)

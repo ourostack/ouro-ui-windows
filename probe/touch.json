@@ -1,5 +1,71 @@
 {
+ "about": "Every clause of every spec's accessibility.keyboard, and how Windows shows it. `says` quotes the spec, word for word; together they must cover it. `do` is a scenario tools/walk/Keys.cs presses at the real window, once for each case. `walk` is a clause the Tab walk shows (tools/claims.mts, focus.order), `tree` one the tree's order shows, and `unobserved` one Windows doesn't show, with the reason. `events` names the spec's events a scenario raises, and `closes` the way of closing focus.returns checks.",
  "scenarios": [
+  {
+   "component": "swipe-actions",
+   "says": [
+    "Enter or Space opens the menu, the arrow keys move through its actions, Enter chooses one and Escape closes it, and focus goes back to the menu button"
+   ],
+   "events": [
+    "menu",
+    "action"
+   ],
+   "closes": [
+    "Escape",
+    "choice"
+   ],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "focus Button|Actions for Lunch plans",
+    "keys Enter",
+    "hears menu",
+    "at MenuItem|Delete",
+    "keys Down",
+    "at MenuItem|Archive",
+    "keys Escape",
+    "quiet",
+    "at Button|Actions for Lunch plans",
+    "keys Space",
+    "hears menu",
+    "at MenuItem|Delete",
+    "keys Down Enter",
+    "hears action Archive",
+    "at Button|Actions for Lunch plans"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [
+    "Enter or Space opens the menu, the arrow keys move through its actions, Enter chooses one and Escape closes it, and focus goes back to the menu button"
+   ],
+   "events": [
+    "menu",
+    "action"
+   ],
+   "closes": [
+    "Escape",
+    "choice"
+   ],
+   "cases": {
+    "named-actions-button": {}
+   },
+   "do": [
+    "focus Button|More for lunch",
+    "keys Space",
+    "hears menu",
+    "at MenuItem|Pin",
+    "keys Escape",
+    "quiet",
+    "at Button|More for lunch",
+    "keys Enter",
+    "at MenuItem|Pin",
+    "keys Enter",
+    "hears action Pin",
+    "at Button|More for lunch"
+   ]
+  },
   {
    "component": "swipe-actions",
    "says": [],
@@ -25,6 +91,34 @@
     "click outside",
     "gone MenuItem|{m}",
     "at Button|{n}"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [
+    "A chosen action that removes the row moves focus to the next row (the one before, when it was last)"
+   ],
+   "events": [
+    "action"
+   ],
+   "closes": [
+    "replaced"
+   ],
+   "cases": {
+    "removed": {}
+   },
+   "do": [
+    "focus Button|Actions for Pea risotto",
+    "keys Enter",
+    "at MenuItem|Delete",
+    "keys Enter",
+    "gone Button|Actions for Pea risotto",
+    "at Button|Actions for Plum tart",
+    "keys Enter",
+    "at MenuItem|Delete",
+    "keys Enter",
+    "gone Button|Actions for Plum tart",
+    "at Button|Actions for Lentil soup"
    ]
   },
   {
@@ -101,7 +195,9 @@
     "quiet",
     "hold Group|Lunch plans at 0.3",
     "hears menu",
+    "shown MenuItem|Delete",
     "keys Escape",
+    "gone MenuItem|Delete",
     "quiet"
    ]
   },
@@ -116,6 +212,32 @@
     "hears action Pin",
     "swipe Group|Lunch plans by -0.7",
     "quiet"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "trailing-delete": {}
+   },
+   "do": [
+    "lose Group|Lunch plans by -0.7",
+    "quiet",
+    "tap Group|Lunch plans at 0.94",
+    "quiet"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "narrow": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by -0.5",
+    "quiet",
+    "tap Group|Lunch plans at 0.54",
+    "hears action Archive"
    ]
   },
   {
@@ -142,9 +264,9 @@
     "removed": {}
    },
    "do": [
-    "swipe Group|Pea risotto by -0.7",
+    "swipe Group|Lentil soup by -0.7",
     "hears action Delete",
-    "gone Button|Actions for Pea risotto"
+    "gone Button|Actions for Lentil soup"
    ]
   }
  ]
