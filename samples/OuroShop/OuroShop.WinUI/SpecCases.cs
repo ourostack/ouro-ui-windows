@@ -310,9 +310,10 @@ internal sealed class SpecCases
         var history = new OuroMessageList { Label = "Conversation history", HasOlder = true, Messages = string.Join("; ", lines), Height = 240 };
         history.LoadOlder += (_, _) =>
         {
+            Hear("message-list.prepend", "loadOlder");
             var olderLines = Enumerable.Range(1, 100).Select(i => $"older{i}: Guest | 8:00 | Earlier {i}.");
             history.Messages = string.Join("; ", olderLines) + "; " + history.Messages;
-            Hear("message-list.prepend", "loadOlder");
+            Hear("message-list.prepend", "historyUpdated");
         };
         Extra("message-list", "prepend", history);
         OuroComposer Write(string id, OuroComposer c)

@@ -2,6 +2,7 @@
 // and the words of the spec it shows, then its steps. tools/claims.mts judges the record this writes.
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
+//   hit X        verify X's clickable point                  clickhit X   click X at its verified clickable point
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
 //   rememberbounds K X   remember X's screen bounds as K     samebounds K P   X has not moved by more than P pixels
 //   movedbounds K P      X has moved by more than P pixels
@@ -11,6 +12,7 @@
 // X is Role|Name, Role|Start of a name*, *|Name for any role, or #automationId. {case} is the scenario's component.case.
 using System.Diagnostics;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Automation;
 
 namespace OuroShop.Walk;
@@ -80,6 +82,24 @@ internal sealed class Keys(string app)
         shop.Hush();
     }
 
+    private static bool Usable(AutomationElement element)
+    {
+        var current = element.Current;
+        var rect = current.BoundingRectangle;
+        return Bounds.Usable(rect.X, rect.Y, rect.Width, rect.Height, current.IsOffscreen);
+    }
+
+    private static Point? HitPoint(AutomationElement target)
+    {
+        if (!Usable(target) || !target.TryGetClickablePoint(out var point) ||
+            !double.IsFinite(point.X) || !double.IsFinite(point.Y)) return null;
+        if (point.X < int.MinValue || point.X > int.MaxValue || point.Y < int.MinValue || point.Y > int.MaxValue) return null;
+        point = new Point((int)point.X, (int)point.Y);
+        for (var hit = AutomationElement.FromPoint(point); hit is not null; hit = TreeWalker.RawViewWalker.GetParent(hit))
+            if (Shop.Id(hit) == Shop.Id(target)) return point;
+        return null;
+    }
+
     private bool Do(string step, string at, out string got)
     {
         var space = step.IndexOf(' ');
@@ -116,12 +136,30 @@ internal sealed class Keys(string app)
                 }
                 Thread.Sleep(150);
                 return true;
+            case "hit":
+            {
+                var target = Wait.For(() => shop.Find(what, scope), wait);
+                var point = target is null ? null : HitPoint(target);
+                got = point is { } p ? $"{p.X:0.##},{p.Y:0.##}" : "no visible hit point";
+                return point is not null;
+            }
+            case "clickhit":
+            {
+                Mark();
+                var target = Wait.For(() => shop.Find(what, scope), wait) ?? throw new InvalidOperationException($"no {what}");
+                var point = HitPoint(target) ?? throw new InvalidOperationException($"no visible hit point on {what}");
+                got = $"{point.X:0.##},{point.Y:0.##}";
+                Hands.Click((int)point.X, (int)point.Y);
+                Thread.Sleep(150);
+                return true;
+            }
             case "rememberbounds":
             {
                 var cut = what.IndexOf(' ');
                 var key = what[..cut];
                 var target = what[(cut + 1)..];
-                var element = Wait.For(() => shop.Find(target, scope), wait) ?? throw new InvalidOperationException($"no {target}");
+                var element = Wait.For(() => shop.Find(target, scope) is { } found && Usable(found) ? found : null, wait)
+                    ?? throw new InvalidOperationException($"no visible finite nonempty bounds for {target}");
                 var rect = element.Current.BoundingRectangle;
                 bounds[key] = (target, rect.X, rect.Y, rect.Width, rect.Height);
                 got = $"{rect.X:0.##},{rect.Y:0.##} {rect.Width:0.##}x{rect.Height:0.##}";
@@ -139,14 +177,19 @@ internal sealed class Keys(string app)
                 {
                     var anchor = bounds[key];
                     var element = shop.Find(anchor.Target, scope);
-                    if (element is null) return null;
+                    if (element is null || !Usable(element))
+                    {
+                        stable = false;
+                        movement = double.NaN;
+                        return null;
+                    }
                     var rect = element.Current.BoundingRectangle;
                     movement = new[]
                     {
                         Math.Abs(rect.X - anchor.X), Math.Abs(rect.Y - anchor.Y),
                         Math.Abs(rect.Width - anchor.Width), Math.Abs(rect.Height - anchor.Height),
                     }.Max();
-                    if (movement > tolerance)
+                    if (!double.IsFinite(movement) || movement > tolerance)
                     {
                         stable = false;
                         return null;
@@ -171,14 +214,18 @@ internal sealed class Keys(string app)
                 {
                     var anchor = bounds[key];
                     var element = shop.Find(anchor.Target, scope);
-                    if (element is null) return null;
+                    if (element is null || !Usable(element))
+                    {
+                        movement = double.NaN;
+                        return null;
+                    }
                     var rect = element.Current.BoundingRectangle;
                     movement = new[]
                     {
                         Math.Abs(rect.X - anchor.X), Math.Abs(rect.Y - anchor.Y),
                         Math.Abs(rect.Width - anchor.Width), Math.Abs(rect.Height - anchor.Height),
                     }.Max();
-                    return movement > tolerance ? element : null;
+                    return double.IsFinite(movement) && movement > tolerance ? element : null;
                 }, wait);
                 got = double.IsNaN(movement) ? "anchor not found" : $"{movement:0.##} px";
                 return moved is not null;

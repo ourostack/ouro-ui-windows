@@ -149,7 +149,7 @@
       "cases": { "long": {} },
       "do": ["gone Button|Jump*", "focus #message-list-items", "at #message-list-items", "keys Home", "shown Button|Jump*", "rememberbounds first ListItem|Guest, 9:01, Message 1*", "keys Down", "movedbounds first 1", "keys Up", "samebounds first 1", "keys End", "gone Button|Jump*", "keys Home", "shown Button|Jump*", "keys Tab", "at Button|Jump*", "keys Enter", "gone Button|Jump*", "at #message-list-items", "keys PageUp", "shown Button|Jump*", "keys Tab", "at Button|Jump*"] },
     { "component": "message-list", "says": ["Messages are read in order"], "cases": { "prepend": {} },
-      "do": ["focus #message-list-items", "at #message-list-items", "keys Home", "rememberbounds anchor ListItem|Guest, 9:01, Message 1*", "click Button|Load older messages", "hears loadOlder", "samebounds anchor 1"] },
+      "do": ["focus #message-list-items", "at #message-list-items", "keys Home", "rememberbounds anchor ListItem|Guest, 9:01, Message 1*", "hit Button|Load older messages", "clickhit Button|Load older messages", "hears loadOlder", "hears historyUpdated", "samebounds anchor 1"] },
     { "component": "message-list", "says": [], "events": ["newMessage"], "unobserved": "newMessage says that someone else's message arrived; no key or pointer raises it" },
 
     { "component": "composer", "says": ["Tab reaches the box, then Send"], "walk": true },
