@@ -167,6 +167,7 @@ internal sealed class Keys(string app)
                 Thread.Sleep(600);
                 var now = shop.Find(what, scope)!.Current.BoundingRectangle;
                 got = now.IsEmpty ? "out of view" : $"{now.Y - r.Y:0} px";
+                row = now;
                 return now.IsEmpty || Math.Abs(now.Y - r.Y) > 40;
             }
             case "at":
