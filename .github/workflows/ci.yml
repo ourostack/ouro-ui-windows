@@ -136,6 +136,7 @@ jobs:
             cmd /c "node tools/nvda/read.mts $page >> ""$env:EV\nvda.log"" 2>&1"
             if ($LASTEXITCODE) { $code = $LASTEXITCODE }
           }
+          Get-Content "$env:EV\nvda.log"
           '```' + "`n" + (Get-Content "$env:EV\nvda.log" -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
           exit $code
       - uses: actions/upload-artifact@v4

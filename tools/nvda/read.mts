@@ -69,9 +69,19 @@ try {
     { name: "sorted column", expect: "Serves, sorted descending, header item" },
     { name: "row name", expect: "Herb salad, button" },
   ];
+  const rows = [
+    { name: "Braised short ribs", position: "1 of 2", spoken: "" },
+    { name: "Herb salad", position: "2 of 2", spoken: "" },
+  ];
   // One pass of Tab through the page; a case passes when any phrase NVDA spoke contains its text, in any order.
-  for (let i = 0; i < 40 && !cases.every((c) => heard.some((p) => p.includes(c.expect))); i++) heard.push(...(await press("Tab")));
+  for (let i = 0; i < 40 && !(cases.every((c) => heard.some((p) => p.includes(c.expect))) && rows.every((r) => r.spoken)); i++) {
+    const spoken = await press("Tab");
+    heard.push(...spoken);
+    for (const row of rows)
+      if (spoken.some((p) => p.includes(`${row.name}, button`))) row.spoken = spoken.join(" | ");
+  }
   for (const c of cases) judge(c.name, heard.some((p) => p.includes(c.expect)), JSON.stringify(c.expect));
+  for (const row of rows) judge(`${row.name} row position`, row.spoken.includes(row.position), `${JSON.stringify(row.name)} and ${JSON.stringify(row.position)} on the same Tab`);
   }
   if (pressErrors) {
     console.log(`NVDA did not answer ${pressErrors} key presses`);
