@@ -98,6 +98,12 @@ internal sealed class Keys(string app)
         var hasPoint = target.TryGetClickablePoint(out var point);
         detail = $"rect {rect.X:0.##},{rect.Y:0.##} {rect.Width:0.##}x{rect.Height:0.##}; offscreen {current.IsOffscreen}; usable {usable}; point " +
             (hasPoint ? $"{point.X:0.##},{point.Y:0.##}" : "unavailable");
+        if (!hasPoint && usable)
+        {
+            point = new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
+            detail += $"; center {point.X:0.##},{point.Y:0.##}";
+            hasPoint = true;
+        }
         if (!hasPoint || !double.IsFinite(point.X) || !double.IsFinite(point.Y) ||
             point.X < int.MinValue || point.X > int.MaxValue || point.Y < int.MinValue || point.Y > int.MaxValue)
         {
