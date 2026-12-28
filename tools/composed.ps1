@@ -52,7 +52,11 @@ function Set-Field([string]$Id, [string]$Text) { (Get-Composed $Id).GetCurrentPa
 function Press([string]$Id) { Invoke-OuroButton (Get-Composed $Id) }
 function Press-Key([string]$Id) {
   [void][OuroPressInput]::SetForegroundWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle)
-  (Get-Composed $Id).SetFocus()
+  $target = Get-Composed $Id
+  $target.SetFocus()
+  $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+  Write-Host "composed: before Enter on $Id, focused id '$($focused.Current.AutomationId)', name '$($focused.Current.Name)', target focused $($target.Current.HasKeyboardFocus), offscreen $($target.Current.IsOffscreen)"
+  if (-not $target.Current.HasKeyboardFocus) { throw "Cannot press ${Id}: keyboard focus is on '$($focused.Current.AutomationId)'." }
   [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 }
 function Press-Pointer([string]$Id) {
@@ -152,7 +156,10 @@ if ($Screenshot) {
   $bmp.Save($Screenshot, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
 }
 Press-Key "CloseButton"
-Start-Sleep -Milliseconds 1500
+$sw = [Diagnostics.Stopwatch]::StartNew()
+while ($sw.ElapsedMilliseconds -lt 15000 -and (Find-ByAutomationId (Get-OuroWindow $ProcessName) "composed.confirm")) { Start-Sleep -Milliseconds 100 }
+if (Find-ByAutomationId (Get-OuroWindow $ProcessName) "composed.confirm") { throw "Cancel did not close the confirmation." }
+Write-Host "composed: Cancel closed the confirmation in $($sw.ElapsedMilliseconds) ms"
 Add-Step "cancelled"
 Press-Key "composed.share"
 [void](Read-Dialog)
