@@ -43,7 +43,8 @@ public sealed partial class OuroSwipeActions : Control
     private int open;
     // The finger that has the row, and where the row was when it took it.
     private Pointer? finger;
-    private void T(string w) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "swipe.log"), $"{Environment.TickCount64} {actionsLabel}{ActualWidth:0} place={place:0} open={open} drag={dragging} {w}\n"); } catch { } }
+    private string Down() { for (var n = under; n is not null; n = VisualTreeHelper.GetParent(n)) if (n is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase b) return $"button pressed={b.IsPressed}"; return ""; }
+    private void T(string w) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "swipe.log"), $"{Environment.TickCount64} {actionsLabel}{ActualWidth:0} place={place:0} open={open} drag={dragging} {w} {Down()}\n"); } catch { } }
     // What the finger came down on, which a button in the row holds on to until it lifts.
     private DependencyObject? under;
     private bool dragging, caught, lifted;
@@ -119,7 +120,8 @@ public sealed partial class OuroSwipeActions : Control
         {
             if (e.Pointer.PointerId != finger?.PointerId) return;
             lifted = true;
-            T("released");
+            T($"released by {e.OriginalSource?.GetType().Name}");
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => T("after"));
             if (caught && !dragging) Settle(open);
         }), true);
         // Windows can take the finger away mid-drag, which is not a person letting go: the row goes back to where it was and nothing runs.
