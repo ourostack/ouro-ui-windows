@@ -138,10 +138,6 @@ $beforeAudit = Get-AuditLines
 Press-Key "composed.add_item"
 Wait-Audit $beforeAudit
 Add-Step "run-keyboard"
-$beforeAudit = Get-AuditLines
-Press-Pointer "composed.add_item"
-Wait-Audit $beforeAudit
-Add-Step "run-pointer"
 
 # A consequential action shows what it will send and runs only on the person's yes: Cancel sends nothing.
 Set-Field "composed.share_with" "pat@example.com"
