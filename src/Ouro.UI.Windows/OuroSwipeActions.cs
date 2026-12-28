@@ -130,12 +130,18 @@ public sealed partial class OuroSwipeActions : Control
     {
         var menu = new MenuFlyout();
         OuroFocus? focus = null;
+        var opened = false;
         menu.Opened += (_, _) =>
         {
             OuroFocus.KeepFromPage(XamlRoot);
-            if (context)
+            if (!context) return;
+            opened = true;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!opened) return;
                 foreach (var item in menu.Items.OfType<Control>())
-                    if (item.IsEnabled && item.Focus(FocusState.Programmatic)) break;
+                    if (item.IsEnabled && item.Focus(FocusState.Keyboard)) break;
+            });
         };
         menu.Opening += (_, _) =>
         {
@@ -143,7 +149,11 @@ public sealed partial class OuroSwipeActions : Control
             Fill(menu);
             MenuOpened?.Invoke(this, EventArgs.Empty);
         };
-        menu.Closed += (_, _) => focus?.Return();
+        menu.Closed += (_, _) =>
+        {
+            opened = false;
+            focus?.Return();
+        };
         return menu;
     }
 
