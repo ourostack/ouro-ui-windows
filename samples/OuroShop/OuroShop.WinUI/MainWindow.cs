@@ -229,14 +229,7 @@ public sealed class MainWindow : Window
                 var context = (JsonObject)action["context"]!.DeepClone();
                 var source = action["sourceComponentId"]!.GetValue<string>();
                 var consent = action["metadata"]!["extensions"]![OuroA2UI.ActionExtension]!;
-                var origin = (string?)consent["origin"] switch
-                {
-                    "pointer" => OuroPressOrigin.Pointer,
-                    "keyboard" => OuroPressOrigin.Keyboard,
-                    "assistive-technology" => OuroPressOrigin.AssistiveTechnology,
-                    _ => (OuroPressOrigin?)null,
-                };
-                var outcome = await App.Runtime.InvokeAsync(new OuroCall(name, context, OuroDoor.Person) { Caller = "person", Origin = origin });
+                var outcome = await App.Runtime.InvokeAsync(new OuroCall(name, context, OuroDoor.Person) { Caller = "person", Origin = OuroA2UI.PressOrigin(message) });
                 Say($"Sent A2UI action {name} from {source} with {OuroJson.Write(context)}, by {consent["by"]!.GetValue<string>()}{(consent["confirmed"] is not null ? ", confirmed" : "")}: {outcome.State}");
             },
             OnHandoff = handoff => Say($"Handed off: {OuroActions.Catalog.Find(handoff.Action)?.Label ?? handoff.Action} is done {handoff.How}. Nothing was sent."),

@@ -871,6 +871,15 @@ public static class OuroA2UI
     public static JsonObject ActionMessage(string surfaceId, OuroComposedNode button, string timestamp, bool confirmed = false, JsonNode? data = null, OuroPressOrigin? origin = null) =>
         ActionMessage(surfaceId, button.Id, OuroComposed.PersonPress(button, confirmed, data, origin), timestamp);
 
+    /// <summary>How the press behind an action message arrived, for the call's record, or null when the message doesn't say.</summary>
+    public static OuroPressOrigin? PressOrigin(JsonObject message) => OuroComposed.AsText(message["action"]?["metadata"]?["extensions"]?[ActionExtension]?["origin"]) switch
+    {
+        "pointer" => OuroPressOrigin.Pointer,
+        "keyboard" => OuroPressOrigin.Keyboard,
+        "assistive-technology" => OuroPressOrigin.AssistiveTechnology,
+        _ => null,
+    };
+
     /// <summary>A timestamp as A2UI's action message carries it, and as JavaScript's <c>toISOString</c> writes it.</summary>
     public static string Timestamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 

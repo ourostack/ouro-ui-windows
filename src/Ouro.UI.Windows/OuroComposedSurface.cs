@@ -58,6 +58,7 @@ public sealed partial class OuroComposedSurface : UserControl
     private JsonNode? sent;
     private HashSet<string> edited = [];
     private bool confirming;
+    private TaskCompletionSource? leaving;
     private (string Surface, int Created)? origin;
 
     public OuroComposedSurface()
@@ -522,10 +523,12 @@ public sealed partial class OuroComposedSurface : UserControl
 
     /// <summary>
     /// The confirm sheet: the action's label as the title, its description, and each prepared value under its label with
-    /// the id beside a name. Cancel is the default button, so Enter never agrees by accident.
+    /// the id beside a name. Focus starts on Cancel, so Enter never agrees by accident.
     /// </summary>
     private async Task<OuroPressOrigin?> Confirm(OuroComposedNode resolved)
     {
+        // WinUI shows one ContentDialog at a time. A press while the last sheet fades out opens this one once it has gone.
+        if (leaving is { } last) await last.Task;
         if (confirming || XamlRoot is null) return null;
         var sheet = resolved.Props["confirm"] as JsonObject;
         var body = new StackPanel { Spacing = 12 };
@@ -537,19 +540,31 @@ public sealed partial class OuroComposedSurface : UserControl
             AutomationProperties.SetAutomationId(line, $"confirm.row.{i++}");
             body.Children.Add(line);
         }
-        var confirm = new OuroButton { Label = resolved.Text("label"), HorizontalAlignment = HorizontalAlignment.Right };
+        // The kit's buttons rather than the ContentDialog's own, which can't say how a press arrived. They are laid out as OuroConfirmDialog's are.
+        var stacked = OuroUI.TextScale >= OuroUI.StackAtTextScale;
+        var cancel = new OuroButton { Label = "Cancel", Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var confirm = new OuroButton { Label = resolved.Text("label"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(cancel, "composed.cancel");
         AutomationProperties.SetAutomationId(confirm, "composed.confirm");
-        body.Children.Add(confirm);
-        var dialog = new ComposedConfirmDialog
+        var buttons = new StackPanel
+        {
+            Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal,
+            HorizontalAlignment = stacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Right,
+            Spacing = 8,
+            Children = { cancel, confirm },
+        };
+        // What it sends scrolls above the buttons, so focus on Cancel never scrolls a long value out of sight.
+        var words = new ScrollViewer { Content = body, MaxHeight = XamlRoot.Size.Height / 2 };
+        var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = $"{OuroComposed.AsText(sheet?["title"])}?",
-            Content = body,
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
+            Content = new StackPanel { Spacing = 24, Children = { words, buttons } },
         };
         OuroPressOrigin? origin = null;
-        dialog.Opened += (_, _) => { if (!dialog.FocusCancel()) dialog.Hide(); };
+        dialog.Opened += (_, _) => cancel.Focus(FocusState.Programmatic);
+        dialog.Closing += (_, _) => leaving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        cancel.Click += (_, _) => dialog.Hide();
         confirm.Click += (_, _) => { origin = confirm.PressOrigin; dialog.Hide(); };
         confirming = true;
         try
@@ -560,20 +575,10 @@ public sealed partial class OuroComposedSurface : UserControl
         finally
         {
             confirming = false;
+            var gone = leaving;
+            leaving = null;
+            gone?.SetResult();
         }
-    }
-
-    private sealed class ComposedConfirmDialog : ContentDialog
-    {
-        private Control? cancel;
-
-        protected override void OnApplyTemplate()
-        {
-            base.OnApplyTemplate();
-            cancel = GetTemplateChild("CloseButton") as Control;
-        }
-
-        public bool FocusCancel() => cancel?.Focus(FocusState.Programmatic) == true;
     }
 }
 

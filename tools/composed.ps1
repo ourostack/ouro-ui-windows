@@ -87,7 +87,7 @@ function Read-Dialog {
   $w = Get-OuroWindow $ProcessName
   $rows = @(0..9 | ForEach-Object { Find-ByAutomationId $w "confirm.row.$_" } | Where-Object { $_ } | ForEach-Object { $_.Current.Name })
   $texts = @($w.FindAll([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($script:Uia::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name })
-  $close = Find-ByAutomationId $w "CloseButton"
+  $close = Find-ByAutomationId $w "composed.cancel"
   $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
   return [ordered]@{ primary = $primary.Current.Name; close = if ($close) { $close.Current.Name } else { $null }; focused = $focused.Current.Name; rows = $rows; texts = $texts }
 }
@@ -155,7 +155,7 @@ if ($Screenshot) {
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
   $bmp.Save($Screenshot, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
 }
-Press-Key "CloseButton"
+Press-Key "composed.cancel"
 $sw = [Diagnostics.Stopwatch]::StartNew()
 while ($sw.ElapsedMilliseconds -lt 15000 -and (Find-ByAutomationId (Get-OuroWindow $ProcessName) "composed.confirm")) { Start-Sleep -Milliseconds 100 }
 if (Find-ByAutomationId (Get-OuroWindow $ProcessName) "composed.confirm") { throw "Cancel did not close the confirmation." }

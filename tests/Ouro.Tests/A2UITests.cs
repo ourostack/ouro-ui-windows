@@ -194,6 +194,9 @@ public class A2UITests
         Assert.Throws<InvalidOperationException>(() => OuroA2UI.ActionMessage("b", share, "t"));
         Assert.Equal("""{"extensions":{"bot_ouroboros_action":{"consent":"consequential","by":"person","confirmed":true}}}""", OuroJson.Write(OuroA2UI.ActionMessage("b", share, "t", confirmed: true)["action"]!["metadata"]!));
         Assert.Equal("""{"extensions":{"bot_ouroboros_action":{"consent":"consequential","by":"person","confirmed":true,"origin":"keyboard"}}}""", OuroJson.Write(OuroA2UI.ActionMessage("b", share, "t", confirmed: true, origin: OuroPressOrigin.Keyboard)["action"]!["metadata"]!));
+        foreach (var origin in Enum.GetValues<OuroPressOrigin>())
+            Assert.Equal(origin, OuroA2UI.PressOrigin(OuroA2UI.ActionMessage("b", shop, "t", origin: origin)));
+        Assert.Null(OuroA2UI.PressOrigin(OuroA2UI.ActionMessage("b", shop, "t")));
         Assert.Throws<InvalidOperationException>(() => OuroA2UI.ActionMessage("b", order, "t", confirmed: true));
         Assert.Equal("2026-11-13T12:00:00.000Z", OuroA2UI.Timestamp(new DateTimeOffset(2026, 11, 13, 4, 0, 0, TimeSpan.FromHours(-8))));
     }
