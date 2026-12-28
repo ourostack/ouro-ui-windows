@@ -1,0 +1,38 @@
+name: Probe touch
+on:
+  push:
+    branches: ['probe/touch-83*']
+permissions:
+  contents: read
+jobs:
+  touch:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          cmd /c "dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app > evidence\build.log 2>&1"
+          cmd /c "dotnet publish tools/walk -c Release -o out/walk >> evidence\build.log 2>&1"
+          Select-String -Path evidence\build.log -Pattern 'error' | Select-Object -First 20 | ForEach-Object { $_.Line } | Tee-Object evidence\errors.txt
+      - name: Touch
+        continue-on-error: true
+        run: |
+          cmd /c "out\walk\OuroShop.Walk.exe keys out\app\OuroShop.WinUI.exe evidence\touch.json probe\touch.json > evidence\touch.log 2>&1"
+          Get-Content evidence\touch.log, evidence\touch.json
+          '```' + "`n" + (Get-Content evidence\touch.log, evidence\errors.txt -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: touch
+          path: evidence

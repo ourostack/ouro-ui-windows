@@ -2,6 +2,8 @@
 // and the words of the spec it shows, then its steps. tools/claims.mts judges the record this writes.
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
+//   swipe X by F take a finger across X by F of its width, toward the start when F is below 0, stop, and lift it; "flick X by F" lifts it as it moves
+//   tap X at F   put a finger on X, F of its width from its start edge, and lift it
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
 //   shown X      X is there                                  gone X       X is not
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
@@ -111,6 +113,21 @@ internal sealed class Keys(string app)
                 }
                 Thread.Sleep(150);
                 return true;
+            case "swipe" or "flick" or "tap":
+            {
+                Mark();
+                var cut = what.LastIndexOf(verb == "tap" ? " at " : " by ", StringComparison.Ordinal);
+                var by = double.Parse(what[(cut + 4)..], System.Globalization.CultureInfo.InvariantCulture);
+                var r = (Wait.For(() => shop.Find(what[..cut], scope), wait) ?? throw new InvalidOperationException($"no {what[..cut]}")).Current.BoundingRectangle;
+                // A swipe is centred on X, so it starts and ends on it whichever way it goes.
+                var (from, to) = verb == "tap" ? (by, by) : (0.5 - by / 2, 0.5 + by / 2);
+                var steps = verb switch { "swipe" => 40, "flick" => 8, _ => 0 };
+                var path = Enumerable.Range(0, steps + 1).Select(i => ((int)(r.X + r.Width * (from + (to - from) * i / Math.Max(steps, 1))), (int)(r.Y + r.Height / 2))).ToList();
+                Hands.Touch(path, verb switch { "swipe" => 300, "flick" => 0, _ => 60 });
+                got = $"{r.Width:0} px wide, {path[0].Item1},{path[0].Item2} to {path[^1].Item1},{path[^1].Item2}";
+                Thread.Sleep(600);
+                return true;
+            }
             case "at":
             {
                 var found = Wait.For(() => Shop.Focused() is { } now && Shop.Matches(now, what) && Mine(now, scope) ? now : null, wait);
