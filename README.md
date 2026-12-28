@@ -27,9 +27,20 @@ One catalog serves both: generate it from your actions with core's `ouro-a2ui-ca
 var catalog = OuroComposedCatalog.Load(JsonNode.Parse(File.ReadAllText("catalog.json")));
 var surface = new OuroComposedSurface
 {
-    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person" }),
+    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person", Origin = press.Origin }),
     // A card that came as A2UI sends each press as A2UI's action message instead.
-    OnA2UIAction = (message, _) => runtime.InvokeAsync(new OuroCall(message["action"]!["name"]!.GetValue<string>(), (JsonObject)message["action"]!["context"]!.DeepClone(), OuroDoor.Person) { Caller = "person" }),
+    OnA2UIAction = (message, _) =>
+    {
+        var action = message["action"]!;
+        var origin = (string?)action["metadata"]?["extensions"]?[OuroA2UI.ActionExtension]?["origin"] switch
+        {
+            "pointer" => OuroPressOrigin.Pointer,
+            "keyboard" => OuroPressOrigin.Keyboard,
+            "assistive-technology" => OuroPressOrigin.AssistiveTechnology,
+            _ => (OuroPressOrigin?)null,
+        };
+        return runtime.InvokeAsync(new OuroCall(action["name"]!.GetValue<string>(), (JsonObject)action["context"]!.DeepClone(), OuroDoor.Person) { Caller = "person", Origin = origin });
+    },
     OnHandoff = handoff => OpenScreenFor(handoff.Action),
 };
 if (OuroA2UI.TryReadToolResult(toolResult, out var messages))
@@ -96,7 +107,7 @@ Windows draws Ouro's composed tree natively, as web and Apple do: the interface 
 var catalog = OuroComposedCatalog.Load(JsonNode.Parse(File.ReadAllText("catalog.json")));
 var surface = new OuroComposedSurface
 {
-    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person" }),
+    OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person", Origin = press.Origin }),
     OnHandoff = handoff => OpenScreenFor(handoff.Action),
 };
 var problems = surface.Show(catalog, OuroComposedResult.From(toolResult)!);   // empty, or why nothing was drawn
@@ -104,6 +115,7 @@ var problems = surface.Show(catalog, OuroComposedResult.From(toolResult)!);   //
 
 - Read and write buttons press at once.
 - A consequential button opens a dialog with each prepared value under its label, and the id beside a name. Only an id field shows a name; every other row shows exactly what will be sent, and the surface refuses a tree whose sheet doesn't, or whose button carries an input the catalog doesn't declare. It presses only when the person confirms; Cancel is the default.
+- A press carries its origin for the audit; for a confirmed action it is the confirming press. Origin is a hint, not proof of who acted, and does not change the action.
 - A person-only button calls `OnHandoff` and never presses.
 - Fields (TextField, Checkbox, Select) start from the tree's data model and write the person's answers back. A button input bound to a field (`{"@path": "/x"}`) sends what they entered.
 - Every component is drawn with Ouro HX's look and follows light, dark, a contrast theme, the text size and the animation setting. TextField, Checkbox, Separator, DescriptionList, Card, Badge and Button are the kit's own controls. Heading, Text, Image, List, Alert, Stack and Select are drawn in the surface from core's tokens. UI Automation reads headings with their level, images by their description and lists as lists.
