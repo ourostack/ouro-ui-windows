@@ -196,6 +196,8 @@ public sealed partial class OuroTable : Control
             if (rowHref)
             {
                 var link = new OuroTableLinkRow { Cells = cells, Index = i };
+                AutomationProperties.SetPositionInSet(link, i + 1);
+                AutomationProperties.SetSizeOfSet(link, data.Count);
                 link.Click += (_, _) => RowPressed?.Invoke(link.Index);
                 body.Children.Add(link);
             }
