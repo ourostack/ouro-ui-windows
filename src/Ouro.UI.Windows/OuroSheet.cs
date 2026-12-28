@@ -59,8 +59,9 @@ public sealed partial class OuroSheet : OuroPanel
             ResetDrag();
             return;
         }
+        if (e.Handled) return;
         for (var node = e.OriginalSource as DependencyObject; node is not null && node != Frame; node = VisualTreeHelper.GetParent(node))
-            if (node is Control) return;
+            if (node is Control || node == Body || node == FooterButtons) return;
         if (!Frame.CapturePointer(e.Pointer)) return;
         pointer = e.Pointer.PointerId;
         start = e.GetCurrentPoint(this).Position;
