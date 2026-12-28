@@ -12,9 +12,9 @@ internal static class OuroReadable
     [DllImport("uiautomationcore.dll")] private static extern int UiaLookupId(int type, in Guid id);
 
     /// <summary>
-    /// Has Windows load UI Automation when an app first uses the kit, which is before its window can be asked anything. WinUI looks its
-    /// ids up once for each window and never checks them, and with the touch keyboard running about 1 window in 40 opened with every
-    /// name, role and id empty until it closed. A module initializer, so an app has nothing to call and can't forget it.
+    /// Has Windows load UI Automation when the kit loads. With the touch keyboard running, some windows opened with every name, role
+    /// and id empty until they closed, and none did with this. The likely cause: WinUI looks its ids up once for each window and never
+    /// checks them. It helps only a window that opens later, so buildTransitive/OuroStartup.cs loads the kit as the app starts.
     /// </summary>
 #pragma warning disable CA2255 // Meant for apps, but the kit is where every app gets this.
     [ModuleInitializer]

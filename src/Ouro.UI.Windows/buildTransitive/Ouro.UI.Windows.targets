@@ -1,0 +1,6 @@
+<Project>
+  <!-- Compiled into the app itself, because only the app's own code runs before its first window (#158). A library is left alone. -->
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and ('$(OutputType)' == 'WinExe' or '$(OutputType)' == 'Exe')">
+    <Compile Include="$(MSBuildThisFileDirectory)OuroStartup.cs" Link="OuroStartup.cs" Visible="false" />
+  </ItemGroup>
+</Project>

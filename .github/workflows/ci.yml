@@ -193,6 +193,18 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $size = { param($d) [math]::Round(((Get-ChildItem -Recurse $d | Measure-Object Length -Sum).Sum / 1MB), 1) }
           [ordered]@{ buildSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1); appOutputMB = (& $size out/app); mcpOutputMB = (& $size out/mcp) } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:EV\build.json"; Get-Content "$env:EV\build.json"
+      - name: An app that installs the kit's package has UI Automation loaded before its first window
+        # Without it, some windows opened with nothing for a screen reader or an agent to read (#158).
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          foreach ($package in "Ouro.Actions", "Ouro.UI.Windows") {
+            dotnet pack "src/$package" -c Release -o out/packages
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          dotnet publish tools/startup -c Release -o out/startup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          out\startup\OuroStartupCheck.exe
+          exit $LASTEXITCODE
       - name: Package, sign and install the MSIX
         run: |
           & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix
@@ -227,12 +239,6 @@ jobs:
           $answer | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
           Get-Content "$env:EV\answer-dialog.log" -ErrorAction SilentlyContinue
           exit $code
-      - name: Start the touch keyboard, which every page below then opens beside
-        # With it running, some pages opened with nothing for a screen reader or an agent to read (#158).
-        run: |
-          Start-Process "$env:CommonProgramFiles\microsoft shared\ink\TabTip.exe"
-          Start-Sleep -Seconds 5
-          if (-not (Get-Process TabTip -ErrorAction SilentlyContinue)) { Write-Host "::error::The touch keyboard isn't running, so no page below is checked beside it"; exit 1 }
       - name: Drag a Reorderable row from its handle, and click it, with a real mouse
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
