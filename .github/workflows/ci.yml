@@ -227,6 +227,12 @@ jobs:
           $answer | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
           Get-Content "$env:EV\answer-dialog.log" -ErrorAction SilentlyContinue
           exit $code
+      - name: Start the touch keyboard, which every page below then opens beside
+        # With it running, some pages opened with nothing for a screen reader or an agent to read (#158).
+        run: |
+          Start-Process "$env:CommonProgramFiles\microsoft shared\ink\TabTip.exe"
+          Start-Sleep -Seconds 5
+          if (-not (Get-Process TabTip -ErrorAction SilentlyContinue)) { Write-Host "::error::The touch keyboard isn't running, so no page below is checked beside it"; exit 1 }
       - name: Drag a Reorderable row from its handle, and click it, with a real mouse
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
