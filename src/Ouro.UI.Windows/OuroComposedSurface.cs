@@ -40,7 +40,7 @@ public sealed record OuroComposedHandoff(string Action, string How);
 /// <code>
 /// var surface = new OuroComposedSurface
 /// {
-///     OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person" }),
+///     OnPress = (press, _) => runtime.InvokeAsync(new OuroCall(press.Action, press.Input, OuroDoor.Person) { Caller = "person", Origin = press.Origin }),
 ///     OnHandoff = handoff => Navigate(handoff.Action),
 /// };
 /// var problems = surface.Show(catalog, OuroComposedResult.From(toolResult)!);
@@ -493,11 +493,12 @@ public sealed partial class OuroComposedSurface : UserControl
                 // The press sends exactly what the sheet showed, and nothing if the app drew another tree meanwhile.
                 var shown = Tree;
                 var resolved = OuroComposed.ResolveButton(n, Data);
-                if (!await Confirm(resolved) || !ReferenceEquals(shown, Tree)) return;
-                await Run(OuroComposed.PersonPress(resolved, true), n, button);
+                var origin = await Confirm(resolved);
+                if (origin is null || !ReferenceEquals(shown, Tree)) return;
+                await Run(OuroComposed.PersonPress(resolved, true, null, origin), n, button);
                 return;
             default:
-                await Run(OuroComposed.PersonPress(n, false, Data), n, button);
+                await Run(OuroComposed.PersonPress(n, false, Data, button.PressOrigin), n, button);
                 return;
         }
     }
@@ -523,9 +524,9 @@ public sealed partial class OuroComposedSurface : UserControl
     /// The confirm sheet: the action's label as the title, its description, and each prepared value under its label with
     /// the id beside a name. Cancel is the default button, so Enter never agrees by accident.
     /// </summary>
-    private async Task<bool> Confirm(OuroComposedNode resolved)
+    private async Task<OuroPressOrigin?> Confirm(OuroComposedNode resolved)
     {
-        if (confirming || XamlRoot is null) return false;
+        if (confirming || XamlRoot is null) return null;
         var sheet = resolved.Props["confirm"] as JsonObject;
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock { Text = OuroComposed.AsText(sheet?["description"]), TextWrapping = TextWrapping.Wrap });
@@ -536,19 +537,24 @@ public sealed partial class OuroComposedSurface : UserControl
             AutomationProperties.SetAutomationId(line, $"confirm.row.{i++}");
             body.Children.Add(line);
         }
+        var confirm = new OuroButton { Label = resolved.Text("label"), HorizontalAlignment = HorizontalAlignment.Right };
+        AutomationProperties.SetAutomationId(confirm, "composed.confirm");
+        body.Children.Add(confirm);
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = $"{OuroComposed.AsText(sheet?["title"])}?",
             Content = body,
-            PrimaryButtonText = resolved.Text("label"),
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
         };
+        OuroPressOrigin? origin = null;
+        confirm.Click += (_, _) => { origin = confirm.PressOrigin; dialog.Hide(); };
         confirming = true;
         try
         {
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            await dialog.ShowAsync();
+            return origin;
         }
         finally
         {

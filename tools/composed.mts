@@ -109,16 +109,20 @@ const data = (s: any) => {
 };
 if (!presses) row("a person presses", "*", null, "no composed-presses.json");
 else {
+  const direct = presses.direct ?? [];
+  row("one action button runs through all three origins", "action.add_shopping_list_item", direct.length === 3 && isDeepStrictEqual(direct.map((entry: any) => entry.origin), ["pointer", "keyboard", "assistive-technology"]) && direct.every((entry: any) => entry.action === "add_shopping_list_item" && entry.door === "Person" && entry.state === "Done" && isDeepStrictEqual(entry.inputNames, ["name"])), JSON.stringify(direct));
   const [start, answered, run, cancelled, confirmed, handoff, updated, refused, corrected] = ["start", "answered", "run", "cancelled", "confirmed", "handoff", "updated", "refused", "corrected"].map(step);
   row("fields start from the data model", "*", isDeepStrictEqual(data(start), card.data), start?.data ?? "no step");
   const want = { ...card.data, item: "eggs", quantity: 3, organic: true, store: "Market Hall" };
   row("fields write the person's answers into the data model, and nothing runs", "*", isDeepStrictEqual(data(answered), want) && answered?.auditLines === start?.auditLines, `${answered?.data}; audit ${start?.auditLines} → ${answered?.auditLines}`);
   row("a write button runs at once with the bound answers", "add_item", run?.status === 'Add to list pressed with {"name":"eggs","quantity":3}: Done' && run?.auditLines === answered?.auditLines + 1, `${run?.status}; audit +${run?.auditLines - answered?.auditLines}`);
+  const keyboard = step("run-keyboard"), pointer = step("run-pointer");
+  row("all three press origins run the same action and are audited", "add_item", run?.origin === "assistive-technology" && keyboard?.origin === "keyboard" && pointer?.origin === "pointer" && keyboard?.status === run?.status && pointer?.status === run?.status && keyboard?.auditLines === run?.auditLines + 1 && pointer?.auditLines === keyboard?.auditLines + 1, `origins ${run?.origin}, ${keyboard?.origin}, ${pointer?.origin}`);
   const d = presses.dialog;
   row("a consequential button asks first, showing each value under its label", "share", Boolean(d && d.primary === "Share list" && d.close === "Cancel" && isDeepStrictEqual(d.rows, ["With, pat@example.com"]) && d.texts.includes("Share list?") && d.texts.includes("Share your shopping list with someone in your household.")), d ? `"${d.primary}" or "${d.close}"; rows ${JSON.stringify(d.rows)}` : "no dialog");
   row("the confirm dialog's default isn't the yes", "share", d ? d.focused !== d.primary : null, d ? `focus on "${d.focused}"` : "no dialog");
-  row("Cancel sends nothing", "share", Boolean(cancelled && cancelled.status === run?.status && cancelled.auditLines === run?.auditLines), `${cancelled?.status}; audit +${cancelled?.auditLines - run?.auditLines}`);
-  row("the confirm sends what the person entered, confirmed", "share", confirmed?.status === 'Share list, confirmed, pressed with {"with":"pat@example.com"}: Done' && confirmed?.auditLines === cancelled?.auditLines + 1, `${confirmed?.status}; audit +${confirmed?.auditLines - cancelled?.auditLines}`);
+  row("Cancel sends nothing", "share", Boolean(cancelled && cancelled.status === run?.status && cancelled.auditLines === pointer?.auditLines), `${cancelled?.status}; audit +${cancelled?.auditLines - pointer?.auditLines}`);
+  row("the confirm sends what the person entered, with the confirming press's origin", "share", confirmed?.status === 'Share list, confirmed, pressed with {"with":"pat@example.com"}: Done' && confirmed?.auditLines === cancelled?.auditLines + 1 && confirmed?.origin === "pointer", `${confirmed?.status}; origin ${confirmed?.origin}; audit +${confirmed?.auditLines - cancelled?.auditLines}`);
   const kept = { ...card.data, item: "bread", quantity: 6, organic: true, store: "Market Hall", share: { with: "pat@example.com" } };
   const shown = (s: any) => `title "${s?.title}", alert "${s?.low}", item "${s?.item}", quantity "${s?.quantity}", problem "${s?.problem}"; ${s?.status}; ${s?.data}`;
   row("an update changes the card, and keeps what the person typed except where the agent set the value", "title, low, /quantity", Boolean(updated && updated.status === "Update 1 applied." && updated.title === "This week's list, for six" && updated.low === "Lemons are back in stock" && updated.item === "bread" && updated.quantity === "6" && !updated.problem && isDeepStrictEqual(data(updated), kept) && updated.auditLines === handoff?.auditLines), shown(updated));
@@ -145,8 +149,8 @@ if (!a2uiPresses) row("a person presses the A2UI card", "*", null, "no a2ui-pres
 else {
   const [start, run, confirmed, handoff] = ["start", "run", "confirmed", "handoff"].map(a2uiStep);
   row("the A2UI card's fields start from its data model", "*", isDeepStrictEqual(data(start), card.data), start?.data ?? "no step");
-  row("an A2UI write button sends A2UI's action message with the person's answer, and it runs", "add_item", run?.status === 'Sent A2UI action add_shopping_list_item from add_item with {"name":"eggs","quantity":2}, by person: Done' && run?.auditLines === start?.auditLines + 1, `${run?.status}; audit +${run?.auditLines - start?.auditLines}`);
-  row("an A2UI consequential button asks first, then sends its action message, confirmed", "share", confirmed?.status === 'Sent A2UI action share_shopping_list from share with {"with":"sam@example.com"}, by person, confirmed: Done' && confirmed?.auditLines === run?.auditLines + 1, `${confirmed?.status}; audit +${confirmed?.auditLines - run?.auditLines}`);
+  row("an A2UI write button sends A2UI's action message with the person's answer, and it runs", "add_item", run?.status === 'Sent A2UI action add_shopping_list_item from add_item with {"name":"eggs","quantity":2}, by person: Done' && run?.auditLines === start?.auditLines + 1 && run?.origin === "assistive-technology", `${run?.status}; audit +${run?.auditLines - start?.auditLines}`);
+  row("an A2UI consequential button asks first, then sends its action message, confirmed", "share", confirmed?.status === 'Sent A2UI action share_shopping_list from share with {"with":"sam@example.com"}, by person, confirmed: Done' && confirmed?.auditLines === run?.auditLines + 1 && confirmed?.origin === "assistive-technology", `${confirmed?.status}; audit +${confirmed?.auditLines - run?.auditLines}`);
   row("an A2UI person-only button hands off and sends no message", "order", handoff?.status === "Handed off: Place order is done with Place order on the shopping list. Nothing was sent." && handoff?.auditLines === confirmed?.auditLines, `${handoff?.status}; audit +${handoff?.auditLines - confirmed?.auditLines}`);
 }
 

@@ -7,11 +7,20 @@ param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$Pro
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class OuroPressInput {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+}
+"@
 $audit = Join-Path $env:LOCALAPPDATA "OuroShop\audit.jsonl"
 $steps = New-Object System.Collections.ArrayList
 $dialog = $null
 
 function Get-AuditLines { if (Test-Path $audit) { @(Get-Content $audit).Count } else { 0 } }
+function Get-AuditOrigin { if (Test-Path $audit) { (Get-Content $audit -Tail 1 | ConvertFrom-Json).origin } else { $null } }
 function Get-Composed([string]$Id) {
   $w = Get-OuroWindow $ProcessName
   $e = if ($w) { Find-ByAutomationId $w $Id } else { $null }
@@ -34,13 +43,31 @@ function Wait-Status([string]$Before, [int]$TimeoutMs = 15000) {
   return (Get-Status)
 }
 function Add-Step([string]$Name, [hashtable]$Extra = @{}) {
-  $step = [ordered]@{ step = $Name; status = (Get-Status); data = (Get-Composed "composed.data").Current.Name; auditLines = (Get-AuditLines) }
+  $step = [ordered]@{ step = $Name; status = (Get-Status); data = (Get-Composed "composed.data").Current.Name; auditLines = (Get-AuditLines); origin = (Get-AuditOrigin) }
   foreach ($k in $Extra.Keys) { $step[$k] = $Extra[$k] }
   [void]$steps.Add($step)
   Write-Host "composed: $Name -> $($step.status)"
 }
 function Set-Field([string]$Id, [string]$Text) { (Get-Composed $Id).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text) }
 function Press([string]$Id) { Invoke-OuroButton (Get-Composed $Id) }
+function Press-Key([string]$Id) {
+  [void][OuroPressInput]::SetForegroundWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle)
+  (Get-Composed $Id).SetFocus()
+  [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+}
+function Press-Pointer([string]$Id) {
+  [void][OuroPressInput]::SetForegroundWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle)
+  $r = (Get-Composed $Id).Current.BoundingRectangle
+  [void][OuroDpi]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+  [OuroPressInput]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 60
+  [OuroPressInput]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+}
+function Wait-Audit([int]$Before) {
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.ElapsedMilliseconds -lt 15000) { if ((Get-AuditLines) -gt $Before) { Start-Sleep -Milliseconds 300; return }; Start-Sleep -Milliseconds 100 }
+  throw "The press didn't reach the audit."
+}
 function Get-Name([string]$Id) { $w = Get-OuroWindow $ProcessName; $e = if ($w) { Find-ByAutomationId $w $Id } else { $null }; if ($e) { $e.Current.Name } else { $null } }
 function Get-Value([string]$Id) { $w = Get-OuroWindow $ProcessName; $e = if ($w) { Find-ByAutomationId $w $Id } else { $null }; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } else { $null } }
 function Get-Card { @{ title = (Get-Name "composed.title"); low = (Get-Name "composed.low"); item = (Get-Value "composed.item"); quantity = (Get-Value "composed.quantity"); problem = (Get-Name "composed.problem") } }
@@ -51,7 +78,7 @@ function Send-Update([string]$Id) {
   Start-Sleep -Milliseconds 800
 }
 function Read-Dialog {
-  $primary = Wait-Element "PrimaryButton"
+  $primary = Wait-Element "composed.confirm"
   Start-Sleep -Milliseconds 600
   $w = Get-OuroWindow $ProcessName
   $rows = @(0..9 | ForEach-Object { Find-ByAutomationId $w "confirm.row.$_" } | Where-Object { $_ } | ForEach-Object { $_.Current.Name })
@@ -61,6 +88,22 @@ function Read-Dialog {
   return [ordered]@{ primary = $primary.Current.Name; close = if ($close) { $close.Current.Name } else { $null }; focused = $focused.Current.Name; rows = $rows; texts = $texts }
 }
 
+Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Milliseconds 800
+Start-Process -FilePath $Command -ArgumentList "--page list" | Out-Null
+[void](Wait-OuroElement $ProcessName "action.add_shopping_list_item")
+Start-Sleep -Milliseconds 1500
+$direct = New-Object System.Collections.ArrayList
+foreach ($way in @("pointer", "keyboard", "assistive-technology")) {
+  $beforeAudit = Get-AuditLines
+  switch ($way) {
+    "pointer" { Press-Pointer "action.add_shopping_list_item" }
+    "keyboard" { Press-Key "action.add_shopping_list_item" }
+    default { Press "action.add_shopping_list_item" }
+  }
+  Wait-Audit $beforeAudit
+  [void]$direct.Add((Get-Content $audit -Tail 1 | ConvertFrom-Json))
+}
 Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 800
 Start-Process -FilePath $Command -ArgumentList "--page composed" | Out-Null
@@ -91,6 +134,14 @@ $before = Get-Status
 Press "composed.add_item"
 [void](Wait-Status $before)
 Add-Step "run"
+$beforeAudit = Get-AuditLines
+Press-Key "composed.add_item"
+Wait-Audit $beforeAudit
+Add-Step "run-keyboard"
+$beforeAudit = Get-AuditLines
+Press-Pointer "composed.add_item"
+Wait-Audit $beforeAudit
+Add-Step "run-pointer"
 
 # A consequential action shows what it will send and runs only on the person's yes: Cancel sends nothing.
 Set-Field "composed.share_with" "pat@example.com"
@@ -107,9 +158,9 @@ if ($Screenshot) {
 Invoke-OuroButton (Get-Composed "CloseButton")
 Start-Sleep -Milliseconds 1500
 Add-Step "cancelled"
-Press "composed.share"
+Press-Key "composed.share"
 [void](Read-Dialog)
-Invoke-OuroButton (Get-Composed "PrimaryButton")
+Press-Pointer "composed.confirm"
 [void](Wait-Status $before)
 Add-Step "confirmed"
 
@@ -134,6 +185,6 @@ Add-Step "refused" (Get-Card)
 Send-Update "agent.update"
 Add-Step "corrected" (Get-Card)
 
-[ordered]@{ auditAtStart = $auditAtStart; dialog = $dialog; steps = @($steps) } | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $Out
+[ordered]@{ auditAtStart = $auditAtStart; direct = @($direct); dialog = $dialog; steps = @($steps) } | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $Out
 Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
 Write-Host "composed: $Out"
