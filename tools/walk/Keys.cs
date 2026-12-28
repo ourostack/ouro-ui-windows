@@ -90,14 +90,30 @@ internal sealed class Keys(string app)
         return Bounds.Usable(rect.X, rect.Y, rect.Width, rect.Height, current.IsOffscreen);
     }
 
-    private static Point? HitPoint(AutomationElement target)
+    private static Point? HitPoint(AutomationElement target, out string detail)
     {
-        if (!Usable(target) || !target.TryGetClickablePoint(out var point) ||
-            !double.IsFinite(point.X) || !double.IsFinite(point.Y)) return null;
-        if (point.X < int.MinValue || point.X > int.MaxValue || point.Y < int.MinValue || point.Y > int.MaxValue) return null;
+        var current = target.Current;
+        var rect = current.BoundingRectangle;
+        var usable = Bounds.Usable(rect.X, rect.Y, rect.Width, rect.Height, current.IsOffscreen);
+        var hasPoint = target.TryGetClickablePoint(out var point);
+        detail = $"rect {rect.X:0.##},{rect.Y:0.##} {rect.Width:0.##}x{rect.Height:0.##}; offscreen {current.IsOffscreen}; usable {usable}; point " +
+            (hasPoint ? $"{point.X:0.##},{point.Y:0.##}" : "unavailable");
+        if (!hasPoint || !double.IsFinite(point.X) || !double.IsFinite(point.Y) ||
+            point.X < int.MinValue || point.X > int.MaxValue || point.Y < int.MinValue || point.Y > int.MaxValue)
+        {
+            detail += "; hit unavailable";
+            return null;
+        }
         point = new Point((int)point.X, (int)point.Y);
-        for (var hit = AutomationElement.FromPoint(point); hit is not null; hit = TreeWalker.RawViewWalker.GetParent(hit))
-            if (Shop.Id(hit) == Shop.Id(target)) return point;
+        var hit = AutomationElement.FromPoint(point);
+        detail += hit is null ? "; hit unavailable" : $"; hit {Shop.Role(hit)}|{hit.Current.Name}";
+        for (var ancestor = hit; ancestor is not null; ancestor = TreeWalker.RawViewWalker.GetParent(ancestor))
+            if (Shop.Id(ancestor) == Shop.Id(target))
+            {
+                detail += "; in target subtree";
+                return usable ? point : null;
+            }
+        detail += "; outside target subtree";
         return null;
     }
 
@@ -148,17 +164,17 @@ internal sealed class Keys(string app)
             case "hit":
             {
                 var target = Wait.For(() => shop.Find(what, scope), wait);
-                var point = target is null ? null : HitPoint(target);
-                got = point is { } p ? $"{p.X:0.##},{p.Y:0.##}" : "no visible hit point";
+                if (target is null) { got = $"no {what}"; return false; }
+                var point = HitPoint(target, out got);
                 return point is not null;
             }
             case "clickhit":
             {
                 Mark();
                 var target = Wait.For(() => shop.Find(what, scope), wait) ?? throw new InvalidOperationException($"no {what}");
-                var point = HitPoint(target) ?? throw new InvalidOperationException($"no visible hit point on {what}");
-                got = $"{point.X:0.##},{point.Y:0.##}";
-                Hands.Click((int)point.X, (int)point.Y);
+                var point = HitPoint(target, out got);
+                if (point is null) return false;
+                Hands.Click((int)point.Value.X, (int)point.Value.Y);
                 Thread.Sleep(150);
                 return true;
             }
