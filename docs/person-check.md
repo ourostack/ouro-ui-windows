@@ -6,6 +6,8 @@ A person-only action (core's `consent: "person-only"`, such as placing an order 
 
 The gap: on Windows, a press is anything that invokes the button, and UI Automation can invoke it too. So a program driving the screen can press Place order the way an assistive technology would. The runtime can't tell a person's press from an automation's press, and it shouldn't try: blocking UI Automation would break screen readers and voice control.
 
+The audit records how a person-only press arrived: `pointer`, `keyboard`, or `assistive-technology`. Any program driving UI Automation records `assistive-technology`, so the audit can show how often presses arrive that way, but the origin cannot prove who pressed.
+
 ## What is built
 
 `OuroActionRuntime.PersonCheck` runs before any person-only action at the person's door. It is `null`, so no check runs, unless the app sets it. `OuroPerson.WindowsHello(() => hwnd)` asks Windows Hello (face, fingerprint or PIN) in a prompt owned by the app's window. When the person isn't verified, the call answers `person-not-verified` and nothing runs. `tests/Ouro.Tests/RuntimeTests.cs` covers off by default, refused when not verified, and other actions unaffected.
