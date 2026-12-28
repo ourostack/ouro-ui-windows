@@ -114,12 +114,15 @@ internal static class Hands
             if (!InjectTouchInput(1, [finger])) throw new InvalidOperationException($"Windows refused touch injection, error {Marshal.GetLastWin32Error()}");
         }
         Inject(0x10000 | 2 | 4);
-        for (var held = 0; held < 1500; held += 10)
+        try
         {
-            Thread.Sleep(10);
-            Inject(0x20000 | 2 | 4);
+            for (var held = 0; held < 1500; held += 10)
+            {
+                Thread.Sleep(10);
+                Inject(0x20000 | 2 | 4);
+            }
         }
-        Inject(0x40000);
+        finally { Inject(0x40000); }
     }
 
     private static Input Key((ushort Key, bool Extended) key, uint flags) =>
