@@ -553,19 +553,34 @@ public sealed partial class OuroComposedSurface : UserControl
             Spacing = 8,
             Children = { cancel, confirm },
         };
-        // What it sends scrolls above the buttons, so focus on Cancel never scrolls a long value out of sight.
-        var words = new ScrollViewer { Content = body, MaxHeight = XamlRoot.Size.Height / 2 };
-        var dialog = new ContentDialog
+        // The buttons take their height first and what it sends scrolls in the rest: a ContentDialog cuts off content taller than the window.
+        var title = $"{OuroComposed.AsText(sheet?["title"])}?";
+        var words = new ScrollViewer { Content = body, IsTabStop = false, UseSystemFocusVisuals = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        AutomationProperties.SetAutomationId(words, "composed.words");
+        AutomationProperties.SetName(words, title);
+        // The arrow and page keys scroll it once focus is on it, so it is a tab stop while there is more than fits.
+        void Overflow(object sender, SizeChangedEventArgs e) => DispatcherQueue.TryEnqueue(() => words.IsTabStop = words.ScrollableHeight > 1);
+        words.SizeChanged += Overflow;
+        body.SizeChanged += Overflow;
+        var content = new Grid
         {
-            XamlRoot = XamlRoot,
-            Title = $"{OuroComposed.AsText(sheet?["title"])}?",
-            Content = new StackPanel { Spacing = 24, Children = { words, buttons } },
+            RowSpacing = 24,
+            RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }, new RowDefinition { Height = GridLength.Auto } },
+            Children = { words, buttons },
         };
+        Grid.SetRow(buttons, 1);
+        var dialog = new ContentDialog { XamlRoot = XamlRoot, Title = title, Content = content };
         OuroPressOrigin? origin = null;
         dialog.Opened += (_, _) => cancel.Focus(FocusState.Programmatic);
         dialog.Closing += (_, _) => leaving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         cancel.Click += (_, _) => dialog.Hide();
-        confirm.Click += (_, _) => { origin = confirm.PressOrigin; dialog.Hide(); };
+        confirm.Click += (_, _) =>
+        {
+            // UI Automation can still reach the button while a cancelled sheet fades out.
+            if (leaving is not null) return;
+            origin = confirm.PressOrigin;
+            dialog.Hide();
+        };
         confirming = true;
         try
         {

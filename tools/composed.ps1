@@ -3,7 +3,9 @@
 # hands off. Then the agent updates the card while the person has typed, sends an update the card can't take, and sends
 # the good one again. After each step it records the status line, the data model the page shows, the audit's length (one line per
 # call the runtime saw) and, for the confirm, the dialog. tools/composed.mts judges the record.
-param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot)
+# With -Short it only opens the confirm in a window 480 pixels tall, records whether its buttons are inside the window, and
+# goes back from Cancel with Shift+Tab to scroll what it sends with the End key.
+param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot, [switch]$Short)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
@@ -12,6 +14,7 @@ using System;
 using System.Runtime.InteropServices;
 public static class OuroPressInput {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool repaint);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
 }
 "@
@@ -92,6 +95,46 @@ function Read-Dialog {
   return [ordered]@{ primary = $primary.Current.Name; close = if ($close) { $close.Current.Name } else { $null }; focused = $focused.Current.Name; rows = $rows; texts = $texts }
 }
 
+function Save-Shot {
+  if (-not $Screenshot) { return }
+  $r = (Get-OuroWindow $ProcessName).Current.BoundingRectangle
+  $bmp = New-Object System.Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
+  $bmp.Save($Screenshot, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
+}
+
+if ($Short) {
+  function Read-Box($Element) { $r = $Element.Current.BoundingRectangle; [ordered]@{ top = $r.Top; bottom = $r.Bottom; offscreen = $Element.Current.IsOffscreen } }
+  Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep -Milliseconds 800
+  Start-Process -FilePath $Command -ArgumentList "--page composed" | Out-Null
+  [void](Wait-OuroElement $ProcessName "composed.add_item")
+  Start-Sleep -Milliseconds 1500
+  Set-Field "composed.share_with" "pat@example.com"
+  [void][OuroPressInput]::MoveWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle, 0, 0, 700, 480, $true)
+  Start-Sleep -Milliseconds 800
+  Press "composed.share"
+  $dialog = Read-Dialog
+  Save-Shot
+  $words = Get-Composed "composed.words"
+  $scroll = $words.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+  $record = [ordered]@{
+    window = Read-Box (Get-OuroWindow $ProcessName); cancel = Read-Box (Get-Composed "composed.cancel"); confirm = Read-Box (Get-Composed "composed.confirm")
+    words = Read-Box $words; focused = $dialog.focused; scrollable = $scroll.Current.VerticallyScrollable; from = $scroll.Current.VerticalScrollPercent
+  }
+  [void][OuroPressInput]::SetForegroundWindow((Get-OuroWindow $ProcessName).Current.NativeWindowHandle)
+  [System.Windows.Forms.SendKeys]::SendWait("+{TAB}")
+  Start-Sleep -Milliseconds 300
+  $record.back = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.AutomationId
+  [System.Windows.Forms.SendKeys]::SendWait("{END}")
+  Start-Sleep -Milliseconds 800
+  $record.to = $scroll.Current.VerticalScrollPercent
+  $record | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $Out
+  Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
+  Write-Host "composed: $Out"
+  return
+}
+
 Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 800
 Start-Process -FilePath $Command -ArgumentList "--page list" | Out-Null
@@ -142,6 +185,10 @@ $beforeAudit = Get-AuditLines
 Press-Key "composed.add_item"
 Wait-Audit $beforeAudit
 Add-Step "run-keyboard"
+$beforeAudit = Get-AuditLines
+Press-Pointer "composed.add_item"
+Wait-Audit $beforeAudit
+Add-Step "run-pointer"
 
 # A consequential action shows what it will send and runs only on the person's yes: Cancel sends nothing.
 Set-Field "composed.share_with" "pat@example.com"
@@ -149,12 +196,7 @@ Start-Sleep -Milliseconds 300
 $before = Get-Status
 Press "composed.share"
 $dialog = Read-Dialog
-if ($Screenshot) {
-  $r = (Get-OuroWindow $ProcessName).Current.BoundingRectangle
-  $bmp = New-Object System.Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
-  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
-  $bmp.Save($Screenshot, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
-}
+Save-Shot
 Press-Key "composed.cancel"
 $sw = [Diagnostics.Stopwatch]::StartNew()
 while ($sw.ElapsedMilliseconds -lt 15000 -and (Find-ByAutomationId (Get-OuroWindow $ProcessName) "composed.confirm")) { Start-Sleep -Milliseconds 100 }
