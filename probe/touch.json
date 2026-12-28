@@ -8,7 +8,9 @@
    },
    "do": [
     "swipe Group|Lunch plans by -0.7",
-    "hears action Delete"
+    "hears action Delete",
+    "tap Group|Lunch plans at 0.94",
+    "quiet"
    ]
   },
   {
@@ -18,10 +20,13 @@
     "trailing-delete": {}
    },
    "do": [
-    "swipe Group|Lunch plans by -0.3",
+    "swipe Group|Lunch plans by -0.25",
     "quiet",
     "tap Group|Lunch plans at 0.94",
-    "hears action Delete"
+    "hears action Delete",
+    "swipe Group|Lunch plans by -0.25",
+    "tap Group|Lunch plans at 0.81",
+    "hears action Archive"
    ]
   },
   {
@@ -31,28 +36,16 @@
     "trailing-delete": {}
    },
    "do": [
-    "swipe Group|Lunch plans by -0.3",
-    "quiet",
+    "swipe Group|Lunch plans by -0.25",
     "tap Group|Lunch plans at 0.3",
     "quiet",
-    "tap Group|Lunch plans at 0.96",
-    "hears menu",
-    "keys Escape"
-   ]
-  },
-  {
-   "component": "swipe-actions",
-   "says": [],
-   "cases": {
-    "trailing-delete": {}
-   },
-   "do": [
-    "swipe Group|Lunch plans by -0.3",
+    "tap Group|Lunch plans at 0.94",
+    "quiet",
+    "swipe Group|Lunch plans by -0.25",
     "keys Escape",
     "quiet",
-    "tap Group|Lunch plans at 0.96",
-    "hears menu",
-    "keys Escape"
+    "tap Group|Lunch plans at 0.94",
+    "quiet"
    ]
   },
   {
@@ -62,7 +55,7 @@
     "trailing-delete": {}
    },
    "do": [
-    "flick Group|Lunch plans by -0.2",
+    "flick Group|Lunch plans by -0.15",
     "quiet",
     "tap Group|Lunch plans at 0.94",
     "hears action Delete"
@@ -78,6 +71,10 @@
     "swipe Group|Lunch plans by 0.7",
     "quiet",
     "pan Group|Lunch plans",
+    "quiet",
+    "hold Group|Lunch plans at 0.3",
+    "hears menu",
+    "keys Escape",
     "quiet"
    ]
   },
@@ -90,6 +87,23 @@
    "do": [
     "swipe Group|Lunch plans by 0.7",
     "hears action Pin",
+    "swipe Group|Lunch plans by -0.7",
+    "quiet"
+   ]
+  },
+  {
+   "component": "swipe-actions",
+   "says": [],
+   "cases": {
+    "right-to-left": {}
+   },
+   "do": [
+    "swipe Group|Lunch plans by 0.7",
+    "hears action Delete",
+    "swipe Group|Lunch plans by 0.25",
+    "quiet",
+    "tap Group|Lunch plans at 0.06",
+    "hears action Delete",
     "swipe Group|Lunch plans by -0.7",
     "quiet"
    ]

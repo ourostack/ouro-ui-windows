@@ -226,6 +226,7 @@ internal sealed class SpecCases
         }
         Case("swipe-actions", "trailing-delete", Swipe("trailing-delete", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Content = Slot("content", "Lunch plans") }));
         Case("swipe-actions", "named-actions-button", Swipe("named-actions-button", new() { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Slot("content", "Lunch plans") }));
+        Extra("swipe-actions", "right-to-left", Swipe("right-to-left", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, FlowDirection = FlowDirection.RightToLeft, Content = Slot("content", "Lunch plans") }));
         var gone = new StackPanel();
         foreach (var name in new[] { "Lentil soup", "Pea risotto", "Plum tart" })
         {

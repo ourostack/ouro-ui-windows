@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Hx.Tokens;
+using Windows.Foundation;
 
 namespace Ouro.UI.Windows;
 
@@ -170,6 +171,13 @@ public sealed partial class OuroSwipeActions : Control
         root.Children.Add(after);
         root.Children.Add(track);
         Build();
+    }
+
+    // A row takes all the width it is offered, as a list's row does, even where its parent would shrink to fit it.
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var size = base.MeasureOverride(availableSize);
+        return new(double.IsInfinity(availableSize.Width) ? size.Width : Math.Max(size.Width, availableSize.Width), size.Height);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroSwipeActionsAutomationPeer(this);
