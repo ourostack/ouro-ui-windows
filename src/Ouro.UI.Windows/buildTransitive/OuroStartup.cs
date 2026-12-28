@@ -3,9 +3,15 @@ namespace Ouro.UI.Windows.Startup
 {
     internal static class OuroStartup
     {
-        /// <summary>Loads the kit before the app makes a window, so a window with no Ouro control in it yet opens readable too.</summary>
+        /// <summary>
+        /// Loads the kit before the app makes a window, so a window with no Ouro control in it yet opens readable too. It finds the kit
+        /// by name, because an app can have the kit without being able to name its types, and does nothing when the kit isn't there.
+        /// </summary>
         [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Load() =>
-            global::System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(typeof(global::Ouro.UI.Windows.OuroUI).Module.ModuleHandle);
+        internal static void Load()
+        {
+            if (global::System.Type.GetType("Ouro.UI.Windows.OuroUI, Ouro.UI.Windows") is { } kit)
+                global::System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(kit.Module.ModuleHandle);
+        }
     }
 }

@@ -204,7 +204,10 @@ jobs:
           dotnet publish tools/startup -c Release -o out/startup
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           out\startup\OuroStartupCheck.exe
-          exit $LASTEXITCODE
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $refused = dotnet restore tools/startup -p:TargetFramework=net10.0-windows10.0.22621.0 | Out-String
+          if ($refused -notmatch "NU1202: Package Ouro.UI.Windows") { $refused; Write-Host "::error::NuGet no longer tells an app on an older Windows SDK that the kit doesn't support it"; exit 1 }
+          exit 0
       - name: Package, sign and install the MSIX
         run: |
           & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix

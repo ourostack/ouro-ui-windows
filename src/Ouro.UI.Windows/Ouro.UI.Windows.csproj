@@ -18,9 +18,9 @@
     <!-- Vendored from ouro-ui-core by scripts/provenance.mjs. The controls read OuroTokens.cs; the XAML dictionary is
          for an app's own surfaces and ships beside the package in each release. -->
     <Page Remove="Vendor\OuroTokens.xaml" />
-    <!-- Built into each app that uses the package, not into the kit. -->
+    <!-- Built into each app that uses the package, not into the kit. Packed for the kit's own framework, so NuGet still refuses an app on another. -->
     <Compile Remove="buildTransitive\**" />
     <None Remove="buildTransitive\**" />
-    <None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive\$(TargetFramework)\" />
   </ItemGroup>
 </Project>

@@ -19,5 +19,9 @@ internal static class OuroReadable
 #pragma warning disable CA2255 // Meant for apps, but the kit is where every app gets this.
     [ModuleInitializer]
 #pragma warning restore CA2255
-    internal static void Load() => _ = UiaLookupId(0, Name);
+    internal static void Load()
+    {
+        // A Windows with no UI Automation has no windows to read, and a tool that only carries the kit still starts there.
+        try { _ = UiaLookupId(0, Name); } catch (DllNotFoundException) { }
+    }
 }
