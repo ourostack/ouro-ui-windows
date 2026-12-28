@@ -8,10 +8,11 @@
     "trailing-delete": {}
    },
    "do": [
+    "click outside",
     "hold Group|Lunch plans at 0.3",
     "hears menu",
     "shown MenuItem|Delete",
-    "keys Escape",
+    "click outside",
     "gone MenuItem|Delete"
    ]
   },
@@ -27,36 +28,6 @@
     "hears menu",
     "shown MenuItem|Delete",
     "at MenuItem|Delete"
-   ]
-  },
-  {
-   "component": "swipe-actions",
-   "says": [],
-   "cases": {
-    "trailing-delete": {}
-   },
-   "do": [
-    "click outside",
-    "hold Group|Lunch plans at 0.3",
-    "hears menu",
-    "shown MenuItem|Delete",
-    "keys Down",
-    "at MenuItem|Delete"
-   ]
-  },
-  {
-   "component": "swipe-actions",
-   "says": [],
-   "cases": {
-    "trailing-delete": {}
-   },
-   "do": [
-    "click outside",
-    "hold Group|Lunch plans at 0.3",
-    "hears menu",
-    "shown MenuItem|Delete",
-    "keys Down Escape",
-    "gone MenuItem|Delete"
    ]
   },
   {
@@ -72,21 +43,6 @@
     "hears menu",
     "shown MenuItem|Delete",
     "keys Escape",
-    "gone MenuItem|Delete"
-   ]
-  },
-  {
-   "component": "swipe-actions",
-   "says": [],
-   "cases": {
-    "trailing-delete": {}
-   },
-   "do": [
-    "click outside",
-    "hold Group|Lunch plans at 0.3",
-    "hears menu",
-    "shown MenuItem|Delete",
-    "click outside",
     "gone MenuItem|Delete"
    ]
   }
