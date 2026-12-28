@@ -40,7 +40,7 @@ public static class OuroTouch {
     Send(x, y, 0x10006);
     Thread.Sleep(50);
     for (int i = 1; i <= 20; i++) { Send(x, y + dy * i / 20, 0x20006); Thread.Sleep(20); }
-    Send(x, y + dy, 0x40002);
+    Send(x, y + dy, 0x40000);
   }
 }
 "@
