@@ -5,6 +5,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
@@ -18,6 +20,9 @@ public sealed partial class OuroSheet : OuroPanel
     private uint? pointer;
     private Point start;
     private OuroSheetSide dragSide;
+    private readonly List<ScrollViewer> scrollers = [];
+    private UIElement? touched;
+    private bool dragging;
 
     public OuroSheet()
     {
@@ -60,19 +65,48 @@ public sealed partial class OuroSheet : OuroPanel
             return;
         }
         if (e.Handled) return;
+        scrollers.Clear();
         for (var node = e.OriginalSource as DependencyObject; node is not null && node != Frame; node = VisualTreeHelper.GetParent(node))
-            if (node is Control || node == Body || node == FooterButtons) return;
+        {
+            if (node is ScrollViewer scroller) scrollers.Add(scroller);
+            else if (KeepsTouch(node)) return;
+        }
         if (!Frame.CapturePointer(e.Pointer)) return;
+        touched = e.OriginalSource as UIElement;
+        dragging = scrollers.Count == 0;
         pointer = e.Pointer.PointerId;
         start = e.GetCurrentPoint(this).Position;
         dragSide = Side;
     }
+
+    // Content that does something of its own with a touch: a control, text a person can select or follow, or anything they can drag.
+    private static bool KeepsTouch(DependencyObject node) => node switch
+    {
+        ButtonBase or RangeBase or Thumb or SwipeControl or ScrollView or OuroSwipeActions or RichTextBlock => true,
+        Control { IsTabStop: true, IsEnabled: true } => true,
+        TextBlock text when text.IsTextSelectionEnabled || text.Inlines.Any(i => i is Hyperlink) => true,
+        UIElement element => element.CanDrag || element.ManipulationMode != ManipulationModes.System,
+        _ => false,
+    };
 
     private void DragMoved(object sender, PointerRoutedEventArgs e)
     {
         if (pointer != e.Pointer.PointerId) return;
         if (Side != dragSide) { ResetDrag(); return; }
         var point = e.GetCurrentPoint(this).Position;
+        if (!dragging)
+        {
+            var (x, y) = (point.X - start.X, point.Y - start.Y);
+            if (Math.Max(Math.Abs(x), Math.Abs(y)) < 3) return;
+            if (!OuroPanelRules.SheetDragLeads(dragSide, x, y) || !scrollers.All(s => OuroPanelRules.SheetScrollIsAtEdge(dragSide, s.HorizontalOffset, s.ScrollableWidth, s.VerticalOffset, s.ScrollableHeight)))
+            {
+                ResetDrag();
+                return;
+            }
+            // Without this the scroller takes the touch a few pixels later, though it has nowhere left to go.
+            touched?.CancelDirectManipulations();
+            dragging = true;
+        }
         var distance = OuroPanelRules.SheetDragDistance(dragSide, point.X - start.X, point.Y - start.Y);
         drag.X = dragSide == OuroSheetSide.Left ? -distance : dragSide == OuroSheetSide.Right ? distance : 0;
         drag.Y = dragSide == OuroSheetSide.Top ? -distance : dragSide == OuroSheetSide.Bottom ? distance : 0;
@@ -83,7 +117,7 @@ public sealed partial class OuroSheet : OuroPanel
         if (pointer != e.Pointer.PointerId) return;
         var point = e.GetCurrentPoint(this).Position;
         var extent = dragSide is OuroSheetSide.Top or OuroSheetSide.Bottom ? ActualHeight : ActualWidth;
-        var dismiss = Side == dragSide && OuroPanelRules.SheetDragDismisses(dragSide, point.X - start.X, point.Y - start.Y, extent);
+        var dismiss = dragging && Side == dragSide && OuroPanelRules.SheetDragDismisses(dragSide, point.X - start.X, point.Y - start.Y, extent);
         ResetDrag();
         if (dismiss) Close(OuroCloseReason.Drag);
     }
@@ -96,6 +130,9 @@ public sealed partial class OuroSheet : OuroPanel
     private void ResetDrag()
     {
         pointer = null;
+        touched = null;
+        dragging = false;
+        scrollers.Clear();
         Frame.ReleasePointerCaptures();
         drag.X = 0;
         drag.Y = 0;

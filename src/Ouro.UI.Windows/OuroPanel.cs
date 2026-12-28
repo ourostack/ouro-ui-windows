@@ -141,9 +141,6 @@ public abstract partial class OuroPanel : UserControl
     /// <summary>The frame, so a subclass can set its width.</summary>
     protected Border Frame => frame;
 
-    /// <summary>The content presenter, whose pointer gestures belong to the content.</summary>
-    protected FrameworkElement Body => body;
-
     /// <summary>Whether the footer stacks its buttons: at large text sizes, so each keeps its words.</summary>
     protected static bool Stacked => OuroUI.TextScale >= OuroUI.StackAtTextScale;
 

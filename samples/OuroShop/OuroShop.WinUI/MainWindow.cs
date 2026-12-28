@@ -20,7 +20,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -108,6 +108,11 @@ public sealed class MainWindow : Window
         if (page == "behaviour")
         {
             Content = BehaviourCases.Page(behind, App.Arg("--specs") ?? throw new ArgumentException("--page behaviour needs --specs <folder>"), App.Arg("--case") ?? throw new ArgumentException("--page behaviour needs --case <spec>/<case id>"));
+            return;
+        }
+        if (page == "sheet")
+        {
+            Content = new Grid { Background = behind, Children = { ScrollingSheet() } };
             return;
         }
         var root = page switch
@@ -375,6 +380,20 @@ public sealed class MainWindow : Window
         Grid.SetColumn(right, 1);
         var panels = new Grid { ColumnSpacing = 16, MinWidth = 720, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() }, Children = { left, right } };
         return Id(new OuroCard { Title = "Overlays", Description = "Dialog and Sheet", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = panels }, "card.overlays");
+    }
+
+    /// <summary>A Sheet with plain words and a scrolling part, which tools/sheet-touch.ps1 drags.</summary>
+    private static OuroSheet ScrollingSheet()
+    {
+        var words = new TextBlock { Text = "Drag these words down to dismiss.", TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(words, "sheet.touch.words");
+        var lines = Column(12);
+        for (var i = 1; i <= 30; i++) lines.Children.Add(new TextBlock { Text = $"Step {i}: stir, and wait a minute." });
+        var scroller = new ScrollViewer { Content = lines, Height = 200 };
+        AutomationProperties.SetAutomationId(scroller, "sheet.touch.scroller");
+        var sheet = new OuroSheet { Title = "Method", Side = OuroSheetSide.Bottom, VerticalAlignment = VerticalAlignment.Top, PanelContent = Column(16, words, scroller) };
+        AutomationProperties.SetAutomationId(sheet, "sheet.touch");
+        return sheet;
     }
 
     /// <summary>The gallery's fifth page: ConfirmDialog, asking about a declared action and about a step that can't be undone.</summary>

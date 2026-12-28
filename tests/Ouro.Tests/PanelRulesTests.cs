@@ -49,6 +49,18 @@ public class PanelRulesTests
     public void SheetDragsDismissTowardTheirEdge(OuroSheetSide side, double x, double y, bool dismisses) =>
         Assert.Equal(dismisses, OuroPanelRules.SheetDragDismisses(side, x, y, 400));
 
+    [Theory]
+    [InlineData(OuroSheetSide.Bottom, 50, 0, true)]
+    [InlineData(OuroSheetSide.Bottom, 0, 20, false)]
+    [InlineData(OuroSheetSide.Top, 0, 100, true)]
+    [InlineData(OuroSheetSide.Top, 50, 80, false)]
+    [InlineData(OuroSheetSide.Right, 0, 50, true)]
+    [InlineData(OuroSheetSide.Right, 20, 0, false)]
+    [InlineData(OuroSheetSide.Left, 100, 0, true)]
+    [InlineData(OuroSheetSide.Left, 80, 50, false)]
+    public void ScrollingContentLetsTheSheetMoveOnceItHasNoMoreToShow(OuroSheetSide side, double left, double top, bool atEdge) =>
+        Assert.Equal(atEdge, OuroPanelRules.SheetScrollIsAtEdge(side, left, 100, top, 100));
+
     [Fact]
     public void SmallSheetsNeedOnlyAQuarterOfTheirExtent()
     {

@@ -84,10 +84,21 @@ public static class OuroPanelRules
     /// <summary>A drag dismisses after a quarter of the sheet, capped at 80 effective pixels, predominantly along its edge.</summary>
     public static bool SheetDragDismisses(OuroSheetSide side, double x, double y, double extent)
     {
-        var along = SheetDragDistance(side, x, y);
-        var across = side is OuroSheetSide.Top or OuroSheetSide.Bottom ? Math.Abs(x) : Math.Abs(y);
-        return extent > 0 && along >= Math.Min(80, extent / 4) && along > across;
+        return extent > 0 && SheetDragDistance(side, x, y) >= Math.Min(80, extent / 4) && SheetDragLeads(side, x, y);
     }
+
+    /// <summary>Whether a drag goes more toward the sheet's edge than across it.</summary>
+    public static bool SheetDragLeads(OuroSheetSide side, double x, double y) =>
+        SheetDragDistance(side, x, y) > (side is OuroSheetSide.Top or OuroSheetSide.Bottom ? Math.Abs(x) : Math.Abs(y));
+
+    /// <summary>Whether scrolling content has nothing left to show for a drag toward the sheet's edge, so the drag moves the sheet.</summary>
+    public static bool SheetScrollIsAtEdge(OuroSheetSide side, double left, double scrollableWidth, double top, double scrollableHeight) => side switch
+    {
+        OuroSheetSide.Top => top >= scrollableHeight - 0.5,
+        OuroSheetSide.Bottom => top <= 0.5,
+        OuroSheetSide.Left => left >= scrollableWidth - 0.5,
+        _ => left <= 0.5,
+    };
 
     /// <summary>The question a confirm dialog asks: the action's confirm text when it has one, else what the caller wrote.</summary>
     public static string Question(string? confirmText, string description) => string.IsNullOrEmpty(confirmText) ? description : confirmText;
