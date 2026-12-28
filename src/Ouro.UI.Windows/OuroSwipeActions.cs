@@ -43,11 +43,9 @@ public sealed partial class OuroSwipeActions : Control
     private int open;
     // The finger that has the row, and where the row was when it took it.
     private Pointer? finger;
-    private string Down() { for (var n = under; n is not null; n = VisualTreeHelper.GetParent(n)) if (n is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase b) return $"button pressed={b.IsPressed}"; return ""; }
-    private void T(string w) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "swipe.log"), $"{Environment.TickCount64} {actionsLabel}{ActualWidth:0} place={place:0} open={open} drag={dragging} {w} {Down()}\n"); } catch { } }
-    // What the finger came down on, which a button in the row holds on to until it lifts.
-    private DependencyObject? under;
-    private bool dragging, caught, lifted;
+    // The action a long swipe chose, run when the finger that swiped lifts.
+    private string? owed;
+    private bool dragging, caught, held, lifted;
     private double taken;
     // The spring taking a released row to rest.
     private bool springing, flicked;
@@ -77,7 +75,7 @@ public sealed partial class OuroSwipeActions : Control
         track.Children.Add(row);
         track.Children.Add(button);
         track.Children.Add(shield);
-        shield.Tapped += (_, _) => { T("shield tapped"); Settle(0); };
+        shield.Tapped += (_, _) => Settle(0);
         // TranslateX takes the sideways part of a drag; System leaves the rest, such as scrolling the list, to Windows.
         ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.System;
         ManipulationStarted += (_, e) => Take(e);
@@ -102,14 +100,13 @@ public sealed partial class OuroSwipeActions : Control
         button.LostFocus += (_, _) => Show(!touched);
         AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
-            T($"pressed on {e.OriginalSource?.GetType().Name}");
             // A second finger changes nothing for the one that has the row.
             if (dragging) return;
             touched = e.Pointer.PointerDeviceType == PointerDeviceType.Touch;
             Show(!touched);
             finger = e.Pointer;
-            under = e.OriginalSource as DependencyObject;
             lifted = false;
+            owed = null;
             // A row still springing to rest stops under the finger, where it is.
             if (!touched || !springing) return;
             Hold();
@@ -120,22 +117,23 @@ public sealed partial class OuroSwipeActions : Control
         {
             if (e.Pointer.PointerId != finger?.PointerId) return;
             lifted = true;
-            T($"released by {e.OriginalSource?.GetType().Name}");
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => T("after"));
             if (caught && !dragging) Settle(open);
         }), true);
         // Windows can take the finger away mid-drag, which is not a person letting go: the row goes back to where it was and nothing runs.
         AddHandler(PointerCanceledEvent, new PointerEventHandler((_, e) =>
         {
-            T("canceled");
             if (e.Pointer.PointerId == finger?.PointerId && (caught || dragging)) Settle(open);
         }), true);
         // A lift ends the capture too, and so does the row taking the finger from a button inside it.
         AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, e) =>
         {
             if (e.Pointer.PointerId != finger?.PointerId) return;
-            T($"capture lost by {e.OriginalSource?.GetType().Name}");
             if (dragging ? !lifted && ReferenceEquals(e.OriginalSource, this) : caught) Settle(open);
+            if (!ReferenceEquals(e.OriginalSource, this)) return;
+            held = false;
+            if (owed is not { } action) return;
+            owed = null;
+            if (lifted) Choose(action, FocusState.Pointer);
         }), true);
         // The strips' widths follow the text size.
         OuroUI.Follow(this, Build);
@@ -238,7 +236,6 @@ public sealed partial class OuroSwipeActions : Control
         {
             // The menu is now the way to the actions, and the press that opened it is not a swipe.
             menuOpen = true;
-            T("menu opening");
             Settle(0);
             Fill(menu);
             MenuOpened?.Invoke(this, EventArgs.Empty);
@@ -261,7 +258,6 @@ public sealed partial class OuroSwipeActions : Control
     // the row that took its place.
     private void Choose(string action, FocusState how = FocusState.Keyboard)
     {
-        T($"choose {action}");
         var parent = Parent as Panel;
         var at = parent?.Children.IndexOf(this) ?? -1;
         ActionInvoked?.Invoke(this, action);
@@ -299,12 +295,7 @@ public sealed partial class OuroSwipeActions : Control
         dragging = true;
         taken = place;
         // The row takes the finger from what it was pressing, so a swipe that starts on a button in the row does not press it.
-        // Windows refuses a finger another element holds, so whatever was pressed lets go of it first.
-        if (finger is not null)
-        {
-            for (var node = under; node is not null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node)) (node as UIElement)?.ReleasePointerCapture(finger);
-            T($"capture {CapturePointer(finger)}");
-        }
+        held = finger is not null && CapturePointer(finger);
         e.Handled = true;
     }
 
@@ -322,12 +313,14 @@ public sealed partial class OuroSwipeActions : Control
         e.Handled = true;
         var at = Toward(e.Velocities.Linear.X);
         var side = Side(place);
-        T($"completed speed={at}");
         var flick = OuroSwipeRules.IsFlick(at);
         var release = OuroSwipeRules.Release(place, at, ActualWidth, OuroSwipeRules.Opening(side.Natural, ActualWidth), side.Count, taken);
         var primary = side.Primary;
         Settle(release == OuroSwipeRelease.Open ? Math.Sign(place) : 0, at, flick);
-        if (release == OuroSwipeRelease.Run) Choose(primary, FocusState.Pointer);
+        if (release != OuroSwipeRelease.Run) return;
+        // The drag ends just before the finger lifts. The action waits for the lift, which would otherwise take the focus an action moves when it removes the row.
+        if (held) owed = primary;
+        else Choose(primary, FocusState.Pointer);
     }
 
     // A manipulation is told in the window's direction; the row's own runs the other way when it reads from the right.
@@ -378,7 +371,8 @@ public sealed partial class OuroSwipeActions : Control
     // A row taken off the page stops where it is, and comes back closed.
     private void Rest()
     {
-        dragging = false;
+        dragging = held = false;
+        owed = null;
         Hold();
         open = 0;
         Listen(false);
