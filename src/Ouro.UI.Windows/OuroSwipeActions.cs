@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Hx.Tokens;
@@ -129,20 +130,9 @@ public sealed partial class OuroSwipeActions : Control
     private MenuFlyout Menu(bool context = false)
     {
         var menu = new MenuFlyout();
+        if (context) menu.ShowMode = FlyoutShowMode.Standard;
         OuroFocus? focus = null;
-        var opened = false;
-        menu.Opened += (_, _) =>
-        {
-            OuroFocus.KeepFromPage(XamlRoot);
-            if (!context) return;
-            opened = true;
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-            {
-                if (!opened) return;
-                foreach (var item in menu.Items.OfType<Control>())
-                    if (item.IsEnabled && item.Focus(FocusState.Keyboard)) break;
-            });
-        };
+        menu.Opened += (_, _) => OuroFocus.KeepFromPage(XamlRoot);
         menu.Opening += (_, _) =>
         {
             if (context) focus = new OuroFocus(XamlRoot);
@@ -151,7 +141,6 @@ public sealed partial class OuroSwipeActions : Control
         };
         menu.Closed += (_, _) =>
         {
-            opened = false;
             focus?.Return();
         };
         return menu;
