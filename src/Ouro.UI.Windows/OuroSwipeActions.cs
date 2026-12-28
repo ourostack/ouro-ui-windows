@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Hx.Tokens;
+using Windows.Foundation;
 
 namespace Ouro.UI.Windows;
 
@@ -39,7 +40,14 @@ public sealed partial class OuroSwipeActions : Control
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
         button.Flyout = Menu();
-        swipe.ContextFlyout = Menu(context: true);
+        var context = Menu(context: true);
+        swipe.ContextRequested += (_, e) =>
+        {
+            e.Handled = true;
+            var options = new FlyoutShowOptions { ShowMode = FlyoutShowMode.Standard };
+            if (e.TryGetPosition(swipe, out Point position)) options.Position = position;
+            context.ShowAt(swipe, options);
+        };
         button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPressedProperty, (_, _) => Press());
         button.GotFocus += (_, _) => Show(true);
         button.LostFocus += (_, _) => Show(!touched);
@@ -130,7 +138,6 @@ public sealed partial class OuroSwipeActions : Control
     private MenuFlyout Menu(bool context = false)
     {
         var menu = new MenuFlyout();
-        if (context) menu.ShowMode = FlyoutShowMode.Standard;
         OuroFocus? focus = null;
         menu.Opened += (_, _) => OuroFocus.KeepFromPage(XamlRoot);
         menu.Opening += (_, _) =>
