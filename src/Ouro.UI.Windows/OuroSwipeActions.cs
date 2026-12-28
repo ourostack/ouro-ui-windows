@@ -271,8 +271,10 @@ public sealed partial class OuroSwipeActions : Control
     private double Opening(int side) => OuroSwipeRules.Opening(Side(side).Natural, ActualWidth);
 
     // A choice closes the row, and tells the app what was chosen. It was a finger's, so the focus it moves draws no ring.
-    private void Pick(string action)
+    // A closing row still shows its actions until it gets there, and they are no longer offered.
+    private void Pick(int side, string action)
     {
+        if (open != side) return;
         Settle(0);
         Choose(action, FocusState.Pointer);
     }
@@ -446,8 +448,8 @@ public sealed partial class OuroSwipeActions : Control
         if (root is null) return;
         var primary = OuroUI.Paint(this, tone, OuroVariant.Solid);
         var rest = OuroUI.Paint(this, OuroTone.Secondary, OuroVariant.Solid);
-        before.Fill(OuroListRules.Actions(leading), primary, rest, Pick);
-        after.Fill(OuroListRules.Actions(trailing), primary, rest, Pick);
+        before.Fill(OuroListRules.Actions(leading), primary, rest, action => Pick(1, action));
+        after.Fill(OuroListRules.Actions(trailing), primary, rest, action => Pick(-1, action));
         // An open side whose actions the app took away closes.
         if (open != 0 && !dragging) Settle(Side(open).Count == 0 ? 0 : open);
         else Put(place);

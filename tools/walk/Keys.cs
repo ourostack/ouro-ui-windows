@@ -3,12 +3,14 @@
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
 //   swipe X by F take a finger across X by F of its width, toward the start when F is below 0, stop, and lift it; "flick X by F" lifts it as it moves
+//   rush X by F  a swipe, then a tap on the action at the edge it uncovered, while the row is still moving
 //   lose X by F  a swipe that Windows cancels before the finger lifts
 //   tap X at F   put a finger on X, F of its width from its start edge, and lift it; "hold X at F" lifts it after a second and a half
 //   pan X        take a finger that starts on X up or down, and the page scrolls
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
 //   shown X      X is there                                  gone X       X is not
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
+//   once E       it raised E, once, and nothing else
 //   says W       a screen reader was told W since the last keys
 // X is Role|Name, Role|Start of a name*, *|Name for any role, or #automationId. {case} is the scenario's component.case.
 using System.Text.Json;
@@ -140,7 +142,7 @@ internal sealed class Keys(string app)
                 }
                 Thread.Sleep(150);
                 return true;
-            case "swipe" or "flick" or "lose" or "tap" or "hold":
+            case "swipe" or "flick" or "rush" or "lose" or "tap" or "hold":
             {
                 Mark();
                 var cut = what.LastIndexOf(verb is "tap" or "hold" ? " at " : " by ", StringComparison.Ordinal);
@@ -149,9 +151,14 @@ internal sealed class Keys(string app)
                 var r = verb is "tap" or "hold" && !row.IsEmpty ? row : row = InView(what[..cut], scope);
                 // A swipe is centred on X, so it starts and ends on it whichever way it goes.
                 var (from, to) = verb is "tap" or "hold" ? (by, by) : (0.5 - by / 2, 0.5 + by / 2);
-                var steps = verb switch { "swipe" or "lose" => 40, "flick" => 8, _ => 0 };
+                var steps = verb switch { "swipe" or "rush" or "lose" => 40, "flick" => 8, _ => 0 };
                 var path = Enumerable.Range(0, steps + 1).Select(i => ((int)(r.X + r.Width * (from + (to - from) * i / Math.Max(steps, 1))), (int)(r.Y + r.Height / 2))).ToList();
-                Hands.Touch(path, verb switch { "swipe" or "lose" => 300, "flick" => 0, "hold" => 1500, _ => 60 }, taken: verb == "lose");
+                Hands.Touch(path, verb switch { "swipe" or "rush" or "lose" => 300, "flick" => 0, "hold" => 1500, _ => 60 }, taken: verb == "lose");
+                if (verb == "rush")
+                {
+                    Thread.Sleep(40);
+                    Hands.Touch([((int)(r.X + r.Width * (by < 0 ? 0.94 : 0.06)), path[0].Item2)], 20);
+                }
                 got = $"{r.Width:0} px wide, {path[0].Item1},{path[0].Item2} to {path[^1].Item1},{path[^1].Item2}";
                 Thread.Sleep(600);
                 return true;
@@ -206,6 +213,11 @@ internal sealed class Keys(string app)
                 got = string.Join("; ", Events().Where(e => e.N > before).Select(e => e.Text));
                 return found is not null;
             }
+            case "once":
+                Wait.For(() => Events().Any(e => e.N > before) ? "" : null, wait);
+                Thread.Sleep(500);
+                got = string.Join("; ", Events().Where(e => e.N > before).Select(e => e.Text));
+                return got == $"{at}: {what}";
             case "quiet":
                 Thread.Sleep(500);
                 got = string.Join("; ", Events().Where(e => e.N > before).Select(e => e.Text));
