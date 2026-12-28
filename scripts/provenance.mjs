@@ -63,6 +63,7 @@ const MAP = {
   "vendor/core/components/select.spec.json": "dist/hx/components/select.spec.json",
   "vendor/core/components/switch.spec.json": "dist/hx/components/switch.spec.json",
   "vendor/core/components/field.spec.json": "dist/hx/components/field.spec.json",
+  "vendor/core/components/update-surface.spec.json": "dist/hx/components/update-surface.spec.json",
   "vendor/core/ouro-composed.mts": "dist/composed/ouro-composed.mts",
   "vendor/core/ouro-mcp-app.mts": "dist/composed/ouro-mcp-app.mts",
   "vendor/core/ouro-a2ui.mts": "dist/a2ui/ouro-a2ui.mts",
