@@ -15,12 +15,14 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
+using Com = Interop.UIAutomationClient;
 
 namespace OuroShop.Walk;
 
 internal sealed class Keys(string app)
 {
     private Shop shop = Open(app);
+    private readonly Com.CUIAutomation8 automation = new();
     private int before;
     private readonly Dictionary<string, (string Target, double X, double Y, double Width, double Height)> bounds = [];
 
@@ -90,7 +92,7 @@ internal sealed class Keys(string app)
         return Bounds.Usable(rect.X, rect.Y, rect.Width, rect.Height, current.IsOffscreen);
     }
 
-    private static Point? HitPoint(AutomationElement target, out string detail)
+    private Point? HitPoint(AutomationElement target, out string detail)
     {
         var current = target.Current;
         var rect = current.BoundingRectangle;
@@ -111,17 +113,20 @@ internal sealed class Keys(string app)
             return null;
         }
         point = new Point((int)point.X, (int)point.Y);
-        var hit = AutomationElement.FromPoint(point);
+        var managedHit = AutomationElement.FromPoint(point);
+        if (managedHit is not null)
+            detail += $"; managed hit {Shop.Role(managedHit)}|{managedHit.Current.Name}; class {managedHit.Current.ClassName}";
+        var hit = automation.ElementFromPoint(new Com.tagPOINT { x = (int)point.X, y = (int)point.Y });
         if (hit is null) detail += "; hit unavailable";
         else
         {
-            var actual = hit.Current;
-            var hitRect = actual.BoundingRectangle;
-            detail += $"; hit {Shop.Role(hit)}|{actual.Name}; class {actual.ClassName}; id {actual.AutomationId}; " +
-                $"rect {hitRect.X:0.##},{hitRect.Y:0.##} {hitRect.Width:0.##}x{hitRect.Height:0.##}";
+            var hitRect = hit.CurrentBoundingRectangle;
+            detail += $"; COM hit {hit.CurrentName}; class {hit.CurrentClassName}; id {hit.CurrentAutomationId}; " +
+                $"rect {hitRect.left},{hitRect.top} {hitRect.right - hitRect.left}x{hitRect.bottom - hitRect.top}";
         }
-        for (var ancestor = hit; ancestor is not null; ancestor = TreeWalker.RawViewWalker.GetParent(ancestor))
-            if (Shop.Id(ancestor) == Shop.Id(target))
+        var targetId = Shop.Id(target);
+        for (var ancestor = hit; ancestor is not null; ancestor = automation.RawViewWalker.GetParentElement(ancestor))
+            if (string.Join(".", ancestor.GetRuntimeId()) == targetId)
             {
                 detail += "; in target subtree";
                 return usable ? point : null;
