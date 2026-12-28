@@ -2,6 +2,7 @@
 // and the words of the spec it shows, then its steps. tools/claims.mts judges the record this writes.
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
+//   hold X       hold a finger on X
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
 //   shown X      X is there                                  gone X       X is not
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
@@ -75,6 +76,28 @@ internal sealed class Keys(string app)
         shop.Hush();
     }
 
+    private System.Windows.Rect InView(string what, string scope)
+    {
+        var on = Wait.For(() => shop.Find(what, scope), 3000) ?? throw new InvalidOperationException($"no {what}");
+        var page = TreeWalker.RawViewWalker.GetParent(on);
+        while (page is not null && !(page.TryGetCurrentPattern(ScrollPattern.Pattern, out var p) && ((ScrollPattern)p).Current.VerticallyScrollable)) page = TreeWalker.RawViewWalker.GetParent(page);
+        if (page is not null)
+        {
+            var scroll = (ScrollPattern)page.GetCurrentPattern(ScrollPattern.Pattern);
+            var view = page.Current.BoundingRectangle;
+            bool Clear(System.Windows.Rect r) => !r.IsEmpty && r.Top > view.Top + view.Height / 4 && r.Bottom < view.Bottom - view.Height / 8;
+            var step = Math.Max(scroll.Current.VerticalViewSize / 3, 0.05);
+            for (var at = 0.0; at <= 100 && !Clear(on.Current.BoundingRectangle); at += step)
+            {
+                scroll.SetScrollPercent(ScrollPattern.NoScroll, at);
+                Thread.Sleep(60);
+            }
+            Thread.Sleep(400);
+        }
+        var r = on.Current.BoundingRectangle;
+        return r.IsEmpty ? throw new InvalidOperationException($"{what} isn't in view") : r;
+    }
+
     private bool Do(string step, string at, out string got)
     {
         var space = step.IndexOf(' ');
@@ -111,6 +134,14 @@ internal sealed class Keys(string app)
                 }
                 Thread.Sleep(150);
                 return true;
+            case "hold":
+            {
+                Mark();
+                var r = InView(what, scope);
+                Hands.Hold((int)(r.X + r.Width * 0.3), (int)(r.Y + r.Height / 2));
+                Thread.Sleep(600);
+                return true;
+            }
             case "at":
             {
                 var found = Wait.For(() => Shop.Focused() is { } now && Shop.Matches(now, what) && Mine(now, scope) ? now : null, wait);

@@ -38,7 +38,7 @@ public sealed partial class OuroSwipeActions : Control
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
         button.Flyout = Menu();
-        swipe.ContextFlyout = Menu();
+        swipe.ContextFlyout = Menu(context: true);
         button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPressedProperty, (_, _) => Press());
         button.GotFocus += (_, _) => Show(true);
         button.LostFocus += (_, _) => Show(!touched);
@@ -126,15 +126,24 @@ public sealed partial class OuroSwipeActions : Control
         return null;
     }
 
-    private MenuFlyout Menu()
+    private MenuFlyout Menu(bool context = false)
     {
         var menu = new MenuFlyout();
-        menu.Opened += (_, _) => OuroFocus.KeepFromPage(XamlRoot);
+        OuroFocus? focus = null;
+        menu.Opened += (_, _) =>
+        {
+            OuroFocus.KeepFromPage(XamlRoot);
+            if (context)
+                foreach (var item in menu.Items.OfType<Control>())
+                    if (item.IsEnabled && item.Focus(FocusState.Programmatic)) break;
+        };
         menu.Opening += (_, _) =>
         {
+            if (context) focus = new OuroFocus(XamlRoot);
             Fill(menu);
             MenuOpened?.Invoke(this, EventArgs.Empty);
         };
+        menu.Closed += (_, _) => focus?.Return();
         return menu;
     }
 
