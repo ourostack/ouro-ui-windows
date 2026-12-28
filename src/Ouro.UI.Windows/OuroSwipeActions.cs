@@ -43,6 +43,8 @@ public sealed partial class OuroSwipeActions : Control
     private int open;
     // The finger that has the row, and where the row was when it took it.
     private Pointer? finger;
+    // What the finger came down on, which a button in the row holds on to until it lifts.
+    private DependencyObject? under;
     private bool dragging, caught, lifted;
     private double taken;
     // The spring taking a released row to rest.
@@ -103,6 +105,7 @@ public sealed partial class OuroSwipeActions : Control
             touched = e.Pointer.PointerDeviceType == PointerDeviceType.Touch;
             Show(!touched);
             finger = e.Pointer;
+            under = e.OriginalSource as DependencyObject;
             lifted = false;
             // A row still springing to rest stops under the finger, where it is.
             if (!touched || !springing) return;
@@ -287,7 +290,12 @@ public sealed partial class OuroSwipeActions : Control
         dragging = true;
         taken = place;
         // The row takes the finger from what it was pressing, so a swipe that starts on a button in the row does not press it.
-        if (finger is not null) CapturePointer(finger);
+        // Windows refuses a finger another element holds, so whatever was pressed lets go of it first.
+        if (finger is not null)
+        {
+            for (var node = under; node is not null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node)) (node as UIElement)?.ReleasePointerCapture(finger);
+            CapturePointer(finger);
+        }
         e.Handled = true;
     }
 
