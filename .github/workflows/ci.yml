@@ -212,6 +212,8 @@ jobs:
           $t | Select-Object -ExcludeProperty framesMs | ConvertTo-Json -Depth 4
           if ($t.mostRowsRealized -ge 100) { Write-Host "::error::$($t.mostRowsRealized) of $($t.messages) rows were realized, not only those near the view"; exit 1 }
           if ($t.scroll.p95Ms -ge 8.33) { Write-Host "::error::Scrolling took $($t.scroll.p95Ms) ms of the UI thread at p95, over 120 Hz's 8.33 ms"; exit 1 }
+          if ($t.scrolledPixels -lt 35000) { Write-Host "::error::It scrolled $($t.scrolledPixels) of the 35,940 pixels asked for, so its times say little"; exit 1 }
+          if ($t.loadOlder.longestFrameMs -ge 50) { Write-Host "::error::Loading 100 older messages held a frame for $($t.loadOlder.longestFrameMs) ms, over 50 ms"; exit 1 }
       - name: Package, sign and install the MSIX
         run: |
           & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix
@@ -256,6 +258,11 @@ jobs:
           & tools/pointer.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\pointer-reorder-click.json" -Grab click
           $click = $LASTEXITCODE
           exit ([int]($row -ne 0 -or $handle -ne 0 -or $click -ne 0))
+      - name: Dismiss a Sheet with touch
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/sheet-touch.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\sheet-touch.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

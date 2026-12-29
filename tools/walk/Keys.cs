@@ -3,11 +3,17 @@
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
 //   reveal       bring this case into the page's viewport
+//   swipe X by F take a finger across X by F of its width, toward the start when F is below 0, stop, and lift it; "flick X by F" lifts it as it moves
+//   rush X by F  a swipe, then a tap on the action at the edge it uncovered, while the row is still moving
+//   lose X by F  a swipe that Windows cancels before the finger lifts
+//   tap X at F   put a finger on X, F of its width from its start edge, and lift it; "hold X at F" lifts it after a second and a half
+//   pan X        take a finger that starts on X up or down, and the page scrolls
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
 //   rememberbounds K X   remember X's screen bounds as K     samebounds K P   X has not moved by more than P pixels
 //   movedbounds K P      X has moved by more than P pixels
 //   shown X      X is there                                  gone X       X is not
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
+//   once E       it raised E, once, and nothing else
 //   says W       a screen reader was told W since the last keys
 // X is Role|Name, Role|Start of a name*, *|Name for any role, or #automationId. {case} is the scenario's component.case.
 using System.Text.Json;
@@ -20,6 +26,7 @@ internal sealed class Keys(string app)
     private Shop shop = Open(app);
     private int before;
     private readonly Dictionary<string, (string Target, System.Windows.Rect At)> bounds = [];
+    private System.Windows.Rect row = System.Windows.Rect.Empty;
 
     private static Shop Open(string app)
     {
@@ -63,6 +70,7 @@ internal sealed class Keys(string app)
                 shop.Dispose();
                 shop = Open(app);
                 before = 0;
+                row = System.Windows.Rect.Empty;
             }
         }
         shop.Dispose();
@@ -95,6 +103,29 @@ internal sealed class Keys(string app)
     {
         var at = element.Current.BoundingRectangle;
         return !element.Current.IsOffscreen && !at.IsEmpty && at.Width > 0 && at.Height > 0;
+    }
+
+    /// <summary>Where X is on the screen, scrolled there first: UI Automation gives an element out of view an empty rectangle, and focusing it doesn't scroll.</summary>
+    private System.Windows.Rect InView(string what, string scope)
+    {
+        var on = Wait.For(() => shop.Find(what, scope), 3000) ?? throw new InvalidOperationException($"no {what}");
+        var page = TreeWalker.RawViewWalker.GetParent(on);
+        while (page is not null && !(page.TryGetCurrentPattern(ScrollPattern.Pattern, out var p) && ((ScrollPattern)p).Current.VerticallyScrollable)) page = TreeWalker.RawViewWalker.GetParent(page);
+        if (page is not null)
+        {
+            var scroll = (ScrollPattern)page.GetCurrentPattern(ScrollPattern.Pattern);
+            var view = page.Current.BoundingRectangle;
+            bool Clear(System.Windows.Rect r) => !r.IsEmpty && r.Top > view.Top + view.Height / 4 && r.Bottom < view.Bottom - view.Height / 8;
+            var step = Math.Max(scroll.Current.VerticalViewSize / 3, 0.05);
+            for (var at = 0.0; at <= 100 && !Clear(on.Current.BoundingRectangle); at += step)
+            {
+                scroll.SetScrollPercent(ScrollPattern.NoScroll, at);
+                Thread.Sleep(60);
+            }
+            Thread.Sleep(400);
+        }
+        var r = on.Current.BoundingRectangle;
+        return r.IsEmpty ? throw new InvalidOperationException($"{what} isn't in view") : r;
     }
 
     private bool Do(string step, string at, out string got)
@@ -168,6 +199,42 @@ internal sealed class Keys(string app)
                 got = last;
                 return ok is not null;
             }
+            case "swipe" or "flick" or "rush" or "lose" or "tap" or "hold":
+            {
+                Mark();
+                var cut = what.LastIndexOf(verb is "tap" or "hold" ? " at " : " by ", StringComparison.Ordinal);
+                var by = double.Parse(what[(cut + 4)..], System.Globalization.CultureInfo.InvariantCulture);
+                // An open row's parts have moved, so a tap goes by where the row was when it was last swiped.
+                var r = verb is "tap" or "hold" && !row.IsEmpty ? row : row = InView(what[..cut], scope);
+                // A swipe is centred on X, so it starts and ends on it whichever way it goes.
+                var (from, to) = verb is "tap" or "hold" ? (by, by) : (0.5 - by / 2, 0.5 + by / 2);
+                var steps = verb switch { "swipe" or "rush" or "lose" => 40, "flick" => 8, _ => 0 };
+                var path = Enumerable.Range(0, steps + 1).Select(i => ((int)(r.X + r.Width * (from + (to - from) * i / Math.Max(steps, 1))), (int)(r.Y + r.Height / 2))).ToList();
+                Hands.Touch(path, verb switch { "swipe" or "rush" or "lose" => 300, "flick" => 0, "hold" => 1500, _ => 60 }, taken: verb == "lose");
+                if (verb == "rush")
+                {
+                    Thread.Sleep(40);
+                    Hands.Touch([((int)(r.X + r.Width * (by < 0 ? 0.94 : 0.06)), path[0].Item2)], 20);
+                }
+                got = $"{r.Width:0} px wide, {path[0].Item1},{path[0].Item2} to {path[^1].Item1},{path[^1].Item2}";
+                Thread.Sleep(600);
+                return true;
+            }
+            case "pan":
+            {
+                Mark();
+                var r = InView(what, scope);
+                var (x, y) = ((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2));
+                // Toward the middle of the page, so there is always somewhere to scroll to.
+                var window = shop.Window.Current.BoundingRectangle;
+                var way = y > window.Y + window.Height / 2 ? -1 : 1;
+                Hands.Touch(Enumerable.Range(0, 31).Select(i => (x, y + way * i * 4)).ToList(), 300);
+                Thread.Sleep(600);
+                var now = shop.Find(what, scope)!.Current.BoundingRectangle;
+                got = now.IsEmpty ? "out of view" : $"{now.Y - r.Y:0} px";
+                row = now;
+                return now.IsEmpty || Math.Abs(now.Y - r.Y) > 40;
+            }
             case "at":
             {
                 var found = Wait.For(() => Shop.Focused() is { } now && Shop.Matches(now, what) && Mine(now, scope) ? now : null, wait);
@@ -203,6 +270,11 @@ internal sealed class Keys(string app)
                 got = string.Join("; ", Events().Where(e => e.N > before).Select(e => e.Text));
                 return found is not null;
             }
+            case "once":
+                Wait.For(() => Events().Any(e => e.N > before) ? "" : null, wait);
+                Thread.Sleep(500);
+                got = string.Join("; ", Events().Where(e => e.N > before).Select(e => e.Text));
+                return got == $"{at}: {what}";
             case "quiet":
                 Thread.Sleep(500);
                 got = string.Join("; ", Events().Where(e => e.N > before).Select(e => e.Text));

@@ -30,6 +30,8 @@ public sealed partial class OuroMessageList : Control
     private string label = "", jumpLabel = "Jump to latest", olderLabel = "Load older messages", slot = "";
     private bool hasOlder;
     private bool openAtNewest;
+    private bool refreshing;
+    private long heightChanged;
     private int notified;
     private IReadOnlyList<OuroListMessage> messages = [];
 
@@ -208,9 +210,17 @@ public sealed partial class OuroMessageList : Control
         var viewer = FindScrollViewer(list);
         if (!ReferenceEquals(scroller, viewer))
         {
-            if (scroller is not null) scroller.ViewChanged -= OnViewChanged;
+            if (scroller is not null)
+            {
+                scroller.ViewChanged -= OnViewChanged;
+                scroller.UnregisterPropertyChangedCallback(ScrollViewer.ScrollableHeightProperty, heightChanged);
+            }
             scroller = viewer;
-            if (scroller is not null) scroller.ViewChanged += OnViewChanged;
+            if (scroller is not null)
+            {
+                scroller.ViewChanged += OnViewChanged;
+                heightChanged = scroller.RegisterPropertyChangedCallback(ScrollViewer.ScrollableHeightProperty, (_, _) => RefreshSoon());
+            }
         }
         SetScrollMode(scrollMode);
         if (openAtNewest)
@@ -220,6 +230,17 @@ public sealed partial class OuroMessageList : Control
             openAtNewest = false;
         }
         Refresh();
+    }
+
+    // Larger text or a narrower window can make the rows taller with no scroll and no new message. The height changes during layout, so wait for that to end.
+    private void RefreshSoon()
+    {
+        if (refreshing) return;
+        refreshing = DispatcherQueue.TryEnqueue(() =>
+        {
+            refreshing = false;
+            Refresh();
+        });
     }
 
     private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) => Refresh();

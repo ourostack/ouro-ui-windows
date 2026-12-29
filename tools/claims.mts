@@ -272,9 +272,16 @@ const CLOSES: Record<string, string[]> = {
   reorderable: ["Escape", "choice", "outside"],
   "conversation-list": ["Escape", "choice", "outside", "replaced"],
 };
+/** A scenario's own record. Several scenarios can share a case and its words, and the walk records them in the plan's order, so the second one's record is the second. */
+const recordOf = (s: Scenario, on: string) => {
+  const alike = (x: { component: string; says: string[] }) => x.component === s.component && JSON.stringify(x.says) === JSON.stringify(s.says);
+  const nth = plan.filter((p) => p.do && alike(p) && on in p.cases!).indexOf(s);
+  const r = (pressed ?? []).filter((r) => r.on === on && alike(r))[nth];
+  return r && r.steps.length > 0 ? r : undefined;
+};
 /** The scenarios of the plan that have run for a component, each with its record; a planned case with no record failed to run. */
 const done = (kind: string, of: (s: Scenario) => boolean) =>
-  plan.filter((s) => s.component === kind && s.do && of(s)).flatMap((s) => Object.keys(s.cases!).filter((on) => scope === undefined || scope === `gallery.${kind}.${on}`).map((on) => ({ s, on, r: ran(kind).find((r) => r.on === on && JSON.stringify(r.says) === JSON.stringify(s.says) && r.steps.length > 0) })));
+  plan.filter((s) => s.component === kind && s.do && of(s)).flatMap((s) => Object.keys(s.cases!).filter((on) => scope === undefined || scope === `gallery.${kind}.${on}`).map((on) => ({ s, on, r: recordOf(s, on) })));
 /** The elements a person or an agent uses or looks at, which need a name. */
 const NAMED = ["Button", "CheckBox", "ComboBox", "Edit", "HeaderItem", "Hyperlink", "Image", "ListItem", "MenuItem", "TabItem"];
 /** The words a component shows on its own control, from its case's props. */
