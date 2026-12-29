@@ -20,7 +20,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -128,6 +128,8 @@ public sealed class MainWindow : Window
             "tables" => Column(16, Tables(), status),
             "composed" => Column(16, Composed(), status, data),
             "a2ui" => Column(16, A2UI(), status, data),
+            "ring" => Column(16, Ring(), status),
+            "ring-tab" => RingTab(status),
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
@@ -501,6 +503,28 @@ public sealed class MainWindow : Window
             new OuroField { Label = "Email", IsRequired = true, Description = "We never share it.", Content = Id(new TextBox(), "gallery.field.email") },
             new OuroField { Label = "Email", Error = "Enter an email address.", Content = Id(new TextBox(), "gallery.field.with-error") });
         return Id(new OuroCard { Title = "Forms", Description = "Field, select and switch", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = Column(16, fields, selects, switches) }, "card.forms");
+    }
+
+    // The normal gallery has only one tab stop. Give the NVDA fixture somewhere to Tab from.
+    private static StackPanel RingTab(TextBlock status)
+    {
+        var start = new OuroButton { Label = "Start", HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetAutomationId(start, "start");
+        return Column(16, start, Ring(), status);
+    }
+
+    /// <summary>The ring page: a Ring that picks a size, which tools/ring.ps1 turns by touch, by key and through UI Automation.</summary>
+    private static OuroCard Ring()
+    {
+        var sizes = new[] { "XS", "S", "M", "L", "XL", "XXL" }.Select(s => new OuroRingItem(s.ToLowerInvariant(), s)).ToList();
+        var ring = new OuroRing { Label = "Size", Items = sizes, Value = "m" };
+        AutomationProperties.SetAutomationId(ring, "gallery.ring.size");
+        var chosen = new TextBlock { Text = "Size M" };
+        AutomationProperties.SetAutomationId(chosen, "gallery.ring.chosen");
+        ring.Changed += (_, value) => chosen.Text = $"Size {sizes.First(s => s.Value == value).Label}";
+        var card = new OuroCard { Title = "Ring", Description = "Turn it, tap a size, or use the arrow keys. A preview.", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = Column(16, ring, chosen) };
+        AutomationProperties.SetAutomationId(card, "card.ring");
+        return card;
     }
 
     private OuroItem Item(string title, string description, string glyph, UIElement badge, bool pressable)

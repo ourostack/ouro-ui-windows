@@ -53,6 +53,14 @@
       "from": "dist/hx/accessible-names.cases.json",
       "sha256": "29373254818962a897d739ee494d6c22a84f69bbf815c1fad4af385f7bc03d3d"
     },
+    "vendor/core/ouro-turn.mts": {
+      "from": "dist/hx/ouro-turn.mts",
+      "sha256": "5b52fa5ec008a3a380c80921b93a1ea5f365cb8dfe7b5abda97dcc3f8eb893a2"
+    },
+    "vendor/core/turn.cases.json": {
+      "from": "dist/hx/turn.cases.json",
+      "sha256": "ce3f5c381aaaf2c6d58ad31c09bf55f94af06c44c74c98449200c2f635f4a4e8"
+    },
     "vendor/core/components/component.schema.json": {
       "from": "dist/hx/components/component.schema.json",
       "sha256": "cb6517fe196019ad8d93baaf5f8771db570efbb4e0a05127509a2c07073cf77f"
