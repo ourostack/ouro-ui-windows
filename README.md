@@ -58,6 +58,8 @@ What's still missing:
 | `Ouro.UI.Windows` (`src/Ouro.UI.Windows`, WinUI 3) | `OuroComposedSurface`, which draws an agent's card, as a composed tree or as A2UI messages; and `OuroButton`, `OuroBadge`, `OuroCard`, `OuroItem`, `OuroCheckbox`, `OuroSwitch`, `OuroSelect`, `OuroField`, `OuroTextField`, `OuroSeparator`, `OuroDescriptionList`, `OuroTabs`, `OuroTabBar`, `OuroSidebar`, `OuroItemGroup`, `OuroSwipeActions`, `OuroReorderable`, `OuroConversationList`, `OuroDialog`, `OuroSheet`, `OuroConfirmDialog`, `OuroMessage`, `OuroReactionBar` and `OuroMessageList`, `OuroComposer`, `OuroPageHeader`, from core's specs (`vendor/core/components`) and tokens. Each follows light and dark mode, a Windows contrast theme, the text size and the animation setting. An `OuroButton` with an `Action` runs it through `Ouro.Actions`. |
 | Ouro Shop (`samples/OuroShop`) | A shopping list whose buttons people press and agents call, with a gallery of every tone and variant, and of the fields and lists, and a card its agent composed (`--page composed`), and the same card arriving as A2UI messages (`--page a2ui`). The MSIX registers its App Actions and its MCP server. |
 
+A touch drag toward a Sheet's edge dismisses it; `Closed` reports `OuroCloseReason.Drag`. A drag can start anywhere but on a control or on text a person can select or follow, and content that scrolls does so until it has nothing left to show that way; the next drag then moves the Sheet. Mouse and pen do not drag the Sheet; Close and Escape still work.
+
 ## Use it
 
 Each release publishes the packages to [nuget.org](https://www.nuget.org/packages/Ouro.UI.Windows), from v0.12.1 on, so there is nothing to sign in to and no token:
