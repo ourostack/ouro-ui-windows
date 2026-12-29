@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- OuroApp, a preview: the host that runs an app's shared behaviour (core's app-host decision). It holds the brain, keeps its
+       queue and does its jobs. A package of its own, so an app that only shows cards doesn't carry it. Plain .NET, so its rules
+       are tested anywhere. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Ouro.UI.Windows</RootNamespace>
+    <PackageId>Ouro.UI.Windows.AppHost</PackageId>
+    <Description>A preview of OuroApp for Windows: the host that runs an app's shared behaviour, compiled once for every platform. It sends the brain what happened, draws the screen it gives back and does the jobs it asks for, by core's app-host rules.</Description>
+    <PackageTags>ouro;winui;app-host</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ouro.Actions\Ouro.Actions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

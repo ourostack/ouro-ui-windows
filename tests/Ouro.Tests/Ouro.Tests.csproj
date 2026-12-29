@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ouro.Actions\Ouro.Actions.csproj" />
+    <!-- The app host's decisions, run against core's cases. -->
+    <ProjectReference Include="..\..\src\Ouro.UI.Windows.AppHost\Ouro.UI.Windows.AppHost.csproj" />
     <!-- The sample's generated actions, so the tests run the real catalog. -->
     <Compile Include="..\..\samples\OuroShop\Generated\OuroActions.g.cs" Link="Generated\OuroActions.g.cs" />
     <Compile Include="..\..\samples\OuroShop\Shared\ShoppingHandler.cs" Link="Generated\ShoppingHandler.cs" />
