@@ -33,6 +33,10 @@ public sealed record OuroUpdateAgentRead(
 /// </summary>
 public static class OuroUpdateRules
 {
+    public static string? Confirmation(string? appName, string? version) =>
+        string.IsNullOrWhiteSpace(version) ? null
+            : $"{(string.IsNullOrWhiteSpace(appName) ? "This app" : appName)} updated to {version}";
+
     public static string ToSpecState(OuroUpdateState state) => Normalize(state) switch
     {
         OuroUpdateState.NotChecked => "notChecked",
@@ -153,4 +157,12 @@ public static class OuroUpdateRules
         OuroUpdateState.Failed => OuroTone.Destructive,
         _ => OuroTone.Secondary
     };
+}
+
+internal sealed class OuroUpdateConfirmationGate
+{
+    private int reserved;
+
+    public bool TryReserve() => Interlocked.CompareExchange(ref reserved, 1, 0) == 0;
+    public void Release() => Interlocked.Exchange(ref reserved, 0);
 }

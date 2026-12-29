@@ -6,6 +6,35 @@ namespace Ouro.Tests;
 public class UpdateSurfaceTests
 {
     [Fact]
+    public void Confirmation_uses_the_app_and_version_and_requires_a_version()
+    {
+        Assert.Equal("Tandem updated to 1.4", OuroUpdateRules.Confirmation("Tandem", "1.4"));
+        Assert.Equal("This app updated to 1.4", OuroUpdateRules.Confirmation("", "1.4"));
+        Assert.Null(OuroUpdateRules.Confirmation("Tandem", ""));
+        Assert.Null(OuroUpdateRules.Confirmation("Tandem", "  "));
+    }
+
+    [Fact]
+    public void Confirmation_is_reserved_once_but_can_retry_if_not_shown()
+    {
+        var gate = new OuroUpdateConfirmationGate();
+        Assert.True(gate.TryReserve());
+        Assert.False(gate.TryReserve());
+        gate.Release();
+        Assert.True(gate.TryReserve());
+        Assert.False(gate.TryReserve());
+    }
+
+    [Fact]
+    public void Only_one_window_can_reserve_the_confirmation()
+    {
+        var gate = new OuroUpdateConfirmationGate();
+        var reserved = 0;
+        Parallel.For(0, 32, _ => { if (gate.TryReserve()) Interlocked.Increment(ref reserved); });
+        Assert.Equal(1, reserved);
+    }
+
+    [Fact]
     public void Unknown_state_and_presentation_fail_safe()
     {
         Assert.Equal(OuroUpdateState.NotChecked, OuroUpdateRules.Normalize((OuroUpdateState)999));

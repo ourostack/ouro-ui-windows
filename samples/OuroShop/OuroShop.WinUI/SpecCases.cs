@@ -534,6 +534,14 @@ internal sealed class SpecCases
         };
         Extra("update-surface", "focus-while-checking", toChecking);
 
+        var confirmation = new OuroButton { Label = "Show update confirmation" };
+        confirmation.Click += async (_, _) =>
+        {
+            if (await OuroUpdateConfirmation.AnnounceUpdatedAsync(host, "Tandem", "1.4"))
+                Hear("update-surface.confirmation", "shown");
+        };
+        Extra("update-surface", "confirmation", confirmation);
+
         var toButton = new OuroUpdateSurface
         {
             State = OuroUpdateState.UpdateAvailable,
