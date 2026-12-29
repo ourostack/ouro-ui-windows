@@ -1,7 +1,7 @@
 # Presses the app's own screen on the gallery's screen page (OuroScreen drawing Screen.Buttons) by touch, by key and through UI Automation, and checks
 # that each press reaches the app once, with how it arrived; that a second tap on Send, landing before the app disabled it, is refused; that a tap on
 # "Delete 3 photos", landing before it said 5, is refused and a tap on the 5 counts; that the pressed button keeps focus when a new tree arrives; and
-# that an agent's card holding a Screen.Button is refused. The page's app takes 400 ms to answer each press.
+# that an agent's card holding a Screen.Button is refused. The page's app takes a second to answer each press.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
@@ -64,12 +64,11 @@ function Report {
 }
 function Said { (Find "gallery.screen.said").Current.Name }
 function Times([string]$Pattern) { ([regex]::Matches((Said), [regex]::Escape($Pattern))).Count }
-function Tap([string]$Id) {
-  $b = (Find $Id).Current.BoundingRectangle
-  [OuroScreenTouch]::Tap([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2))
-}
-# Long enough for the app's 400 ms answer, and for any event that waited behind it.
-function Settle { Start-Sleep -Milliseconds 1500 }
+# Where a button's middle is, read before tapping, so two taps in a row need no UI Automation between them.
+function Spot([string]$Id) { $b = (Find $Id).Current.BoundingRectangle; return @([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) }
+function Tap($Spot) { [OuroScreenTouch]::Tap($Spot[0], $Spot[1]) }
+# Long enough for the app's answer, a second, and for any event that waited behind it.
+function Settle { Start-Sleep -Milliseconds 3000 }
 
 $result = [ordered]@{}
 
@@ -77,9 +76,10 @@ $result = [ordered]@{}
 # its turn comes, because by then the app has disabled Send.
 Start-Screen
 if ($Screenshot) { & "$PSScriptRoot\screenshot.ps1" -Out $Screenshot -ProcessName $ProcessName | Out-Null }
-Tap "screen.send"
+$send = Spot "screen.send"
+Tap $send
 Start-Sleep -Milliseconds 120
-Tap "screen.send"
+Tap $send
 Settle
 $r = Report
 $result.touch = Said
@@ -106,15 +106,17 @@ $result.screenReaderCounts = (Times "send pressed, by assistive technology.") -e
 
 # "Delete 3 photos" becomes 5 while the person taps it: their tap is refused. A tap on the 5 counts.
 Start-Screen
-Tap "screen.all"
+$all = Spot "screen.all"
+$delete = Spot "screen.delete"
+Tap $all
 Start-Sleep -Milliseconds 120
-Tap "screen.delete"
+Tap $delete
 Settle
 $r = Report
 $result.delete = Said
 $result.deleteOnThreeRefused = (Times "delete pressed") -eq 0 -and $r.refusal -like '*"delete" changed after the person acted.*'
 $result.deleteSaysFive = (Find "screen.delete").Current.Name -eq "Delete 5 photos"
-Tap "screen.delete"
+Tap (Spot "screen.delete")
 Settle
 $result.deleteOnFiveCounts = (Times "delete pressed, by pointer.") -eq 1
 

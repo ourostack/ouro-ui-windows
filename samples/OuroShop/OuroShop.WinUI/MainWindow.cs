@@ -530,8 +530,8 @@ public sealed class MainWindow : Window
 
     /// <summary>
     /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen.Buttons (a preview) and drawn by
-    /// OuroScreen, which tools/screen.ps1 presses by touch, by key and through UI Automation. The app takes a moment to
-    /// answer each press, as a send over the network does, so a second tap on Send, or a tap on "Delete 3 photos" once it
+    /// OuroScreen, which tools/screen.ps1 presses by touch, by key and through UI Automation. The app takes a second to
+    /// answer each press, as a send over the network can, so a second tap on Send, or a tap on "Delete 3 photos" once it
     /// says 5, lands before the answer and is refused. Under it, an agent's card that holds a Screen.Button, which
     /// OuroComposedSurface refuses though this app draws the same part on its own screen.
     /// </summary>
@@ -557,7 +557,7 @@ public sealed class MainWindow : Window
         {
             var how = e.Origin switch { OuroPressOrigin.Pointer => "pointer", OuroPressOrigin.Keyboard => "keyboard", OuroPressOrigin.AssistiveTechnology => "assistive technology", _ => "a program" };
             said.Text = $"{(said.Text == "Nothing pressed yet." ? "" : said.Text + " ")}{e.Id} pressed, by {how}.";
-            await Task.Delay(400);
+            await Task.Delay(1000);
             if (e.Id == "send") sent = true;
             else if (e.Id == "all") count = 5;
             else if (e.Id == "delete") count = 0;
