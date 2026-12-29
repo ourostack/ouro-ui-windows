@@ -383,7 +383,8 @@ const checks: Record<string, (kind: string) => Result> = {
     return all(xs.flatMap((x) => [
       ...pairs(x.r).map(([what, fg, bg, min]) => ({ ok: ratio(fg, bg) >= min, why: `${x.s} ${key(x)} ${what} ${ratio(fg, bg).toFixed(2)}:1 (needs ${min}:1)` })),
       ...(x.e.sampled && x.r.fill && !x.r.fill.startsWith("#00") ? [{ ok: near(x.e.sampled, x.r.fill), why: `${x.s} ${key(x)} drew ${x.e.sampled}, reports ${x.r.fill}` }] : []),
-      ...(x.e.textLine ? [(({ ok, why }) => ({ ok, why: `${x.s} ${key(x)} words: ${why}` }))(wordsAsReported(x.e.textLine, x.r.fill!.startsWith("#00") ? x.r.behind! : x.r.fill!, x.r.label!))] : []),
+      // A busy button draws a spinning ring in place of its words, so its middle row may hold no ink: its fill and pairs still count.
+      ...(x.e.textLine && !String(x.e.itemStatus ?? "").startsWith("Busy ") ? [(({ ok, why }) => ({ ok, why: `${x.s} ${key(x)} words: ${why}` }))(wordsAsReported(x.e.textLine, x.r.fill!.startsWith("#00") ? x.r.behind! : x.r.fill!, x.r.label!))] : []),
     ]), `${kind} words at 4.5:1 and edges at 3:1 or better in light, dark and a contrast theme, and sampled fills and words matching the reports`);
   },
 };
