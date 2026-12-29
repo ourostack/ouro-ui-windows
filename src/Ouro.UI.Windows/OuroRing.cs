@@ -397,7 +397,7 @@ public sealed partial class OuroRing : Control
         SimpleHapticsController? controller = null;
         try
         {
-            if (pointer.PointerDeviceType == PointerDeviceType.Pen && global::Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.Devices.Input.PenDevice", "SimpleHapticsController"))
+            if (pointer.PointerDeviceType == PointerDeviceType.Pen && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
                 controller = global::Windows.Devices.Input.PenDevice.GetFromPointerId(pointer.PointerId)?.SimpleHapticsController;
             else if (pointer.PointerDeviceType == PointerDeviceType.Touch && Vibration.IsCompletedSuccessfully)
                 controller = Vibration.Result;
