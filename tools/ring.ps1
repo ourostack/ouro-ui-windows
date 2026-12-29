@@ -5,7 +5,7 @@ param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$Pro
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-Add-Type @"
+Add-Type @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -61,7 +61,7 @@ public static class OuroTurnTouch {
     Send(X(cx, r, to), Y(cy, r, to), 0x40000);
   }
 }
-"@
+'@
 
 $id = "gallery.ring.size"
 Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
