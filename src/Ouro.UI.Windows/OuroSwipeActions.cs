@@ -66,7 +66,10 @@ public sealed partial class OuroSwipeActions : Control
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
         button.Flyout = Menu();
-        track.ContextFlyout = Menu();
+        var context = Menu();
+        track.ContextFlyout = context;
+        // Lifting the finger that opened the menu is a right tap. WinUI's ScrollViewer takes focus on one nobody handled, and Escape would then miss the menu (#153).
+        track.RightTapped += (_, e) => e.Handled |= context.IsOpen;
         track.RenderTransform = moved;
         track.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         track.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
