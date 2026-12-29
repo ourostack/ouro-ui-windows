@@ -137,9 +137,9 @@ jobs:
             if ($LASTEXITCODE) { $code = $LASTEXITCODE }
           }
           Get-Process -Name OuroShop.WinUI -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Process -FilePath $env:APP -ArgumentList "--page ring --theme light" | Out-Null
+          Start-Process -FilePath $env:APP -ArgumentList "--page ring-tab --theme light" | Out-Null
           [void](Wait-OuroElement OuroShop.WinUI gallery.ring.size)
-          Start-Sleep -Seconds 3
+          (Wait-OuroElement OuroShop.WinUI start).SetFocus()
           cmd /c "node tools/nvda/read.mts ring >> ""$env:EV\nvda.log"" 2>&1"
           if ($LASTEXITCODE) { $code = $LASTEXITCODE }
           Get-Content "$env:EV\nvda.log"

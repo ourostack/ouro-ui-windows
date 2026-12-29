@@ -1,5 +1,6 @@
 // Drives NVDA, through Guidepup, over Ouro Shop and records what it says (CI job `nvda`). The app is already running, on the tables page, or with the argument
-// `dialog` or `select` on the behaviour page, at the start of a case of that component, with `list` on the journey page, or with `ring` on the ring page. Each case prints one `NVDA case` line; the log goes to $EV.
+// `dialog` or `select` on the behaviour page, at the start of a case of that component, with `list` on the journey page,
+// or with `ring` on the ring-tab fixture with focus on Start. Each case prints one `NVDA case` line; the log goes to $EV.
 import { nvda } from "@guidepup/guidepup";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -61,8 +62,8 @@ try {
   } else if (page === "ring") {
     // Tab lands on the ring's chosen size, and Down and Up choose the next and the one before, each said as it is chosen.
     const said = (spoken: string[], size: string) => spoken.some((p) => new RegExp(`(^|[^A-Z])${size}([^A-Z]|$)`).test(p));
-    for (let i = 0; i < 10 && !said(heard, "M"); i++) heard.push(...(await press("Tab")));
-    judge("Tab to the ring says its name and the chosen size", said(heard, "M") && heard.some((p) => p.includes("Size")), '"Size" and "M"');
+    const entered = await press("Tab");
+    judge("Tab to the ring says its name and the chosen size", said(entered, "M") && entered.some((p) => p.includes("Size")), '"Size" and "M"');
     judge("Down chooses the next size and says it", said(await press("Down"), "L"), '"L"');
     judge("Up chooses the one before and says it", said(await press("Up"), "M"), '"M"');
   } else if (page === "list") {
