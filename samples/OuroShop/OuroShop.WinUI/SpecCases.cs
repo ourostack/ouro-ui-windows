@@ -335,9 +335,9 @@ internal sealed class SpecCases
             Hear("message-list.prepend", "historyUpdated");
         };
         Extra("message-list", "prepend", history);
-        // Its buttons stand in for what other people and the app do.
+        // Its buttons stand in for what other people and the app do. Its own names, as the walk looks past a case for a button it doesn't find there.
         var said = Enumerable.Range(1, 30).Select(i => $"m{i}: Guest | 9:{i:00} | Message {i}.").ToList();
-        var live = new OuroMessageList { Label = "Live chat", HasOlder = true, Messages = string.Join("; ", said), Height = 240 };
+        var live = new OuroMessageList { Label = "Live chat", JumpLabel = "Jump to live", OlderLabel = "Load older live messages", HasOlder = true, Messages = string.Join("; ", said), Height = 240 };
         live.NewMessage += (_, words) => Hear("message-list.arriving", $"newMessage {words}");
         OuroButton Stand(string label, Action does)
         {

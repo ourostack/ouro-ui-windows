@@ -239,16 +239,26 @@ public sealed partial class OuroMessageList : Control
         refreshing = DispatcherQueue.TryEnqueue(() =>
         {
             refreshing = false;
-            Refresh();
+            RefreshPlace();
         });
     }
 
-    // This runs in every frame of a scroll, where only the jump button can change.
-    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) => RefreshPlace();
+
+    // Both run while a person scrolls, as rows are built and their heights learned, where only these can change. The self-report reads every built row.
+    private void RefreshPlace()
     {
-        if (OuroUI.SelfReport) Refresh();
-        else ShowJump();
+        if (OuroUI.SelfReport)
+        {
+            Refresh();
+            return;
+        }
+        ShowTabStop();
+        ShowJump();
     }
+
+    // The list is one tab stop; PreviewKeyDown scrolls before its internal ScrollViewer consumes the navigation keys.
+    private void ShowTabStop() => list.IsTabStop = scroller is { ScrollableHeight: > 1 };
 
     private void ShowJump() => Show(jump, scroller is not null && !OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight));
 
@@ -347,8 +357,7 @@ public sealed partial class OuroMessageList : Control
         if (root is null) return;
         var p = OuroUI.SurfacePaint(this);
         older.Label = olderLabel;
-        // The list is one tab stop; PreviewKeyDown scrolls before its internal ScrollViewer consumes the navigation keys.
-        list.IsTabStop = scroller is { ScrollableHeight: > 1 };
+        ShowTabStop();
         AutomationProperties.SetName(list, label);
         Show(older, hasOlder);
         jump.Label = jumpLabel;
