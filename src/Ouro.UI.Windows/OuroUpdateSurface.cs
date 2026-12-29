@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -28,7 +29,7 @@ public sealed partial class OuroUpdateSurface : UserControl
     private readonly OuroBadge badge = new() { Variant = OuroVariant.Soft, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock line = Words();
     private readonly TextBlock description = Words();
-    private readonly OuroUpdateProgressBar bar = new() { Minimum = 0, Maximum = 1, MinHeight = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly OuroUpdateProgressBar bar = new() { MinHeight = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel details = new() { Spacing = 4 };
     private readonly TextBlock currentPair = Words(), latestPair = Words(), channelPair = Words(), checkedText = Words();
     private readonly StackPanel whats = new() { Spacing = 4 };
@@ -329,8 +330,7 @@ public sealed partial class OuroUpdateSurface : UserControl
 
         Show(bar, OuroUpdateRules.IsBusy(State));
         AutomationProperties.SetName(bar, BarName);
-        bar.Foreground = OuroUI.Brush(paint.Bar);
-        bar.Background = OuroUI.Brush(paint.Track);
+        bar.SetPaint(OuroUI.Brush(paint.Bar), OuroUI.Brush(paint.Track));
         bar.IsIndeterminate = State != OuroUpdateState.Installing || Progress is null;
         AutomationProperties.SetItemStatus(bar, bar.IsIndeterminate ? "Busy" : "");
         bar.Value = bar.IsIndeterminate ? 0 : Progress.GetValueOrDefault();
@@ -467,12 +467,61 @@ public sealed partial class OuroUpdateSurfaceAutomationPeer(OuroUpdateSurface ow
     protected override bool IsKeyboardFocusableCore() => owner.IsTabStop;
 }
 
-internal sealed partial class OuroUpdateProgressBar : ProgressBar
+internal sealed partial class OuroUpdateProgressBar : UserControl
 {
+    private readonly ProgressBar native = new() { Minimum = 0, Maximum = 1, MinHeight = 4, VerticalAlignment = VerticalAlignment.Stretch };
+
+    public OuroUpdateProgressBar()
+    {
+        AutomationProperties.SetAccessibilityView(native, AccessibilityView.Raw);
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
+        Content = native;
+    }
+
+    public bool IsIndeterminate
+    {
+        get => native.IsIndeterminate;
+        set => native.IsIndeterminate = value;
+    }
+
+    public double Value
+    {
+        get => native.Value;
+        set
+        {
+            double before = native.Value;
+            native.Value = value;
+            if (!IsIndeterminate && before != native.Value)
+                FrameworkElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, before, native.Value);
+        }
+    }
+
+    public void SetPaint(Brush foreground, Brush background)
+    {
+        native.Foreground = foreground;
+        native.Background = background;
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroUpdateProgressBarAutomationPeer(this);
 }
 
-internal sealed partial class OuroUpdateProgressBarAutomationPeer(OuroUpdateProgressBar owner) : ProgressBarAutomationPeer(owner)
+internal sealed partial class OuroUpdateProgressBarAutomationPeer(OuroUpdateProgressBar owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
 {
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ProgressBar;
+
     protected override string GetNameCore() => AutomationProperties.GetName(owner);
+
+    protected override bool IsKeyboardFocusableCore() => false;
+
+    protected override object? GetPatternCore(PatternInterface patternInterface) =>
+        patternInterface == PatternInterface.RangeValue ? (owner.IsIndeterminate ? null : this) : base.GetPatternCore(patternInterface);
+
+    public bool IsReadOnly => true;
+    public double LargeChange => double.NaN;
+    public double Maximum => 1;
+    public double Minimum => 0;
+    public double SmallChange => double.NaN;
+    public double Value => owner.Value;
+    public void SetValue(double value) => throw new InvalidOperationException("Update progress is read-only.");
 }
