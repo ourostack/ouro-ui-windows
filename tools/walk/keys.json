@@ -5,6 +5,9 @@
     { "component": "button", "says": ["Enter and Space press it"], "events": ["press"],
       "cases": { "action-write": { "n": "Add to list" }, "action-person-only": { "n": "Place order" }, "destructive-outline": { "n": "Delete list" } },
       "do": ["focus Button|{n}", "keys Enter", "hears press", "keys Space", "hears press", "at Button|{n}"] },
+    { "component": "button", "says": ["Tab focuses it"],
+      "cases": { "busy": { "n": "Save changes" } },
+      "do": ["focus Button|{n}", "state Button|{n} = disabled", "keys Enter", "quiet", "keys Space", "quiet", "at Button|{n}"] },
 
     { "component": "checkbox", "says": ["One tab stop"], "walk": true },
     { "component": "checkbox", "says": ["Space toggles it"], "events": ["press", "change"],
