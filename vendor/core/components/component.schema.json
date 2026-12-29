@@ -47,7 +47,22 @@
         "type": "object",
         "required": ["name", "description"],
         "additionalProperties": false,
-        "properties": { "name": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" }, "description": { "type": "string", "minLength": 1 } }
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" },
+          "description": { "type": "string", "minLength": 1 },
+          "value": {
+            "description": "The fields sent with it, every one each time. Left out, it sends none. A field names a thing by its id, never by its position.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": { "pattern": "^[a-z][a-zA-Z]*$" },
+            "additionalProperties": {
+              "type": "object",
+              "required": ["type", "description"],
+              "additionalProperties": false,
+              "properties": { "type": { "enum": ["string", "strings", "boolean", "number"] }, "description": { "type": "string", "minLength": 1 } }
+            }
+          }
+        }
       }
     },
     "states": {
