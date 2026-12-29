@@ -143,8 +143,7 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
     const items = page.filter((x) => x.controlType === "ControlType.ListItem" && inside(x.rect, e.rect));
     const realized = Number(r.realized);
     return e.controlType === "ControlType.List" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) &&
-      (Number(r.messages) >= 100 || items.length === Number(r.messages)) &&
-      realized <= Number(r.messages) && (Number(r.messages) < 100 || realized < 100) &&
+      (Number(r.messages) < 100 ? items.length === Number(r.messages) && realized <= items.length : items.length > 0 && realized < 100) &&
       (r.hasOlder === "true" ? Boolean(named(page, e, r.olderName)) : true);
   },
   composer: ({ e, r, page }) => {
@@ -310,7 +309,7 @@ const checks: Record<string, (kind: string) => Result> = {
     const runs = done(kind, (s) => Boolean(s.closes));
     const missing = scope === undefined ? CLOSES[kind]!.filter((w) => !runs.some((x) => x.s.closes!.includes(w))) : [];
     return all([...runs.map(({ s, on, r }) => ({ ok: r?.ok === true, why: r ? failedAt(r) : `${on}, closed by ${s.closes!.join(", ")}, wasn't run` })), ...missing.map((w) => ({ ok: false, why: `nothing closes it by ${w}` }))],
-      `${kind} runs that opened it from the keyboard and closed it (${CLOSES[kind]!.join(", ")}) with focus back where it belongs`);
+      `${kind} runs that opened it and closed it (${CLOSES[kind]!.join(", ")}) with focus back where it belongs`);
   },
   "keyboard.operable": (kind) => {
     const spec = specs.find((s: any) => s.name === kind);

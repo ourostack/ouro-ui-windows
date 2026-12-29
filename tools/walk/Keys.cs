@@ -3,6 +3,7 @@
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
 //   reveal       bring this case into the page's viewport
+//   rightclick X press the right button on X
 //   swipe X by F take a finger across X by F of its width, toward the start when F is below 0, stop, and lift it; "flick X by F" lifts it as it moves
 //   rush X by F  a swipe, then a tap on the action at the edge it uncovered, while the row is still moving
 //   lose X by F  a swipe that Windows cancels before the finger lifts
@@ -116,6 +117,7 @@ internal sealed class Keys(string app)
             var scroll = (ScrollPattern)page.GetCurrentPattern(ScrollPattern.Pattern);
             var view = page.Current.BoundingRectangle;
             bool Clear(System.Windows.Rect r) => !r.IsEmpty && r.Top > view.Top + view.Height / 4 && r.Bottom < view.Bottom - view.Height / 8;
+            var focused = Shop.Focused();
             var step = Math.Max(scroll.Current.VerticalViewSize / 3, 0.05);
             for (var at = 0.0; at <= 100 && !Clear(on.Current.BoundingRectangle); at += step)
             {
@@ -123,6 +125,8 @@ internal sealed class Keys(string app)
                 Thread.Sleep(60);
             }
             Thread.Sleep(400);
+            // Scrolling through UI Automation moves focus to the page's first control, which no finger does.
+            if (focused is not null && Shop.Focused() is { } now && !Automation.Compare(now, focused)) Shop.Focus(focused);
         }
         var r = on.Current.BoundingRectangle;
         return r.IsEmpty ? throw new InvalidOperationException($"{what} isn't in view") : r;
@@ -199,13 +203,21 @@ internal sealed class Keys(string app)
                 got = last;
                 return ok is not null;
             }
+            case "rightclick":
+            {
+                Mark();
+                var r = InView(what, scope);
+                Hands.Click((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2), right: true);
+                Thread.Sleep(600);
+                return true;
+            }
             case "swipe" or "flick" or "rush" or "lose" or "tap" or "hold":
             {
                 Mark();
                 var cut = what.LastIndexOf(verb is "tap" or "hold" ? " at " : " by ", StringComparison.Ordinal);
                 var by = double.Parse(what[(cut + 4)..], System.Globalization.CultureInfo.InvariantCulture);
-                // An open row's parts have moved, so a tap goes by where the row was when it was last swiped.
-                var r = verb is "tap" or "hold" && !row.IsEmpty ? row : row = InView(what[..cut], scope);
+                // An open row's parts have moved, so a tap goes by where the row was when it was last swiped. A hold finds it again: focus may have scrolled the page since.
+                var r = verb is "tap" && !row.IsEmpty ? row : row = InView(what[..cut], scope);
                 // A swipe is centred on X, so it starts and ends on it whichever way it goes.
                 var (from, to) = verb is "tap" or "hold" ? (by, by) : (0.5 - by / 2, 0.5 + by / 2);
                 var steps = verb switch { "swipe" or "rush" or "lose" => 40, "flick" => 8, _ => 0 };

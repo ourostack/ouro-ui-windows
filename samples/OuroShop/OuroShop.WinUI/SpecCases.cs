@@ -335,6 +335,36 @@ internal sealed class SpecCases
             Hear("message-list.prepend", "historyUpdated");
         };
         Extra("message-list", "prepend", history);
+        // Its buttons stand in for what other people and the app do.
+        var said = Enumerable.Range(1, 30).Select(i => $"m{i}: Guest | 9:{i:00} | Message {i}.").ToList();
+        var live = new OuroMessageList { Label = "Live chat", HasOlder = true, Messages = string.Join("; ", said), Height = 240 };
+        live.NewMessage += (_, words) => Hear("message-list.arriving", $"newMessage {words}");
+        OuroButton Stand(string label, Action does)
+        {
+            var b = new OuroButton { Label = label, Variant = OuroVariant.Outline };
+            b.Click += (_, _) => does();
+            return b;
+        }
+        var arrived = 0;
+        Extra("message-list", "arriving", new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children =
+                    {
+                        Stand("Bo writes", () => { said.Add($"bo{++arrived}: Bo | 9:59 | New {arrived}."); live.Messages = string.Join("; ", said); }),
+                        Stand("Message 30 grows", () => { said[29] += string.Concat(Enumerable.Repeat(" More words to wrap.", 12)); live.Messages = string.Join("; ", said); }),
+                        Stand("No older messages", () => live.HasOlder = false),
+                    },
+                },
+                live,
+            },
+        });
         OuroComposer Write(string id, OuroComposer c)
         {
             c.Send += (_, text) =>

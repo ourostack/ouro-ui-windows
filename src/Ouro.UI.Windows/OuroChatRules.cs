@@ -132,11 +132,11 @@ public static class OuroChatRules
     }
 
     /// <summary>
-    /// Whether a changed list goes to its newest message: it had none, or the reader was at the newest and that message changed, by one
-    /// arriving or by its words growing. Older messages loading above never move the reader.
+    /// Whether a changed list goes to its newest message: it had none, or the reader was at the newest and a message arrived, left or
+    /// changed, as one above does when a reply grows. Older messages loading above never move the reader.
     /// </summary>
     public static bool FollowsNewest(IReadOnlyList<OuroListMessage> before, IReadOnlyList<OuroListMessage> now, bool wasAtBottom) =>
-        before.Count == 0 || wasAtBottom && (now.Count == 0 || now[^1] != before[^1]);
+        before.Count == 0 || wasAtBottom && !now.TakeLast(before.Count).SequenceEqual(before);
 
     /// <summary>
     /// The messages to announce when a list changes from <paramref name="before"/> to <paramref name="now"/>: only those added after

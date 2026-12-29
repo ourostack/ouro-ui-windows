@@ -60,14 +60,14 @@ internal static class Hands
         }
     }
 
-    /// <summary>Clicks the left button at a point on the screen.</summary>
-    public static void Click(int x, int y)
+    /// <summary>Clicks the left button, or the right one, at a point on the screen.</summary>
+    public static void Click(int x, int y, bool right = false)
     {
         SetCursorPos(x, y);
         Thread.Sleep(60);
-        Send([new Input { Type = 0, Of = new Either { Mouse = new Mouse { Flags = 2 } } }]);
+        Send([new Input { Type = 0, Of = new Either { Mouse = new Mouse { Flags = right ? 8u : 2u } } }]);
         Thread.Sleep(40);
-        Send([new Input { Type = 0, Of = new Either { Mouse = new Mouse { Flags = 4 } } }]);
+        Send([new Input { Type = 0, Of = new Either { Mouse = new Mouse { Flags = right ? 16u : 4u } } }]);
     }
 
     [StructLayout(LayoutKind.Sequential)]
