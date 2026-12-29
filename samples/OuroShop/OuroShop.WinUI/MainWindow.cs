@@ -356,6 +356,7 @@ public sealed class MainWindow : Window
             {
                 Label = "Conversations", SelectedId = "b",
                 Rows = new[] { new OuroConversationRow("a", "Ari", "9:41", "Lunch at noon?", unread: true), new OuroConversationRow("b", "Sam", "Mon", "Notes from Monday") },
+                RowMenu = _ => new MenuFlyout { Items = { new MenuFlyoutItem { Text = "Mute" } } },
             }, "gallery.conversation-list.unread-and-selected"),
             Id(new OuroConversationList { Label = "Conversations", Empty = "No conversations yet" }, "gallery.conversation-list.empty-list"));
         var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition(), new ColumnDefinition() } };

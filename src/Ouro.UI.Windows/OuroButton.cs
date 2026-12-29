@@ -54,6 +54,8 @@ public sealed partial class OuroButton : Button
         RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => Refresh());
         RegisterPropertyChangedCallback(IsPressedProperty, (_, _) => Press());
         RegisterPropertyChangedCallback(IsEnabledProperty, (_, _) => Refresh());
+        // Its peer says it is unavailable while busy, and UI Automation won't focus an unavailable element unless this is set.
+        RegisterPropertyChangedCallback(IsBusyProperty, (_, _) => AllowFocusWhenDisabled = IsBusy);
         SizeChanged += (_, _) => Refresh();
         Click += OnClick;
     }
@@ -118,7 +120,7 @@ public sealed partial class OuroButton : Button
     }
 
     // While busy it takes no press, but it stays enabled to WinUI, which would move focus off a disabled control: the person whose press started
-    // the work keeps their place. UI Automation hears that it is unavailable (OuroButtonAutomationPeer).
+    // the work keeps their place. UI Automation hears that it is unavailable (OuroButtonAutomationPeer), and can still focus it.
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
         if (IsBusy && e.Key is (VirtualKey.Enter or VirtualKey.Space)) e.Handled = true;
@@ -200,7 +202,7 @@ public sealed partial class OuroButton : Button
     }
 }
 
-/// <summary>A button to UI Automation: WinUI's own, except that it is unavailable while busy, though it keeps its tab stop.</summary>
+/// <summary>A button to UI Automation: WinUI's own, except that it is unavailable while busy, though it keeps its tab stop and UI Automation can still focus it.</summary>
 public sealed partial class OuroButtonAutomationPeer(OuroButton owner) : ButtonAutomationPeer(owner)
 {
     protected override bool IsEnabledCore() => !owner.IsBusy && base.IsEnabledCore();
