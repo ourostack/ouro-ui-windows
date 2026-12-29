@@ -243,7 +243,14 @@ public sealed partial class OuroMessageList : Control
         });
     }
 
-    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) => Refresh();
+    // This runs in every frame of a scroll, where only the jump button can change.
+    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (OuroUI.SelfReport) Refresh();
+        else ShowJump();
+    }
+
+    private void ShowJump() => Show(jump, scroller is not null && !OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight));
 
     private void SetScrollMode(ItemsUpdatingScrollMode mode)
     {
@@ -345,7 +352,7 @@ public sealed partial class OuroMessageList : Control
         AutomationProperties.SetName(list, label);
         Show(older, hasOlder);
         jump.Label = jumpLabel;
-        Show(jump, scroller is not null && !OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight));
+        ShowJump();
         OuroUI.Report(this, "", "message-list",
             ("words", OuroPaint.Hex(p.Text)), ("behind", OuroPaint.Hex(p.Behind)),
             ("messages", messages.Count), ("hasOlder", hasOlder), ("olderName", olderLabel),
