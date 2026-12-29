@@ -81,7 +81,7 @@ const buttonsFit = (x: { e: any; r: Record<string, string>; dpi: number; page: a
   const bs = buttonsIn(x.page, x.e), names = (x.r.buttonNames ?? "").split("|").filter(Boolean);
   const span = (at: "x" | "y", size: "width" | "height") => bs.length ? (Math.max(...bs.map((b) => b.rect[at] + b.rect[size])) - Math.min(...bs.map((b) => b.rect[at]))) / x.dpi : 0;
   const wide = span("x", "width"), tall = span("y", "height"), laidWide = Number(x.r.buttonsWide), laidTall = Number(x.r.buttonsTall), room = Number(x.r.room);
-  return { ok: bs.length === names.length && room > 0 && laidWide <= room + 1 && Math.abs(wide - laidWide) <= 2 && Math.abs(tall - laidTall) <= 2, why: `${key(x)}: ${bs.length} of ${names.length} buttons, laid out ${laidWide}x${laidTall} epx in ${room}, on screen ${wide.toFixed(0)}x${tall.toFixed(0)}` };
+  return { ok: bs.length === names.length && bs.every((b) => b.rect.height / x.dpi >= 44) && room > 0 && laidWide <= room + 1 && Math.abs(wide - laidWide) <= 2 && Math.abs(tall - laidTall) <= 2, why: `${key(x)}: ${bs.length} of ${names.length} buttons, laid out ${laidWide}x${laidTall} epx in ${room}, on screen ${wide.toFixed(0)}x${tall.toFixed(0)}` };
 };
 /** A banner with its button beside its words reads as one line: each text's middle is the button's. */
 const bannerLevel = (x: { e: any; r: Record<string, string>; dpi: number; page: any[] }) => {
