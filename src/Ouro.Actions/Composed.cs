@@ -234,15 +234,17 @@ public sealed record OuroComposedResult(string Version, string CatalogId, JsonNo
     private OuroTreeProblem? Unreadable { get; init; }
 
     /// <summary>
-    /// Every reason it can't be drawn with this catalog: JSON that names a key twice or nests too deep, data that isn't an object, another
-    /// tree version, another catalog, a tree and an update both, or the tree's or the update's own problems. An update's
-    /// ids are checked only against the tree it changes (<see cref="OuroComposed.ApplyTreeUpdate"/>).
+    /// Every reason it can't be drawn with this catalog: JSON that names a key twice or nests too deep, a catalog that holds a
+    /// screen part (<see cref="OuroComposed.AgentCatalogProblems"/>), data that isn't an object, another tree version, another
+    /// catalog, a tree and an update both, or the tree's or the update's own problems. An update's ids are checked only
+    /// against the tree it changes (<see cref="OuroComposed.ApplyTreeUpdate"/>).
     /// </summary>
     public IReadOnlyList<OuroTreeProblem> Problems(OuroComposedCatalog catalog)
     {
         const string at = "/structuredContent/ouro";
         var problems = new List<OuroTreeProblem>();
         if (Unreadable is not null) return [Unreadable];
+        if (OuroComposed.AgentCatalogProblems(catalog) is { Count: > 0 } screenParts) return screenParts;
         if (Version != OuroComposed.Version) problems.Add(new($"{at}/version", $"is \"{Version}\"; this renderer draws version {OuroComposed.Version} of the composed tree."));
         if (CatalogId != catalog.CatalogId) problems.Add(new($"{at}/catalogId", $"is \"{CatalogId}\", and this renderer has {catalog.CatalogId}. Fix: compose against the app's own catalog."));
         if (Update is not null)
@@ -558,6 +560,15 @@ public static class OuroComposed
         }
         return rows;
     }
+
+    /// <summary>
+    /// The components an agent's catalog may never hold (core's <c>agentCatalogProblems</c>): a dot in a name means a part
+    /// of an app's own screens (<see cref="OuroScreenRules"/>), which a card could use to pretend to be the app. Whatever takes an
+    /// agent's catalog checks it: <see cref="OuroComposedCatalog.Load"/>, <see cref="TreeUpdateProblems"/>,
+    /// <see cref="ApplyTreeUpdate"/>, <see cref="OuroComposedResult.Problems"/> and Ouro.UI.Windows' OuroComposedSurface.
+    /// </summary>
+    public static IReadOnlyList<OuroTreeProblem> AgentCatalogProblems(OuroComposedCatalog catalog) =>
+        catalog.Components.Keys.Where(name => name.Contains('.')).Select(name => new OuroTreeProblem($"/components/{name}", $"{name} is a screen part, not for an agent's catalog. Fix: remove it from the agent's catalog.")).ToArray();
 
     /// <summary>
     /// Every problem in a composed tree against a catalog (core's <c>validateTree</c>): each component is the catalog's,
@@ -889,13 +900,15 @@ public static class OuroComposed
     private const string UpdateShape = "An update is { nodes?, data? }: nodes replace the tree's nodes by id, and data sets values by JSON pointer.";
 
     /// <summary>
-    /// Every problem in an update that needs no tree (core's <c>treeUpdateProblems</c>): its shape, each node against the
+    /// Every problem in an update that needs no tree (core's <c>treeUpdateProblems</c>): a catalog that holds a screen part
+    /// (<see cref="AgentCatalogProblems"/>), however harmless the update; its shape, each node against the
     /// catalog (at <c>/nodes/&lt;i&gt;</c>) and each data path, which is absolute and never names <c>__proto__</c>,
     /// <c>constructor</c> or <c>prototype</c>. An update nested past <see cref="MaxNesting"/> has that one problem, and so
     /// does a write that would leave the data model nested past it. <see cref="ApplyTreeUpdate"/> checks it too, then the ids and the tree it gives.
     /// </summary>
     public static IReadOnlyList<OuroTreeProblem> TreeUpdateProblems(OuroComposedCatalog catalog, JsonNode? update)
     {
+        if (AgentCatalogProblems(catalog) is { Count: > 0 } screenParts) return screenParts;
         if (update is not JsonObject u) return [new("", UpdateShape)];
         // Checked first, without recursion, so the walks below can't exhaust the stack.
         if (TooNested(u) is { } nested) return [nested];

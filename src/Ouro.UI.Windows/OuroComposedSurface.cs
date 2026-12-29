@@ -119,6 +119,8 @@ public sealed partial class OuroComposedSurface : UserControl
     /// <summary>Draws a tree when it validates against the catalog; otherwise shows the short alert and returns why.</summary>
     public IReadOnlyList<OuroTreeProblem> Show(OuroComposedCatalog catalog, JsonNode? tree, JsonObject? data = null)
     {
+        // An agent's card never draws a part of the app's own screens, whatever the rest of it holds.
+        if (OuroComposed.AgentCatalogProblems(catalog) is { Count: > 0 } screenParts) return Refuse(screenParts);
         var problems = OuroComposed.ValidateTree(catalog, tree);
         if (problems.Count > 0) return Refuse(problems);
         A2UISurfaceId = null;
@@ -165,6 +167,11 @@ public sealed partial class OuroComposedSurface : UserControl
     /// </remarks>
     public IReadOnlyList<OuroA2UIProblem> ShowA2UI(OuroComposedCatalog catalog, JsonNode? messages, string? surfaceId = null, Func<OuroLabelContext, string?>? label = null)
     {
+        if (OuroComposed.AgentCatalogProblems(catalog) is { Count: > 0 } screenParts)
+        {
+            Refuse(screenParts);
+            return screenParts.Select(p => new OuroA2UIProblem("VALIDATION_FAILED", p.Path, p.Message)).ToArray();
+        }
         var resolved = OuroA2UI.ResolveMessages(catalog, messages, label);
         if (!resolved.Valid)
         {

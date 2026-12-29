@@ -20,7 +20,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -130,6 +130,7 @@ public sealed class MainWindow : Window
             "a2ui" => Column(16, A2UI(), status, data),
             "ring" => Column(16, Ring(), status),
             "ring-tab" => RingTab(status),
+            "screen" => Column(16, Screen(), status),
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
@@ -525,6 +526,53 @@ public sealed class MainWindow : Window
         var card = new OuroCard { Title = "Ring", Description = "Turn it, tap a size, or use the arrow keys. A preview.", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = Column(16, ring, chosen) };
         AutomationProperties.SetAutomationId(card, "card.ring");
         return card;
+    }
+
+    /// <summary>
+    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen.Buttons (a preview) and drawn by
+    /// OuroScreen, which tools/screen.ps1 presses by touch, by key and through UI Automation. The app takes a second to
+    /// answer each press, as a send over the network can, so a second tap on Send, or a tap on "Delete 3 photos" once it
+    /// says 5, lands before the answer and is refused. Under it, an agent's card that holds a Screen.Button, which
+    /// OuroComposedSurface refuses though this app draws the same part on its own screen.
+    /// </summary>
+    private StackPanel Screen()
+    {
+        static JsonObject Node(string id, string component, JsonObject props, params JsonNode[] children) =>
+            new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
+        var count = 3;
+        var sent = false;
+        JsonObject Tree() => Node("photos", "Card", new JsonObject(),
+            Node("title", "Heading", new JsonObject { ["text"] = "Holiday photos" }),
+            Node("count", "Text", new JsonObject { ["text"] = count > 0 ? $"{count} photos selected" : "No photos selected", ["tone"] = "muted" }),
+            Node("actions", "Stack", new JsonObject { ["direction"] = "horizontal", ["gap"] = "small" },
+                Node("send", "Screen.Button", new JsonObject { ["label"] = sent ? "Sent" : $"Send {count} photos", ["disabled"] = sent || count == 0 }),
+                Node("all", "Screen.Button", new JsonObject { ["label"] = "Select all", ["tone"] = "secondary", ["variant"] = "outline" }),
+                Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })));
+        var catalog = OuroScreenRules.Catalog();
+        var said = new TextBlock { Text = "Nothing pressed yet.", TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(said, "gallery.screen.said");
+        var screen = new OuroScreen();
+        AutomationProperties.SetAutomationId(screen, "gallery.screen");
+        screen.OnEvent = async e =>
+        {
+            var how = e.Origin switch { OuroPressOrigin.Pointer => "pointer", OuroPressOrigin.Keyboard => "keyboard", OuroPressOrigin.AssistiveTechnology => "assistive technology", _ => "a program" };
+            said.Text = $"{(said.Text == "Nothing pressed yet." ? "" : said.Text + " ")}{e.Id} pressed, by {how}.";
+            await Task.Delay(1000);
+            if (e.Id == "send") sent = true;
+            else if (e.Id == "all") count = 5;
+            else if (e.Id == "delete") count = 0;
+            screen.Show(catalog, Tree());
+        };
+        if (screen.Show(catalog, Tree()) is { Count: > 0 } problems) said.Text = $"The screen doesn't validate: {string.Join("; ", problems)}";
+
+        var shop = OuroComposedCatalog.Load(Embedded("catalog.json"));
+        var holding = shop with { Components = new Dictionary<string, OuroComponentSpec>(shop.Components) { ["Screen.Button"] = OuroScreenRules.Components["Screen.Button"].Spec } };
+        var agent = new OuroComposedSurface();
+        AutomationProperties.SetAutomationId(agent, "gallery.screen.agent-card");
+        var refused = agent.Show(holding, Node("card", "Card", new JsonObject(), Node("delete", "Screen.Button", new JsonObject { ["label"] = "Delete 3 photos" })));
+        var why = new TextBlock { Text = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}", TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(why, "gallery.screen.agent-refused");
+        return Column(16, screen, said, agent, why);
     }
 
     private OuroItem Item(string title, string description, string glyph, UIElement badge, bool pressable)
