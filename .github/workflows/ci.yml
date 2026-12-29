@@ -270,7 +270,7 @@ jobs:
           if ($t.mostRowsRealized -ge 100) { Write-Host "::error::$($t.mostRowsRealized) of $($t.messages) rows were realized, not only those near the view"; exit 1 }
           if ($t.scroll.p95Ms -ge 8.33) { Write-Host "::error::Scrolling took $($t.scroll.p95Ms) ms of the UI thread at p95, over 120 Hz's 8.33 ms"; exit 1 }
           if ($t.scroll.frames -lt 590) { Write-Host "::error::Only $($t.scroll.frames) of the 600 frames drew something, so their times say little"; exit 1 }
-          if ($t.scroll.over8Point33 -gt 15 -or $t.scroll.longestMs -ge 50) { Write-Host "::error::Scrolling held $($t.scroll.over8Point33) of 600 frames over 8.33 ms, the longest for $($t.scroll.longestMs) ms; at most 15 may, none for 50 ms"; exit 1 }
+          if ($t.scroll.over8Point33 -gt 10 -or $t.scroll.longestMs -ge 33) { Write-Host "::error::Scrolling held $($t.scroll.over8Point33) of 600 frames over 8.33 ms, the longest for $($t.scroll.longestMs) ms; at most 10 may, as a shared machine pauses now and then, and none for 33 ms"; exit 1 }
           if ($t.scrolledPixels -lt 35000) { Write-Host "::error::It scrolled $($t.scrolledPixels) of the 35,940 pixels asked for, so its times say little"; exit 1 }
           if ($t.loadOlder.longestFrameMs -ge 50) { Write-Host "::error::Loading 100 older messages held a frame for $($t.loadOlder.longestFrameMs) ms, over 50 ms"; exit 1 }
           if (-not $t.newMessage.inView) { Write-Host "::error::A message arrived for a reader at the bottom, and the list didn't follow it"; exit 1 }
