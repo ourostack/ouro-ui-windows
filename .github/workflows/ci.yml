@@ -259,6 +259,7 @@ jobs:
       - name: Turn a Ring by touch, by key and through UI Automation, with and without motion, and film a flick
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
           & tools/ring.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\ring.json" -Film "$env:EV\ring-film" -Screenshot "$env:EV\ring.png"
           $code = $LASTEXITCODE
           & tools/a11y.ps1 -Animations off -TextScale 100 -Contrast off
