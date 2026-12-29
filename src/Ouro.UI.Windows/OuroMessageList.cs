@@ -20,6 +20,8 @@ namespace Ouro.UI.Windows;
 public sealed partial class OuroMessageList : Control
 {
     private readonly Rows list = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = false, IsTabStop = false, ItemContainerTransitions = new() };
+    // Tab into a ListView looks for a row to focus, and a message takes no focus, so Tab would pass the list by. This is the stop instead.
+    private readonly RowsPane pane = new() { IsTabStop = false, UseSystemFocusVisuals = true, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly ObservableCollection<OuroListMessage> rows = [];
     private readonly HashSet<ListViewItem> realized = [];
     private readonly OuroButton older = new() { Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center };
@@ -68,7 +70,8 @@ public sealed partial class OuroMessageList : Control
             e.Handled = true;
         };
         list.Loaded += (_, _) => OnListLoaded();
-        list.PreviewKeyDown += OnListPreviewKeyDown;
+        pane.Content = list;
+        pane.PreviewKeyDown += OnPanePreviewKeyDown;
         older.Click += (_, _) => LoadOlder?.Invoke(this, EventArgs.Empty);
         jump.Click += (_, _) => ToNewest();
         OuroUI.Follow(this, Refresh);
@@ -129,14 +132,14 @@ public sealed partial class OuroMessageList : Control
     {
         base.OnApplyTemplate();
         root = GetTemplateChild("Root") as Grid;
-        if (root is not null && !root.Children.Contains(list))
+        if (root is not null && !root.Children.Contains(pane))
         {
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            Grid.SetRow(list, 1);
+            Grid.SetRow(pane, 1);
             Grid.SetRow(jump, 1);
             root.Children.Add(older);
-            root.Children.Add(list);
+            root.Children.Add(pane);
             root.Children.Add(jump);
         }
         Refresh();
@@ -257,8 +260,7 @@ public sealed partial class OuroMessageList : Control
         ShowJump();
     }
 
-    // The list is one tab stop; PreviewKeyDown scrolls before its internal ScrollViewer consumes the navigation keys.
-    private void ShowTabStop() => list.IsTabStop = scroller is { ScrollableHeight: > 1 };
+    private void ShowTabStop() => pane.IsTabStop = scroller is { ScrollableHeight: > 1 };
 
     private void ShowJump() => Show(jump, scroller is not null && !OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight));
 
@@ -283,7 +285,7 @@ public sealed partial class OuroMessageList : Control
         scroller?.ChangeView(null, 0, null, true);
     }
 
-    private void OnListPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    private void OnPanePreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (scroller is null) return;
         var offset = scroller.VerticalOffset;
@@ -294,6 +296,12 @@ public sealed partial class OuroMessageList : Control
                 break;
             case VirtualKey.Down:
                 scroller.ChangeView(null, Math.Min(scroller.ScrollableHeight, offset + 48), null, true);
+                break;
+            case VirtualKey.PageUp:
+                scroller.ChangeView(null, Math.Max(0, offset - scroller.ViewportHeight), null, true);
+                break;
+            case VirtualKey.PageDown:
+                scroller.ChangeView(null, Math.Min(scroller.ScrollableHeight, offset + scroller.ViewportHeight), null, true);
                 break;
             case VirtualKey.Home:
                 ToOldest();
@@ -348,7 +356,7 @@ public sealed partial class OuroMessageList : Control
     // A button that goes while focus is on it hands focus to the conversation, not to the top of the page.
     private void Show(OuroButton button, bool shown)
     {
-        if (!shown && button.FocusState != FocusState.Unfocused) list.Focus(FocusState.Programmatic);
+        if (!shown && button.FocusState != FocusState.Unfocused) pane.Focus(FocusState.Programmatic);
         button.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -358,7 +366,7 @@ public sealed partial class OuroMessageList : Control
         var p = OuroUI.SurfacePaint(this);
         older.Label = olderLabel;
         ShowTabStop();
-        AutomationProperties.SetName(list, label);
+        AutomationProperties.SetName(pane, label);
         Show(older, hasOlder);
         jump.Label = jumpLabel;
         ShowJump();
@@ -372,6 +380,17 @@ public sealed partial class OuroMessageList : Control
                 .SelectMany(item => ((Grid)item.ContentTemplateRoot).Children.OfType<OuroMessage>())
                 .Sum(m => m.TextHeight))));
     }
+}
+
+/// <summary>What Tab stops at in a list longer than its view, where the keys scroll it.</summary>
+internal sealed partial class RowsPane : ContentControl
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => new RowsPaneAutomationPeer(this);
+}
+
+internal sealed partial class RowsPaneAutomationPeer(RowsPane owner) : FrameworkElementAutomationPeer(owner)
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
 }
 
 /// <summary>The list's rows. The message list is already the List a screen reader hears, so this is the pane it scrolls in.</summary>
