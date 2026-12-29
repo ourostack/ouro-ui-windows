@@ -1,5 +1,5 @@
 // Drives NVDA, through Guidepup, over Ouro Shop and records what it says (CI job `nvda`). The app is already running, on the tables page, or with the argument
-// `dialog` or `select` on the behaviour page, at the start of a case of that component, or with `list` on the journey page. Each case prints one `NVDA case` line; the log goes to $EV.
+// `dialog` or `select` on the behaviour page, at the start of a case of that component, with `list` on the journey page, or with `ring` on the ring page. Each case prints one `NVDA case` line; the log goes to $EV.
 import { nvda } from "@guidepup/guidepup";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -58,6 +58,13 @@ try {
     // A person hears what is chosen, apart from the error "Main is full.", which has the same word in it.
     for (let i = 0; i < 10 && !heard.some((p) => p.includes("Course")); i++) heard.push(...(await press("Tab")));
     judge("select says its choice", /\bMain\b(?! is full)/.test(heard.at(-1) ?? ""), '"Main", the chosen option');
+  } else if (page === "ring") {
+    // Tab lands on the ring's chosen size, and Down and Up choose the next and the one before, each said as it is chosen.
+    const said = (spoken: string[], size: string) => spoken.some((p) => new RegExp(`(^|[^A-Z])${size}([^A-Z]|$)`).test(p));
+    for (let i = 0; i < 10 && !said(heard, "M"); i++) heard.push(...(await press("Tab")));
+    judge("Tab to the ring says its name and the chosen size", said(heard, "M") && heard.some((p) => p.includes("Size")), '"Size" and "M"');
+    judge("Down chooses the next size and says it", said(await press("Down"), "L"), '"L"');
+    judge("Up chooses the one before and says it", said(await press("Up"), "M"), '"M"');
   } else if (page === "list") {
     // A row is a list item, a button and its words to UI Automation, all with the same name; a person who presses Tab to it hears that name once.
     for (let i = 0; i < 10 && !heard.some((p) => p.includes("Braised short ribs")); i++) heard.splice(0, heard.length, ...(await press("Tab")));
