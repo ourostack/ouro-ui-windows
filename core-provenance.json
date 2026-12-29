@@ -185,6 +185,14 @@
       "from": "dist/composed/ouro-mcp-app.mts",
       "sha256": "ef776feb722ebb061db59e3853861b07b774f1c976e140ccda53192634c79538"
     },
+    "vendor/core/ouro-screen.mts": {
+      "from": "dist/composed/ouro-screen.mts",
+      "sha256": "038666de9f26e9d504d0aaf6dfc1123cc01a56652dbf62557886489d9e3f4a83"
+    },
+    "vendor/core/screens.cases.json": {
+      "from": "dist/hx/screens.cases.json",
+      "sha256": "42d29a330df1ef8a86fd1f202a6f2a975c571fee0b9143aa9234348a0dc1738c"
+    },
     "vendor/core/ouro-a2ui.mts": {
       "from": "dist/a2ui/ouro-a2ui.mts",
       "sha256": "75c34365abfe8f5dde3a23673a337abbf451f62dd71ebab9cbd8172d5dfb0e92"
