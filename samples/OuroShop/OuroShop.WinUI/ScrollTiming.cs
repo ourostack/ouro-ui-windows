@@ -88,7 +88,7 @@ internal static class ScrollTiming
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
         {
             var child = VisualTreeHelper.GetChild(from, i);
-            if (child as T is { } hit) return hit;
+            if (child is T hit) return hit;
             if (Find<T>(child) is { } deeper) return deeper;
         }
         return null;
