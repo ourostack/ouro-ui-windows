@@ -525,6 +525,15 @@ internal sealed class SpecCases
         Check(prominentFailed, "prominent-failed");
         Case("update-surface", "prominent-failed", prominentFailed);
 
+        var toChecking = new OuroUpdateSurface { AppName = "Tandem" };
+        AutomationProperties.SetAutomationId(toChecking, "gallery.update-surface.focus-while-checking");
+        toChecking.CheckPressed += (_, _) =>
+        {
+            Hear("update-surface.focus-while-checking", "check");
+            toChecking.State = OuroUpdateState.Checking;
+        };
+        Extra("update-surface", "focus-while-checking", toChecking);
+
         var toButton = new OuroUpdateSurface
         {
             State = OuroUpdateState.UpdateAvailable,
