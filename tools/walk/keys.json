@@ -1,5 +1,5 @@
 {
-  "about": "Every clause of every spec's accessibility.keyboard, and how Windows shows it. `says` quotes the spec, word for word; together they must cover it. `do` is a scenario tools/walk/Keys.cs presses at the real window, once for each case. `walk` is a clause the Tab walk shows (tools/claims.mts, focus.order), `tree` one the tree's order shows, and `unobserved` one Windows doesn't show, with the reason. `events` names the spec's events a scenario raises, and `closes` the way of closing focus.returns checks.",
+  "about": "Every clause of accessibility.keyboard in the spec of every component the kit ships, and how Windows shows it. `says` quotes the spec, word for word; together they must cover it. `do` is a scenario tools/walk/Keys.cs presses at the real window, once for each case. `walk` is a clause the Tab walk shows (tools/claims.mts, focus.order), `tree` one the tree's order shows, and `unobserved` one Windows doesn't show, with the reason. `events` names the spec's events a scenario raises, and `closes` the way of closing focus.returns checks.",
   "scenarios": [
     { "component": "button", "says": ["Tab focuses it"], "walk": true },
     { "component": "button", "says": ["Enter and Space press it"], "events": ["press"],

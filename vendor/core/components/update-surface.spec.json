@@ -1,0 +1,1000 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "update-surface",
+  "version": "1.0.0",
+  "summary": "Where an app's own update has got to, and the button that moves it on: check, download, relaunch, or try again.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "state",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "notChecked",
+        "checking",
+        "current",
+        "updateAvailable",
+        "installing",
+        "readyToRelaunch",
+        "installed",
+        "unavailable",
+        "failed"
+      ],
+      "description": "Where the update is. notChecked: nobody has looked yet. checking: looking now. current: nothing newer. updateAvailable: found, not fetched. installing: downloading or installing. readyToRelaunch: a restart finishes it. installed: this launch is the first on the new version. unavailable: this copy can't update itself. failed: the check, download or install failed. A name it doesn't know reads as notChecked. After the restart, also confirm it once with a toast that dismisses itself and takes no focus, \"{appName} updated to {version}\" (UP-06 in standard/hx/updates.md)."
+    },
+    {
+      "name": "before",
+      "type": "enum",
+      "values": [
+        "checking",
+        "installing",
+        "readyToRelaunch"
+      ],
+      "description": "What the update was doing just before it failed, so the line says which failed: \"Couldn't check for updates.\" after checking, \"Update {version} failed.\" after installing or readyToRelaunch (\"The update failed.\" with no version), and \"The update check or install failed.\" when it is left out. It counts only in failed."
+    },
+    {
+      "name": "appName",
+      "type": "string",
+      "required": true,
+      "description": "The app's name, for the sentences: \"Tandem is up to date.\""
+    },
+    {
+      "name": "current",
+      "type": "string",
+      "description": "The version running now, shown as Current."
+    },
+    {
+      "name": "version",
+      "type": "string",
+      "description": "The version on offer, installing, ready or just installed. The lines name it, and it shows as Latest except in notChecked and current. Without it they say \"An update is available.\", \"The update is downloaded and ready to install.\" and \"Updated on this launch.\""
+    },
+    {
+      "name": "channel",
+      "type": "string",
+      "description": "The release channel's name, such as Beta, shown as Channel."
+    },
+    {
+      "name": "progress",
+      "type": "number",
+      "description": "How far installing has got, from 0 to 1. Left out while unknown: the bar then shows a sliding segment, as it always does in checking."
+    },
+    {
+      "name": "message",
+      "type": "string",
+      "description": "Plain words about the state, under the line."
+    },
+    {
+      "name": "detail",
+      "type": "string",
+      "description": "More about the state, under the line, when there is no message."
+    },
+    {
+      "name": "warning",
+      "type": "string",
+      "description": "A problem, in the warning colour, in place of the message and the detail."
+    },
+    {
+      "name": "checkedAt",
+      "type": "string",
+      "description": "When the last check was, already written for the reader: \"Checked 9:41 AM\"."
+    },
+    {
+      "name": "whatsNew",
+      "type": "string",
+      "description": "What is new in the version, one change per line. Shown in updateAvailable, readyToRelaunch and installed."
+    },
+    {
+      "name": "whatsNewVersion",
+      "type": "string",
+      "description": "The version What's New is about. Its title is \"What's new in {whatsNewVersion}\", or \"What's new\" without it."
+    },
+    {
+      "name": "backVersion",
+      "type": "string",
+      "description": "An earlier version the person can go back to. With onGoBack it adds \"Go back to {backVersion}\", except while installing."
+    },
+    {
+      "name": "presentation",
+      "type": "enum",
+      "values": [
+        "inline",
+        "prominent",
+        "window"
+      ],
+      "default": "inline",
+      "description": "inline is a row in About or Settings. prominent is a banner that doesn't block the app: a small dot, the line, the message beside it where that fits and there is a button (under it otherwise), the one button that moves it on, and, while checking or installing, the bar across the bottom. The dot and the line take the state's colour, its token mixed 80% with the foreground, or the card's text colour in the grey states, and the card is washed with it when there is something to act on. window fills a small window of the update's own, as tall as its content. installed is never a banner: it draws inline. A quiet button in the app's header (\"Update {version} ready\", \"Update {version} available\", and nothing in the other states) may open whichever the app uses (UP-03 in standard/hx/updates.md)."
+    },
+    {
+      "name": "onCheck",
+      "type": "action",
+      "description": "Shows Check for updates in notChecked, checking, current and installed, and Try again in failed, and is called when it is pressed. While checking the button keeps its place and focus, does nothing, and says \"Checking for updates…\" as the reason."
+    },
+    {
+      "name": "onDownload",
+      "type": "action",
+      "description": "Shows Download update in updateAvailable, and is called when it is pressed."
+    },
+    {
+      "name": "onRelaunch",
+      "type": "action",
+      "description": "Shows Relaunch to update in readyToRelaunch, and is called when it is pressed. Left out where the app can't restart itself."
+    },
+    {
+      "name": "onGoBack",
+      "type": "action",
+      "description": "Shows Go back when there is a backVersion, outside the banner, and is called when it is pressed."
+    },
+    {
+      "name": "onOpenRelease",
+      "type": "action",
+      "description": "Shows View release notes outside the banner, and is called when it is pressed."
+    }
+  ],
+  "slots": [],
+  "events": [
+    {
+      "name": "check",
+      "description": "Check for updates or Try again was pressed."
+    },
+    {
+      "name": "download",
+      "description": "Download update was pressed."
+    },
+    {
+      "name": "relaunch",
+      "description": "Relaunch to update was pressed."
+    },
+    {
+      "name": "goBack",
+      "description": "Go back was pressed."
+    },
+    {
+      "name": "openRelease",
+      "description": "View release notes was pressed."
+    }
+  ],
+  "states": [
+    {
+      "name": "rest",
+      "description": "Nothing is running: a badge or a colour, a line, and the buttons that fit the state."
+    },
+    {
+      "name": "busy",
+      "description": "Checking or installing: a bar shows how far it is, or a sliding segment while nobody knows."
+    }
+  ],
+  "tokens": {
+    "line": "foreground",
+    "quiet": "muted-foreground",
+    "warning": "warning",
+    "waitingBadge": "warning",
+    "settledBadge": "success",
+    "failedBadge": "destructive",
+    "otherBadge": "secondary",
+    "bannerWaiting": "warning",
+    "bannerSettled": "success",
+    "bannerFailed": "destructive",
+    "bannerOther": "card-foreground",
+    "card": "card",
+    "waitingWash": "warning",
+    "failedWash": "destructive",
+    "edge": "border"
+  },
+  "metrics": {
+    "gap": 12,
+    "windowGap": 8,
+    "windowPadding": 16,
+    "windowMaxWidth": 384,
+    "bannerPaddingX": 16,
+    "bannerPaddingY": 12,
+    "bannerRowGap": 8,
+    "bannerTonePercent": 80,
+    "washPercent": 8,
+    "target": 44
+  },
+  "claims": [
+    "announce.urgency",
+    "contrast.text",
+    "focus.order",
+    "keyboard.operable",
+    "motion.reduced",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "\"Update status\". A change of state is announced politely, once, in the line's words. What it opens with isn't announced, and neither is installed, which the toast after the restart says.",
+    "keyboard": "Each button is a tab stop, and Enter or Space presses it; Check for updates stays one while checking. When a change of state removes the focused button, focus goes to the first button that can be pressed, or to the surface when there is none. It never takes focus by itself.",
+    "web": "A <section> with role group named \"Update status\"; the bar has role progressbar, and the versions are a <dl>.",
+    "apple": "A container of its elements named \"Update status\"; a change is posted as a polite announcement.",
+    "windows": "UI Automation ControlType.Group named \"Update status\"; the line has LiveSetting Polite, and LiveRegionChanged is raised when the state changes, not when it is first shown or becomes installed; the bar is a ProgressBar, and each button is a Button.",
+    "android": "A traversal group with no name of its own; a polite live region says each change, and the bar has ProgressBarRangeInfo."
+  },
+  "agent": {
+    "reads": [
+      {
+        "name": "update",
+        "fields": [
+          "state",
+          "label",
+          "current",
+          "version",
+          "progress",
+          "message",
+          "whatsNew",
+          "back",
+          "actions"
+        ],
+        "description": "The update as the person sees it: the state and its badge's word, the versions, how far installing is (null while checking or unknown), the message, What's New with its version, the version it can go back to, and which actions are allowed now. It needs no consent."
+      }
+    ],
+    "actions": [
+      {
+        "name": "check",
+        "event": "check",
+        "effect": "private",
+        "states": [
+          "notChecked",
+          "current",
+          "installed",
+          "failed"
+        ],
+        "description": "Look for a new version, or try again after a failure."
+      },
+      {
+        "name": "download",
+        "event": "download",
+        "effect": "private",
+        "states": [
+          "updateAvailable"
+        ],
+        "description": "Download and install the update on offer."
+      },
+      {
+        "name": "relaunch",
+        "event": "relaunch",
+        "effect": "private",
+        "states": [
+          "readyToRelaunch"
+        ],
+        "description": "Restart the app to finish the update. Say what will close."
+      },
+      {
+        "name": "go-back",
+        "event": "goBack",
+        "effect": "private",
+        "states": [
+          "notChecked",
+          "checking",
+          "current",
+          "updateAvailable",
+          "readyToRelaunch",
+          "installed",
+          "unavailable",
+          "failed"
+        ],
+        "description": "Go back to backVersion, when there is one. Say what will close."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "not-checked",
+      "props": {
+        "state": "notChecked",
+        "appName": "Tandem",
+        "current": "1.3",
+        "onCheck": "check"
+      },
+      "person": "A grey Not checked badge beside \"Updates have not been checked yet.\", then Current 1.3, then an outlined Check for updates.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Not checked"
+          },
+          {
+            "role": "text",
+            "name": "Updates have not been checked yet."
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.3"
+          },
+          {
+            "role": "button",
+            "name": "Check for updates"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Check for updates"
+        }
+      ]
+    },
+    {
+      "id": "checking",
+      "props": {
+        "state": "checking",
+        "appName": "Tandem",
+        "current": "1.3",
+        "onCheck": "check"
+      },
+      "person": "A grey Checking badge beside \"Checking for updates…\", a bar with a segment sliding along it, Current 1.3, and Check for updates, dimmed and in the same place.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Checking"
+          },
+          {
+            "role": "text",
+            "name": "Checking for updates…"
+          },
+          {
+            "role": "progressbar",
+            "name": "Checking for updates"
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.3"
+          },
+          {
+            "role": "button",
+            "name": "Check for updates"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Check for updates"
+        }
+      ]
+    },
+    {
+      "id": "current",
+      "props": {
+        "state": "current",
+        "appName": "Tandem",
+        "current": "1.4",
+        "channel": "Beta",
+        "checkedAt": "Checked 9:41 AM",
+        "onCheck": "check"
+      },
+      "person": "A green Current badge beside \"Tandem is up to date.\", then Current 1.4 and Channel Beta, \"Checked 9:41 AM\", and an outlined Check for updates.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Current"
+          },
+          {
+            "role": "text",
+            "name": "Tandem is up to date."
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.4"
+          },
+          {
+            "role": "text",
+            "name": "Channel, Beta"
+          },
+          {
+            "role": "text",
+            "name": "Checked 9:41 AM"
+          },
+          {
+            "role": "button",
+            "name": "Check for updates"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Check for updates"
+        }
+      ]
+    },
+    {
+      "id": "available",
+      "props": {
+        "state": "updateAvailable",
+        "appName": "Tandem",
+        "current": "1.3",
+        "version": "1.4",
+        "whatsNew": "Search finds a chat by what was said in it.",
+        "whatsNewVersion": "1.4",
+        "onCheck": "check",
+        "onDownload": "download"
+      },
+      "person": "An amber Available badge beside \"Update 1.4 is available.\", Current 1.3 and Latest 1.4, a line, \"What's new in 1.4\" over what changed, and a solid Download update.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Available"
+          },
+          {
+            "role": "text",
+            "name": "Update 1.4 is available."
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.3"
+          },
+          {
+            "role": "text",
+            "name": "Latest, 1.4"
+          },
+          {
+            "role": "text",
+            "name": "What's new in 1.4"
+          },
+          {
+            "role": "text",
+            "name": "Search finds a chat by what was said in it."
+          },
+          {
+            "role": "button",
+            "name": "Download update"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Download update"
+        }
+      ]
+    },
+    {
+      "id": "installing",
+      "props": {
+        "state": "installing",
+        "appName": "Tandem",
+        "current": "1.3",
+        "version": "1.4",
+        "progress": 0.4,
+        "onCheck": "check",
+        "onDownload": "download"
+      },
+      "person": "A grey Installing badge beside \"Installing update…\", a bar two fifths full, then Current 1.3 and Latest 1.4. No button.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Installing"
+          },
+          {
+            "role": "text",
+            "name": "Installing update…"
+          },
+          {
+            "role": "progressbar",
+            "name": "Installing update"
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.3"
+          },
+          {
+            "role": "text",
+            "name": "Latest, 1.4"
+          }
+        ]
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "installing-unknown",
+      "props": {
+        "state": "installing",
+        "appName": "Tandem",
+        "message": "Downloading from the update server"
+      },
+      "person": "The same, with \"Downloading from the update server\" under the line and a segment sliding along the bar, because nobody knows how far it is.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Installing"
+          },
+          {
+            "role": "text",
+            "name": "Installing update…"
+          },
+          {
+            "role": "text",
+            "name": "Downloading from the update server"
+          },
+          {
+            "role": "progressbar",
+            "name": "Installing update"
+          }
+        ]
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "ready",
+      "props": {
+        "state": "readyToRelaunch",
+        "appName": "Tandem",
+        "current": "1.3",
+        "version": "1.4",
+        "onCheck": "check",
+        "onRelaunch": "relaunch"
+      },
+      "person": "An amber Ready badge beside \"Update 1.4 is downloaded and ready to install.\", Current 1.3 and Latest 1.4, and a solid Relaunch to update.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Ready"
+          },
+          {
+            "role": "text",
+            "name": "Update 1.4 is downloaded and ready to install."
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.3"
+          },
+          {
+            "role": "text",
+            "name": "Latest, 1.4"
+          },
+          {
+            "role": "button",
+            "name": "Relaunch to update"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Relaunch to update"
+        }
+      ]
+    },
+    {
+      "id": "installed",
+      "props": {
+        "state": "installed",
+        "appName": "Tandem",
+        "current": "1.4",
+        "version": "1.4",
+        "whatsNew": "Search finds a chat by what was said in it.",
+        "whatsNewVersion": "1.4",
+        "onCheck": "check"
+      },
+      "person": "A green Installed badge beside \"Updated to 1.4 on this launch.\", Current 1.4 and Latest 1.4, a line, \"What's new in 1.4\" over what changed, and an outlined Check for updates.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Installed"
+          },
+          {
+            "role": "text",
+            "name": "Updated to 1.4 on this launch."
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.4"
+          },
+          {
+            "role": "text",
+            "name": "Latest, 1.4"
+          },
+          {
+            "role": "text",
+            "name": "What's new in 1.4"
+          },
+          {
+            "role": "text",
+            "name": "Search finds a chat by what was said in it."
+          },
+          {
+            "role": "button",
+            "name": "Check for updates"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Check for updates"
+        }
+      ]
+    },
+    {
+      "id": "unavailable",
+      "props": {
+        "state": "unavailable",
+        "appName": "Tandem",
+        "message": "This copy came from the App Store, which updates it.",
+        "onCheck": "check"
+      },
+      "person": "A grey Unavailable badge beside \"Updates are unavailable.\", with \"This copy came from the App Store, which updates it.\" under it. No button.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Unavailable"
+          },
+          {
+            "role": "text",
+            "name": "Updates are unavailable."
+          },
+          {
+            "role": "text",
+            "name": "This copy came from the App Store, which updates it."
+          }
+        ]
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "failed-check",
+      "props": {
+        "state": "failed",
+        "appName": "Tandem",
+        "before": "checking",
+        "message": "You're offline.",
+        "onCheck": "check"
+      },
+      "person": "A red Failed badge beside \"Couldn't check for updates.\", \"You're offline.\" under it, and a solid Try again.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Failed"
+          },
+          {
+            "role": "text",
+            "name": "Couldn't check for updates."
+          },
+          {
+            "role": "text",
+            "name": "You're offline."
+          },
+          {
+            "role": "button",
+            "name": "Try again"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Try again"
+        }
+      ]
+    },
+    {
+      "id": "failed-install",
+      "props": {
+        "state": "failed",
+        "appName": "Tandem",
+        "before": "installing",
+        "version": "1.4",
+        "onCheck": "check"
+      },
+      "person": "A red Failed badge beside \"Update 1.4 failed.\", Latest 1.4, and a solid Try again.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Failed"
+          },
+          {
+            "role": "text",
+            "name": "Update 1.4 failed."
+          },
+          {
+            "role": "text",
+            "name": "Latest, 1.4"
+          },
+          {
+            "role": "button",
+            "name": "Try again"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Try again"
+        }
+      ]
+    },
+    {
+      "id": "failed-unknown",
+      "props": {
+        "state": "failed",
+        "appName": "Tandem",
+        "onCheck": "check"
+      },
+      "person": "A red Failed badge beside \"The update check or install failed.\" and a solid Try again: the app opened on a failure and doesn't know what it was doing.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Failed"
+          },
+          {
+            "role": "text",
+            "name": "The update check or install failed."
+          },
+          {
+            "role": "button",
+            "name": "Try again"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Try again"
+        }
+      ]
+    },
+    {
+      "id": "go-back",
+      "props": {
+        "state": "current",
+        "appName": "Tandem",
+        "current": "1.4",
+        "backVersion": "1.3",
+        "onCheck": "check",
+        "onGoBack": "goBack",
+        "onOpenRelease": "openRelease"
+      },
+      "person": "As when current, with Go back to 1.3 and View release notes, both outlined, after Check for updates.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Current"
+          },
+          {
+            "role": "text",
+            "name": "Tandem is up to date."
+          },
+          {
+            "role": "text",
+            "name": "Current, 1.4"
+          },
+          {
+            "role": "button",
+            "name": "Check for updates"
+          },
+          {
+            "role": "button",
+            "name": "Go back to 1.3"
+          },
+          {
+            "role": "button",
+            "name": "View release notes"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Check for updates"
+        },
+        {
+          "role": "button",
+          "name": "Go back to 1.3"
+        },
+        {
+          "role": "button",
+          "name": "View release notes"
+        }
+      ]
+    },
+    {
+      "id": "prominent-available",
+      "props": {
+        "state": "updateAvailable",
+        "appName": "Tandem",
+        "presentation": "prominent",
+        "current": "1.3",
+        "version": "1.4",
+        "whatsNew": "Search finds a chat by what was said in it.",
+        "whatsNewVersion": "1.4",
+        "onCheck": "check",
+        "onDownload": "download",
+        "onOpenRelease": "openRelease"
+      },
+      "person": "A card washed faintly amber: an amber dot, \"Update 1.4 is available.\" in amber, and Download update beside it. No badge, versions, What's New or release notes.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Update 1.4 is available."
+          },
+          {
+            "role": "button",
+            "name": "Download update"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Download update"
+        }
+      ]
+    },
+    {
+      "id": "prominent-installing",
+      "props": {
+        "state": "installing",
+        "appName": "Tandem",
+        "presentation": "prominent",
+        "current": "1.3",
+        "version": "1.4",
+        "progress": 0.4,
+        "onCheck": "check",
+        "onDownload": "download"
+      },
+      "person": "A plain card: a dot and \"Installing update…\" in the card's text colour, and a bar two fifths full across the bottom. No button.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Installing update…"
+          },
+          {
+            "role": "progressbar",
+            "name": "Installing update"
+          }
+        ]
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "prominent-failed",
+      "props": {
+        "state": "failed",
+        "appName": "Tandem",
+        "presentation": "prominent",
+        "before": "checking",
+        "message": "You're offline.",
+        "onCheck": "check"
+      },
+      "person": "A card washed faintly red: a red dot, \"Couldn't check for updates.\" in red, \"You're offline.\" beside it where it fits, and Try again at the end.",
+      "agent": {
+        "role": "group",
+        "name": "Update status",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Couldn't check for updates."
+          },
+          {
+            "role": "text",
+            "name": "You're offline."
+          },
+          {
+            "role": "button",
+            "name": "Try again"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Try again"
+        }
+      ]
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "UpdateSurface (registry/ouro/components/ouro/update-surface)",
+      "deviations": [
+        "before is not a prop: the component remembers the state it drew last, so a test draws before, then failed. First drawn as failed, it says \"The update check or install failed.\"",
+        "whatsNew is { version, text } and back is { version }; labels replaces the buttons' words, for translation.",
+        "The header button is UpdateChit, and the toast after the restart is announceUpdated, both exported on their own.",
+        "An agent's list of allowed actions calls go-back goBack, as the prop does."
+      ]
+    },
+    "apple": {
+      "type": "OuroUpdateSurface (not yet built)"
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroUpdateSurface (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroUpdateSurface, in Jetpack Compose (ourostack/ouro-ui-android)",
+      "deviations": [
+        "It takes one OuroUpdate, which people's surface and an agent's toJson and run share. A copy of it carries before along, so an app passes before only when it builds a failed update from nothing.",
+        "No backVersion, onGoBack or go-back: Android refuses to install an older version over a newer one. No onOpenRelease, detail or warning, no window presentation and no header button.",
+        "An agent is offered only the actions whose handler the app passes. Web goes by the state and backVersion alone.",
+        "One button follows the state and stays, busy, while checking and installing, so whoever is on it keeps their place. It is a stop in installing, where the other kits have none.",
+        "A coloured dot takes the badge's place, so the state's word isn't drawn, and the banner's line stays in the foreground colour; an agent still reads it as label, and the line as status.",
+        "The lines differ in three states: \"Installing update {version}…\", \"Update {version} is ready to install.\" and \"{appName} was updated to {version}.\"",
+        "The message shows only in failed and unavailable. The versions, channel and last check are one line, \"Version 1.3 · Beta channel · Checked 9:41 AM\", with no Latest.",
+        "The bar is named \"Update progress\" and shows only while how far is known. What's New is titled with version, as a heading.",
+        "The banner takes no room in notChecked and unavailable, nor in checking and current unless it was already up. It draws installed too, with What's New, and has a Done button in installed and current. Installed is said by the live region, and there is no toast."
+      ],
+      "focusOrder": {
+        "installing": [
+          {
+            "role": "button",
+            "name": "Download update"
+          }
+        ],
+        "prominent-installing": [
+          {
+            "role": "button",
+            "name": "Download update"
+          }
+        ],
+        "go-back": [
+          {
+            "role": "button",
+            "name": "Check for updates"
+          }
+        ]
+      }
+    }
+  }
+}
