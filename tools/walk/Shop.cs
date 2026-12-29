@@ -135,6 +135,13 @@ internal sealed class Shop : IDisposable
         return read ? null : throw Unread();
     }
 
+    /// <summary>Whether the case itself has no such element, whatever else on the page does. A case that reads as empty wasn't read.</summary>
+    public bool Without(string what, string scope)
+    {
+        var parts = (InPage(scope) ?? throw Unread()).FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().ToList();
+        return parts.Count == 0 ? throw Unread() : !parts.Any(e => Matches(e, what));
+    }
+
     /// <summary>Every element on the page and in what is open over it, in reading order.</summary>
     public List<AutomationElement> All()
     {

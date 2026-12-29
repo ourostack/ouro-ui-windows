@@ -43,7 +43,7 @@ if (missing.length) {
 /** Every dump, by the setting it was taken under. Each holds the list page and the gallery's two pages. */
 const settings = ["light", "dark", "contrast", "noanim", "text225"] as const;
 type Setting = (typeof settings)[number];
-const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
 
 const report = (e: any): Record<string, string> => {
   const m = /ouro:([\w-]+);(.*)$/.exec(String(e?.itemStatus ?? ""));
@@ -76,11 +76,12 @@ const all = (xs: { ok: boolean; why: string }[], what: string): Result =>
 const inside = (a: any, b: any) => Boolean(a && b) && a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1;
 /** The buttons of a panel: the controls inside its box, by name. */
 const buttonsIn = (page: any[], panel: any) => page.filter((b) => b.controlType === "ControlType.Button" && inside(b.rect, panel.rect));
-/** An update surface's buttons, from the first one's left to the last one's right, fit in the room its presentation gives them. */
+/** An update surface's buttons fit in the room its presentation gives them, and all of what it laid out is on screen: a button cut off shows less. */
 const buttonsFit = (x: { e: any; r: Record<string, string>; dpi: number; page: any[] }) => {
   const bs = buttonsIn(x.page, x.e), names = (x.r.buttonNames ?? "").split("|").filter(Boolean);
   const wide = bs.length ? (Math.max(...bs.map((b) => b.rect.x + b.rect.width)) - Math.min(...bs.map((b) => b.rect.x))) / x.dpi : 0;
-  return { ok: bs.length === names.length && Number(x.r.room) > 0 && wide <= Number(x.r.room) + 1, why: `${key(x)}: ${bs.length} of ${names.length} buttons whole, ${wide.toFixed(0)} epx wide in ${x.r.room}` };
+  const laid = Number(x.r.buttonsWide), room = Number(x.r.room);
+  return { ok: bs.length === names.length && bs.every((b) => b.rect.height / x.dpi >= 44) && room > 0 && laid <= room + 1 && Math.abs(wide - laid) <= 2, why: `${key(x)}: ${bs.length} of ${names.length} buttons, ${laid} epx laid out in ${room}, ${wide.toFixed(0)} on screen, heights ${bs.map((b) => (b.rect.height / x.dpi).toFixed(0)).join(", ")}` };
 };
 const named = (page: any[], panel: any, name: string | undefined) => buttonsIn(page, panel).find((b) => b.name === name);
 /** The panel's title is a level 2 heading and, when it has a description, its words are a text inside it. */

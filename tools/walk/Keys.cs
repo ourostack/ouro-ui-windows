@@ -14,6 +14,7 @@
 //   movedbounds K P      X has moved by more than P pixels
 //   sameplace K P        X has not moved by more than P pixels in the pane it scrolls in, though the page around that may have scrolled
 //   shown X      X is there                                  gone X       X is not
+//   left X       X is not in this case, though the page may have one like it
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
 //   once E       it raised E, once, and nothing else
 //   says W       a screen reader was told W since the last keys
@@ -286,6 +287,9 @@ internal sealed class Keys(string app)
             case "gone":
                 got = Wait.For(() => shop.Find(what, scope) is null ? "gone" : null, wait) ?? "still there";
                 return got == "gone";
+            case "left":
+                got = Wait.For(() => shop.Without(what, scope) ? "left" : null, wait) ?? "still in it";
+                return got == "left";
             case "state":
             {
                 var cut = what.LastIndexOf(" = ", StringComparison.Ordinal);

@@ -111,6 +111,7 @@ public sealed partial class OuroUpdateSurface : UserControl
         Unloaded += (_, _) => mounted = IsLoaded;
         SizeChanged += (_, _) => Refresh();
         line.SizeChanged += (_, _) => Report();
+        actions.SizeChanged += (_, _) => Report();
         OuroUI.Follow(this, Refresh);
         Refresh();
     }
@@ -150,15 +151,15 @@ public sealed partial class OuroUpdateSurface : UserControl
     public OuroUpdatePresentation Presentation { get => presentation; set { presentation = value; Refresh(); } }
 
     /// <summary>Check for updates or Try again was pressed.</summary>
-    public event EventHandler? CheckPressed { add { checkPressed += value; Refresh(); } remove { checkPressed -= value; Refresh(); } }
+    public event EventHandler? CheckPressed { add { checkPressed += value; Refresh(); } remove { checkPressed -= value; RefreshSoon(); } }
     /// <summary>Download update was pressed.</summary>
-    public event EventHandler? DownloadPressed { add { downloadPressed += value; Refresh(); } remove { downloadPressed -= value; Refresh(); } }
+    public event EventHandler? DownloadPressed { add { downloadPressed += value; Refresh(); } remove { downloadPressed -= value; RefreshSoon(); } }
     /// <summary>Relaunch to update was pressed.</summary>
-    public event EventHandler? RelaunchPressed { add { relaunchPressed += value; Refresh(); } remove { relaunchPressed -= value; Refresh(); } }
+    public event EventHandler? RelaunchPressed { add { relaunchPressed += value; Refresh(); } remove { relaunchPressed -= value; RefreshSoon(); } }
     /// <summary>Go back was pressed.</summary>
-    public event EventHandler? GoBackPressed { add { goBackPressed += value; Refresh(); } remove { goBackPressed -= value; Refresh(); } }
+    public event EventHandler? GoBackPressed { add { goBackPressed += value; Refresh(); } remove { goBackPressed -= value; RefreshSoon(); } }
     /// <summary>View release notes was pressed.</summary>
-    public event EventHandler? OpenReleasePressed { add { openReleasePressed += value; Refresh(); } remove { openReleasePressed -= value; Refresh(); } }
+    public event EventHandler? OpenReleasePressed { add { openReleasePressed += value; Refresh(); } remove { openReleasePressed -= value; RefreshSoon(); } }
 
     /// <summary>The state and versions, with only the actions whose app callback is present.</summary>
     public OuroUpdateAgentRead AgentRead()
@@ -300,6 +301,12 @@ public sealed partial class OuroUpdateSurface : UserControl
         Focus(how);
     }
 
+    // An app that swaps a handler removes one and adds another. Waiting for both keeps the button, and the focus on it.
+    private void RefreshSoon()
+    {
+        if (!DispatcherQueue.TryEnqueue(Refresh)) Refresh();
+    }
+
     private void Refresh()
     {
         var focused = Buttons().FirstOrDefault(b => b.FocusState != FocusState.Unfocused);
@@ -337,7 +344,8 @@ public sealed partial class OuroUpdateSurface : UserControl
         // A hidden bar that slides still costs frames.
         bar.IsIndeterminate = State == OuroUpdateState.Checking || (State == OuroUpdateState.Installing && Progress is null);
         AutomationProperties.SetItemStatus(bar, bar.IsIndeterminate ? "Busy" : "");
-        bar.Value = State == OuroUpdateState.Installing ? Progress ?? 0 : 0;
+        // Left where it was when an install ends: a fall to 0 would be told as progress.
+        if (State == OuroUpdateState.Installing && Progress is { } done) bar.Value = done;
 
         Pair(currentPair, "Current", Current, true);
         Pair(latestPair, "Latest", Version, State is not (OuroUpdateState.NotChecked or OuroUpdateState.Current));
@@ -476,6 +484,9 @@ public sealed partial class OuroUpdateSurface : UserControl
         var stacked = (banner || Grid.GetRow(line) > 0)
             && (shown.Length == 0 || Grid.GetColumn(actions) == 0)
             && (shown.Length < 2 || actions.Orientation == Orientation.Vertical);
+        // As laid out, before anything around them cuts them off; UI Automation's rectangles are what is left after.
+        var spans = shown.Select(b => (Left: b.TransformToVisual(actions).TransformPoint(default).X, b.ActualWidth)).ToArray();
+        var wide = spans.Length == 0 ? 0 : spans.Max(s => s.Left + s.ActualWidth) - spans.Min(s => s.Left);
         OuroUI.Report(this, barShown ? "Busy" : "", "update-surface",
             ("announce", "polite"),
             ("notified", notified),
@@ -502,6 +513,7 @@ public sealed partial class OuroUpdateSurface : UserControl
             ("textHeight", Math.Round(line.ActualHeight)),
             ("trimmed", texts.Any(t => t.IsTextTrimmed)),
             ("stacked", stacked),
+            ("buttonsWide", Math.Round(wide)),
             ("room", Math.Round(Math.Min(ActualWidth, frame.MaxWidth) - frame.Padding.Left - frame.Padding.Right)),
             ("accessory", false));
     }

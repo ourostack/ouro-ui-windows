@@ -583,6 +583,19 @@ internal sealed class SpecCases
         };
         Extra("update-surface", "focus-after-going-back", wentBack);
 
+        // The app swaps the focused button's handler for another: the button never goes, so focus stays on it.
+        var swapped = new OuroUpdateSurface { State = OuroUpdateState.Current, AppName = "Tandem", Current = "1.4", BackVersion = "1.3" };
+        AutomationProperties.SetAutomationId(swapped, "gallery.update-surface.focus-after-swapping");
+        swapped.GoBackPressed += (_, _) => { };
+        void Swap(object? sender, EventArgs e)
+        {
+            swapped.CheckPressed -= Swap;
+            swapped.CheckPressed += Swap;
+            Hear("update-surface.focus-after-swapping", "swapped");
+        }
+        swapped.CheckPressed += Swap;
+        Extra("update-surface", "focus-after-swapping", swapped);
+
         var toSurface = new OuroUpdateSurface
         {
             State = OuroUpdateState.ReadyToRelaunch,
