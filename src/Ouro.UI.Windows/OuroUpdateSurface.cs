@@ -398,8 +398,6 @@ public sealed partial class OuroUpdateSurface : UserControl
             primary.Variant = solid ? OuroVariant.Solid : OuroVariant.Outline;
         }
         var checking = State == OuroUpdateState.Checking;
-        // It looks enabled to Tab while busy; this lets UI Automation focus it too.
-        primary.AllowFocusWhenDisabled = checking;
         primary.IsBusy = checking;
         AutomationProperties.SetHelpText(primary, checking ? "Checking for updates…" : "");
 

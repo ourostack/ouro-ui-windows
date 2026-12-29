@@ -95,6 +95,8 @@ internal sealed class SpecCases
         Case("button", "action-write", Button("action-write", new() { Action = OuroActions.Catalog.Find("add_shopping_list_item"), Tone = OuroTone.Primary }));
         Case("button", "action-person-only", Button("action-person-only", new() { Action = OuroActions.Catalog.Find("place_grocery_order"), Tone = OuroTone.Secondary, Variant = OuroVariant.Soft }));
         Case("button", "destructive-outline", Button("destructive-outline", new() { Label = "Delete list", Tone = OuroTone.Destructive, Variant = OuroVariant.Outline }));
+        // Its action is running: a screen reader can still put focus on it, hears it is unavailable, and can't press it.
+        Extra("button", "busy", Button("busy", new() { Label = "Save changes", IsBusy = true }));
     }
 
     private void Words()
@@ -290,6 +292,10 @@ internal sealed class SpecCases
             Label = "Work", SelectedId = "2",
             Rows = new[] { new OuroConversationRow("1", "Mia", "Tue", "The oven is fixed"), new OuroConversationRow("2", "Noor", "Tue", "See you there"), new OuroConversationRow("3", "Theo", "Mon", "Two crates of lemons"), OuroConversationRow.Section("old", "Older"), new OuroConversationRow("4", "Ines", "May", "Thanks") },
         }));
+        // An app that gives no menu.
+        var plain = new OuroConversationList { Label = "Suppliers", Rows = new[] { new OuroConversationRow("1", "Rosa", "Tue", "Lemons on Friday", unread: true), new OuroConversationRow("2", "Otto", "Mon", "Invoice sent") } };
+        plain.Selected += (_, row) => Hear("conversation-list.no-menu", $"select {row}");
+        Extra("conversation-list", "no-menu", plain);
         // Long enough that the first row is out of reach while the last one shows.
         Extra("conversation-list", "long", Chats("long", new()
         {
