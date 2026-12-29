@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "tolerance": 0.001,
+  "cases": [
+    { "why": "the first of four places is at the top", "do": "place", "with": { "index": 0, "count": 4 }, "expect": { "angle": 0, "x": 0, "y": -1 } },
+    { "why": "the second of four places is at the right", "do": "place", "with": { "index": 1, "count": 4 }, "expect": { "angle": 90, "x": 1, "y": 0 } },
+    { "why": "the bottom point is 180 degrees", "do": "angleOf", "with": { "x": 0, "y": 1 }, "expect": { "angle": 180 } },
+    { "why": "the left point is minus 90 degrees", "do": "angleOf", "with": { "x": -1, "y": 0 }, "expect": { "angle": -90 } },
+    { "why": "a clockwise quarter turn puts the last of four on top", "do": "onTop", "with": { "rotation": 90, "count": 4 }, "expect": { "index": 3 } },
+    { "why": "a counterclockwise quarter turn puts the second of four on top", "do": "onTop", "with": { "rotation": -90, "count": 4 }, "expect": { "index": 1 } },
+    { "why": "a positive half-step tie rounds away from zero", "do": "onTop", "with": { "rotation": -22.5, "count": 8 }, "expect": { "index": 1 } },
+    { "why": "a negative half-step tie rounds away from zero", "do": "onTop", "with": { "rotation": 22.5, "count": 8 }, "expect": { "index": 7 } },
+    { "why": "the finger finds a place under a turned ring", "do": "under", "with": { "angle": 45, "rotation": 90, "count": 8 }, "expect": { "index": 7 } },
+    { "why": "the finger finds a place after more than one turn", "do": "under", "with": { "angle": -90, "rotation": -450, "count": 6 }, "expect": { "index": 0 } },
+    { "why": "a tap takes the short counterclockwise path", "do": "stopFor", "with": { "index": 1, "rotation": 350, "count": 8 }, "expect": { "rotation": 315 } },
+    { "why": "a tap takes the short clockwise path", "do": "stopFor", "with": { "index": 7, "rotation": -350, "count": 8 }, "expect": { "rotation": -315 } },
+    { "why": "an opposite tap breaks the half-turn tie", "do": "stopFor", "with": { "index": 2, "rotation": 0, "count": 4 }, "expect": { "rotation": 180 } },
+    { "why": "a clockwise finger crosses 180 degrees", "do": "drag", "with": { "rotation": 0, "count": 8, "finger": [[0, 170], [0.1, -170]], "lifts": 0.1 }, "expect": { "rotation": 20, "speed": 190.6688, "coastFor": 0.9106950483293942, "stopsAt": 107.86385474335351, "rest": 90, "index": 6 } },
+    { "why": "a counterclockwise finger crosses 180 degrees", "do": "drag", "with": { "rotation": 0, "count": 8, "finger": [[0, -170], [0.1, 170]], "lifts": 0.1 }, "expect": { "rotation": -20, "speed": -190.6688, "coastFor": 0.9106950483293942, "stopsAt": -107.86385474335351, "rest": -90, "index": 2 } },
+    { "why": "a slow finger does not coast", "do": "drag", "with": { "rotation": 0, "count": 6, "finger": [[0, 0], [1, 20]], "lifts": 1 }, "expect": { "rotation": 20, "speed": 20, "coastFor": 0, "stopsAt": 20, "rest": 0, "index": 0 } },
+    { "why": "a fast flick coasts through multiple turns", "do": "drag", "with": { "rotation": 0, "count": 9, "finger": [[0, 0], [0.016666666666666666, 40], [0.03333333333333333, 80]], "lifts": 0.03333333333333333 }, "expect": { "rotation": 80, "speed": 1536, "coastFor": 2.127397249630623, "stopsAt": 952.4057448924851, "rest": 960, "index": 3 } },
+    { "why": "a counterclockwise flick coasts in the other direction", "do": "drag", "with": { "rotation": 15, "count": 12, "finger": [[0, 0], [0.05, -100]], "lifts": 0.05 }, "expect": { "rotation": -85, "speed": -1568, "coastFor": 2.139421570894831, "stopsAt": -976.0668303447308, "rest": -990, "index": 9 } },
+    { "why": "a finger that rested before lifting does not flick", "do": "drag", "with": { "rotation": 0, "count": 9, "finger": [[0, 0], [0.05, 60]], "lifts": 0.2 }, "expect": { "rotation": 60, "speed": 940.8, "coastFor": 0, "stopsAt": 60, "rest": 80, "index": 7 } },
+    { "why": "reduced motion stops a flick without coasting", "do": "drag", "with": { "rotation": 0, "count": 9, "finger": [[0, 0], [0.05, 60]], "lifts": 0.05, "reduced": true }, "expect": { "rotation": 60, "speed": 940.8, "coastFor": 0, "stopsAt": 60, "rest": 80, "index": 7 } }
+  ]
+}

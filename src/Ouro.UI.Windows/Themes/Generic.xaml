@@ -584,6 +584,18 @@
         </Setter>
     </Style>
 
+    <Style TargetType="local:OuroRing">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:OuroRing">
+                    <Grid x:Name="Root" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="local:OuroSwipeActions">
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">

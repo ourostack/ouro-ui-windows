@@ -35,6 +35,8 @@ const MAP = {
   "vendor/core/journeys/list.web.json": "dist/hx/journeys/list.web.json",
   "vendor/core/ouro-accessible-name.mts": "dist/hx/ouro-accessible-name.mts",
   "vendor/core/accessible-names.cases.json": "dist/hx/accessible-names.cases.json",
+  "vendor/core/ouro-turn.mts": "dist/hx/ouro-turn.mts",
+  "vendor/core/turn.cases.json": "dist/hx/turn.cases.json",
   "vendor/core/components/component.schema.json": "dist/hx/components/component.schema.json",
   "vendor/core/components/button.spec.json": "dist/hx/components/button.spec.json",
   "vendor/core/components/badge.spec.json": "dist/hx/components/badge.spec.json",
