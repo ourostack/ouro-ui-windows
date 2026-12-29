@@ -27,5 +27,7 @@
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroUpdateRules.cs" Link="Kit\OuroUpdateRules.cs" />
     <!-- Core's Turn rule, run against the cases core ships. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroTurn.cs" Link="Kit\OuroTurn.cs" />
+    <!-- OuroScreen's turns: each event checked when its turn comes, after the app answered the one before. -->
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTurns.cs" Link="Kit\OuroScreenTurns.cs" />
   </ItemGroup>
 </Project>

@@ -115,14 +115,35 @@ public class UpdateSurfaceTests
         Assert.Equal(washed, paint.Surface != Theme.Card);
         Assert.True(OuroPaint.Contrast(paint.Words, paint.Surface) >= OuroPaint.MinContrast);
         Assert.True(OuroPaint.Contrast(paint.Description, paint.Surface) >= OuroPaint.MinContrast);
+        Assert.True(OuroPaint.Contrast(paint.Quiet, paint.Surface) >= OuroPaint.MinContrast);
         Assert.True(OuroPaint.Contrast(paint.Dot, paint.Surface) >= OuroPaint.GraphicContrast);
     }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(double.NaN, null)]
+    [InlineData(-0.1, 0.0)]
+    [InlineData(0.4, 0.4)]
+    [InlineData(1.0000001, 1.0)]
+    public void Progress_is_held_between_none_and_all(double? given, double? shown) =>
+        Assert.Equal(shown, OuroUpdateRules.Progress(given));
+
+    [Theory]
+    [InlineData(400, 0, OuroUpdateBannerPlace.AllBeside)]
+    [InlineData(332, 0, OuroUpdateBannerPlace.AllBeside)]
+    [InlineData(331, 0, OuroUpdateBannerPlace.Under)]
+    [InlineData(444, 100, OuroUpdateBannerPlace.AllBeside)]
+    [InlineData(443, 100, OuroUpdateBannerPlace.ButtonBeside)]
+    [InlineData(331, 100, OuroUpdateBannerPlace.Under)]
+    [InlineData(0, 0, OuroUpdateBannerPlace.Under)]
+    public void Banner_puts_beside_its_line_only_what_fits(double available, double message, OuroUpdateBannerPlace expected) =>
+        Assert.Equal(expected, OuroUpdateRules.Banner(available, line: 180, message, button: 140, gap: 12));
 
     [Fact]
     public void Contrast_theme_draws_only_the_system_colours()
     {
         var paint = OuroPaint.Update(Page, Theme, OuroUpdateState.Failed, banner: true, warning: true, systemColors: true);
 
-        Assert.Equal(new OuroUpdatePaint(Page.Behind, Page.Text, Page.Text, Page.Text, Page.Text, Page.Checked, Page.Behind), paint);
+        Assert.Equal(new OuroUpdatePaint(Page.Behind, Page.Text, Page.Text, Page.Text, Page.Text, Page.Checked, Page.Behind, Page.Text, Page.Text), paint);
     }
 }

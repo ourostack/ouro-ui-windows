@@ -534,6 +534,20 @@ internal sealed class SpecCases
         };
         Extra("update-surface", "focus-while-checking", toChecking);
 
+        // The check ends while its button has focus: the button stays, says what it now does, and keeps focus.
+        var checkEnds = new OuroUpdateSurface { AppName = "Tandem" };
+        AutomationProperties.SetAutomationId(checkEnds, "gallery.update-surface.focus-after-checking");
+        checkEnds.CheckPressed += async (_, _) =>
+        {
+            checkEnds.State = OuroUpdateState.Checking;
+            await Task.Delay(500);
+            checkEnds.Version = "1.4";
+            checkEnds.State = OuroUpdateState.UpdateAvailable;
+            Hear("update-surface.focus-after-checking", "found");
+        };
+        checkEnds.DownloadPressed += (_, _) => Hear("update-surface.focus-after-checking", "download");
+        Extra("update-surface", "focus-after-checking", checkEnds);
+
         var confirmation = new OuroButton { Label = "Show update confirmation" };
         confirmation.Click += async (_, _) =>
         {

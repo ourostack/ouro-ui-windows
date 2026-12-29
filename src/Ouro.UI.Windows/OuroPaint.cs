@@ -59,8 +59,8 @@ public readonly record struct OuroSurfacePaint(uint Behind, uint Field, uint Tex
 /// <summary>The theme roles an update surface draws with, as 0xAARRGGBB.</summary>
 public readonly record struct OuroUpdateSource(uint Card, uint CardForeground, uint Foreground, uint Warning, uint Success, uint Destructive);
 
-/// <summary>What an update surface draws: what its words sit on, its line, description, banner dot and edge (0 for none), and its bar and track.</summary>
-public readonly record struct OuroUpdatePaint(uint Surface, uint Words, uint Description, uint Dot, uint Edge, uint Bar, uint Track);
+/// <summary>What an update surface draws: what its words sit on, its line, description, banner dot, the edge a contrast theme needs to find it by (0 for none), its bar and track, its quiet words, and the hairline round a banner and above What's New.</summary>
+public readonly record struct OuroUpdatePaint(uint Surface, uint Words, uint Description, uint Dot, uint Edge, uint Bar, uint Track, uint Quiet, uint Line);
 
 /// <summary>The colour rules for a tone and a variant.</summary>
 public static class OuroPaint
@@ -155,7 +155,7 @@ public static class OuroPaint
     public static OuroUpdatePaint Update(OuroSurfacePaint page, OuroUpdateSource theme, OuroUpdateState state, bool banner, bool warning, bool systemColors)
     {
         if (systemColors)
-            return new OuroUpdatePaint(page.Behind, page.Text, page.Text, page.Text, banner ? page.Text : 0, page.Checked, page.Behind);
+            return new OuroUpdatePaint(page.Behind, page.Text, page.Text, page.Text, banner ? page.Text : 0, page.Checked, page.Behind, page.Text, page.Text);
 
         var surface = page.Behind;
         var words = page.Text;
@@ -182,7 +182,7 @@ public static class OuroPaint
 
         var description = warning ? Readable(theme.Warning, surface, fallback) : muted;
         var fill = Readable(Readable(page.Checked, surface, page.Text, GraphicContrast), page.Line, page.Text, GraphicContrast);
-        return new OuroUpdatePaint(surface, words, description, dot, 0, fill, page.Line);
+        return new OuroUpdatePaint(surface, words, description, dot, 0, fill, page.Line, muted, page.Line);
     }
 
     /// <summary>WCAG 2 contrast ratio between two opaque colours.</summary>

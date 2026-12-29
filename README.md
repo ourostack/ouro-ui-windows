@@ -10,7 +10,7 @@ Ouro HX and Ouro AX for Windows, part of [Ouro UI](https://ui.ouroboros.bot/).
 
 Ouro UI's native kit for Windows: core's components as WinUI 3 controls, and the agent doors (Windows App Actions and an MCP server for the On-device Agent Registry), all generated from [ouro-ui-core](https://github.com/ourostack/ouro-ui-core)'s one `defineAction` declaration.
 
-**Status:** The checked-out kit ships twenty-eight components (Button, Badge, Card, Item, Checkbox, Switch, Select, Field, TextField, Separator, DescriptionList, Tabs, TabBar, Sidebar, ItemGroup, SwipeActions, Reorderable, ConversationList, Dialog, Sheet, ConfirmDialog, Message, ReactionBar, MessageList, Composer, Table, PageHeader, UpdateSurface), a preview of a twenty-ninth, Ring, the agent side, and agent cards drawn natively, as Ouro's composed tree or as A2UI messages. The newest published release and the checked-out kit may differ until the next release. The plan is in [the decision record](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-14-native-kits.md)'s "Windows v0.1.0" section.
+**Status:** [the newest release](https://github.com/ourostack/ouro-ui-windows/releases/latest) has twenty-eight components (Button, Badge, Card, Item, Checkbox, Switch, Select, Field, TextField, Separator, DescriptionList, Tabs, TabBar, Sidebar, ItemGroup, SwipeActions, Reorderable, ConversationList, Dialog, Sheet, ConfirmDialog, Message, ReactionBar, MessageList, Composer, Table, PageHeader, UpdateSurface), a preview of a twenty-ninth, Ring, the agent side, and agent cards drawn natively, as Ouro's composed tree or as A2UI messages. The plan is in [the decision record](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-14-native-kits.md)'s "Windows v0.1.0" section.
 
 ## Agent cards
 
@@ -50,12 +50,33 @@ What's still missing:
 - **Names are checked in the data too.** Every label, image description, choice and `@accessibility.label` must be one a person can read and say (core's accessible-name rule, `OuroAccessibleName`), including one bound to the data model, as the stream leaves it.
 - **Two edges differ from JavaScript.** A component id's letters are checked by Unicode category, so a rare letter .NET and a browser's engine classify differently could pass on one and fail on the other. A data write past the end of a list writes nothing here; in JavaScript it leaves a gap.
 
+## An app's own screen (a preview)
+
+`OuroScreen` draws one of your app's own screens from Ouro's composed tree, as `OuroComposedSurface` draws an agent's card. It is a preview, as core's [screen components](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-12-29-screen-components.md) are: it may change without notice until an app has shipped with it on iPhone, Android and the web. Today it draws HX's components that only show things, `Screen.Button` (Ouro HX's button, with every prop of core's `button.spec.json` but `action`, plus `exact`) and your own `App.` parts, each made by the control you give it in `Parts`. Sheets, lists, text fields and a host that runs an app's code come later.
+
+```csharp
+var catalog = OuroScreenRules.Catalog(myParts);       // your App. parts, checked; null for none
+var screen = new OuroScreen();
+screen.Parts["App.Wheel"] = part => new Wheel(part); // part.Send("pick", value) says what a person did
+screen.OnEvent = async e =>                          // only what counts, one at a time
+{
+    if (e.Id == "send") screen.Show(catalog, await SendAsync());
+};
+var problems = screen.Show(catalog, tree);           // empty, or why the last good tree stays
+```
+
+- **A tree with problems isn't drawn.** The last good one stays and `Show` returns why. So does a tree with an `App.` part that has no control in `Parts`.
+- **Each event is checked before the app gets it.** A press by pointer, touch, keyboard or screen reader (UI Automation's Invoke) is one `press` event, with how it arrived in `Origin`. Events wait their turn: each is checked when the app has answered the one before, against the newest tree and the one on the screen when the person acted, both just as the app sent them (`OuroScreenRules.EventProblems`). One that doesn't count does nothing: a second tap on a button the app has since disabled, or a tap on an `exact` "Delete 3 photos" that now says 5.
+- **Parts are kept by id.** When a new tree arrives, a node whose id is still there keeps its control, its focus and its place, even when it moves.
+- **An agent's card can't hold one.** Every check that takes an agent's catalog refuses a name with a dot in it, so `OuroComposedSurface` never draws `Screen.Button`, even in an app that draws it on its own screens. A screen's catalog is an `OuroScreenCatalog`, which nothing that takes an agent's catalog takes.
+- `OuroScreenRules` (in `Ouro.Actions`) is core's `screen.mts` in C#, and passes every case in core's `screens.cases.json`. Ouro Shop's `--page screen` is the gallery's screen; CI presses it by touch, by key and through UI Automation (`tools/screen.ps1`).
+
 ## What's here
 
 | Package | What it is |
 | --- | --- |
-| `Ouro.Actions` (`src/Ouro.Actions`, plain .NET) | The runtime every door goes through: input checked against the schema, idempotency keys, an audit of every call, a yes from the person before a consequential action an agent prepared, and core's typed refusal for a person-only action at every agent door. Also the App Action URI reader, the MCP server, Ouro's composed tree (`OuroComposed`: core's `composed.mts` in C#, which validates an agent's tree against the app's catalog) and the A2UI adapter (`OuroA2UI`: core's `a2ui.mts` in C#). |
-| `Ouro.UI.Windows` (`src/Ouro.UI.Windows`, WinUI 3) | `OuroComposedSurface`, which draws an agent's card, as a composed tree or as A2UI messages; and `OuroButton`, `OuroBadge`, `OuroCard`, `OuroItem`, `OuroCheckbox`, `OuroSwitch`, `OuroSelect`, `OuroField`, `OuroTextField`, `OuroSeparator`, `OuroDescriptionList`, `OuroTabs`, `OuroTabBar`, `OuroSidebar`, `OuroItemGroup`, `OuroSwipeActions`, `OuroReorderable`, `OuroConversationList`, `OuroDialog`, `OuroSheet`, `OuroConfirmDialog`, `OuroMessage`, `OuroReactionBar` and `OuroMessageList`, `OuroComposer`, `OuroPageHeader`, `OuroUpdateSurface`, from core's specs (`vendor/core/components`) and tokens, and `OuroRing`, a preview, from core's Turn rule. Each follows light and dark mode, a Windows contrast theme, the text size and the animation setting. An `OuroButton` with an `Action` runs it through `Ouro.Actions`. |
+| `Ouro.Actions` (`src/Ouro.Actions`, plain .NET) | The runtime every door goes through: input checked against the schema, idempotency keys, an audit of every call, a yes from the person before a consequential action an agent prepared, and core's typed refusal for a person-only action at every agent door. Also the App Action URI reader, the MCP server, Ouro's composed tree (`OuroComposed`: core's `composed.mts` in C#, which validates an agent's tree against the app's catalog) and the A2UI adapter (`OuroA2UI`: core's `a2ui.mts` in C#), and the screen parts' rules (`OuroScreenRules`: core's `screen.mts` in C#, a preview). |
+| `Ouro.UI.Windows` (`src/Ouro.UI.Windows`, WinUI 3) | `OuroComposedSurface`, which draws an agent's card, as a composed tree or as A2UI messages; `OuroScreen`, a preview, which draws an app's own screen from the same tree; and `OuroButton`, `OuroBadge`, `OuroCard`, `OuroItem`, `OuroCheckbox`, `OuroSwitch`, `OuroSelect`, `OuroField`, `OuroTextField`, `OuroSeparator`, `OuroDescriptionList`, `OuroTabs`, `OuroTabBar`, `OuroSidebar`, `OuroItemGroup`, `OuroSwipeActions`, `OuroReorderable`, `OuroConversationList`, `OuroDialog`, `OuroSheet`, `OuroConfirmDialog`, `OuroMessage`, `OuroReactionBar` and `OuroMessageList`, `OuroComposer`, `OuroPageHeader`, `OuroUpdateSurface`, from core's specs (`vendor/core/components`) and tokens, and `OuroRing`, a preview, from core's Turn rule. Each follows light and dark mode, a Windows contrast theme, the text size and the animation setting. An `OuroButton` with an `Action` runs it through `Ouro.Actions`. |
 | Ouro Shop (`samples/OuroShop`) | A shopping list whose buttons people press and agents call, with a gallery of every tone and variant, and of the fields, lists and update states (`--page updates`), and a card its agent composed (`--page composed`), and the same card arriving as A2UI messages (`--page a2ui`). The MSIX registers its App Actions and its MCP server. |
 
 A touch drag toward a Sheet's edge dismisses it; `Closed` reports `OuroCloseReason.Drag`. A drag can start anywhere but on a control or on text a person can select or follow, and content that scrolls does so until it has nothing left to show that way; the next drag then moves the Sheet. Mouse and pen do not drag the Sheet; Close and Escape still work.

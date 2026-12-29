@@ -53,11 +53,12 @@ public static class OuroUpdateConfirmation
 
         void Paint()
         {
-            var paint = OuroUI.Paint(notice, OuroTone.Secondary, OuroVariant.Soft);
-            notice.Background = OuroUI.Brush(paint.Fill);
+            // It floats over whatever the app shows, so its edge is one a person can find.
+            var paint = OuroUI.SurfacePaint(notice);
+            notice.Background = OuroUI.Brush(paint.Behind);
             notice.BorderBrush = OuroUI.Brush(paint.Edge);
             notice.BorderThickness = new Thickness(1);
-            words.Foreground = OuroUI.Brush(paint.Label);
+            words.Foreground = OuroUI.Brush(paint.Text);
         }
 
         timer.Tick += (_, _) => Remove();

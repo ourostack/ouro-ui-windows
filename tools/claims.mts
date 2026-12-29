@@ -179,6 +179,7 @@ const pairs = (r: Record<string, string>): [string, string, string, number][] =>
     case "update-surface":
       return [
         ["title", r.title ?? "", r.surface ?? "", 4.5],
+        ["quiet", r.quiet ?? "", r.surface ?? "", 4.5],
         ...(r.descriptionShown === "true" ? [["description", r.description ?? "", r.surface ?? "", 4.5] as [string, string, string, number]] : []),
         ...(r.badge === "true" ? [["badge", r.badgeText ?? "", r.badgeFill ?? "", 4.5] as [string, string, string, number]] : []),
         ...(r.dot === "true" ? [["dot", r.dotColor ?? "", r.dotBehind ?? "", 3] as [string, string, string, number]] : []),
@@ -406,7 +407,7 @@ const checks: Record<string, (kind: string) => Result> = {
     const xs = (["light", "dark", "contrast"] as const).flatMap((s) => of(s, kind).map((x) => ({ ...x, s })));
     return all(xs.flatMap((x) => [
       ...(kind === "update-surface" ? [
-        ...["title", "description", "surface"].map((field) => ({ ok: /^#[\da-f]{8}$/i.test(x.r[field] ?? ""), why: `${x.s} ${key(x)} missing or invalid ${field} colour` })),
+        ...["title", "description", "quiet", "surface"].map((field) => ({ ok: /^#[\da-f]{8}$/i.test(x.r[field] ?? ""), why: `${x.s} ${key(x)} missing or invalid ${field} colour` })),
         ...["descriptionShown", "badge", "dot", "edgeShown", "barShown"].map((field) => ({ ok: ["true", "false"].includes(x.r[field] ?? ""), why: `${x.s} ${key(x)} missing or invalid ${field}` })),
         { ok: (x.r.barShown === "true") === Boolean(x.r.barName), why: `${x.s} ${key(x)} bar visibility disagrees with bar name` },
       ] : []),

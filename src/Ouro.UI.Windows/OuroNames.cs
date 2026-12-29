@@ -12,8 +12,8 @@ internal static class OuroNames
 {
     // A message's name holds what a person wrote, which no developer can fix.
     private static readonly HashSet<string> Written = ["message"];
-    // These may go without a name: a line, a list of terms, and a card with no title.
-    private static readonly HashSet<string> Nameless = ["separator", "description-list", "card"];
+    // These may go without a name: a line, a list of terms, a card with no title, and a screen with no heading.
+    private static readonly HashSet<string> Nameless = ["separator", "description-list", "card", "screen"];
 
     /// <summary>Checks a control's name once its properties have settled, and throws when a person couldn't hear or say it (<see cref="OuroUI.ChecksNames"/>).</summary>
     public static void Check(FrameworkElement e, string kind)

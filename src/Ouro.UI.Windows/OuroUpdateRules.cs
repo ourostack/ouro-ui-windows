@@ -15,6 +15,12 @@ public enum OuroUpdateBefore
     Checking, Installing, ReadyToRelaunch
 }
 
+/// <summary>Where a banner's message and button go: both beside the line, only the button, or both under it.</summary>
+public enum OuroUpdateBannerPlace
+{
+    Under, ButtonBeside, AllBeside
+}
+
 public sealed record OuroUpdateAgentRead(
     OuroUpdateState State,
     string Label,
@@ -143,6 +149,19 @@ public static class OuroUpdateRules
 
     public static OuroUpdatePresentation EffectivePresentation(OuroUpdateState state, OuroUpdatePresentation presentation) =>
         Normalize(state) == OuroUpdateState.Installed ? OuroUpdatePresentation.Inline : presentation;
+
+    /// <summary>How far installing has got, held between 0 and 1; null while nobody knows.</summary>
+    public static double? Progress(double? value) =>
+        value is { } v && !double.IsNaN(v) ? Math.Clamp(v, 0, 1) : null;
+
+    /// <summary>What fits beside a banner's line without wrapping it. A message of width 0 is one it doesn't have.</summary>
+    public static OuroUpdateBannerPlace Banner(double available, double line, double message, double button, double gap)
+    {
+        if (line + gap + button > available) return OuroUpdateBannerPlace.Under;
+        return message == 0 || line + gap + message + gap + button <= available
+            ? OuroUpdateBannerPlace.AllBeside
+            : OuroUpdateBannerPlace.ButtonBeside;
+    }
 
     public static bool ShouldAnnounce(OuroUpdateState previous, OuroUpdateState next, bool initialized) =>
         initialized && Normalize(previous) != Normalize(next) && Normalize(next) != OuroUpdateState.Installed;

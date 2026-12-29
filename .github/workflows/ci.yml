@@ -293,6 +293,11 @@ jobs:
             Remove-Item -Recurse -Force "$env:EV\ring-film"
           } else { Write-Host "::warning::No film of the ring: ffmpeg isn't here, so its frames are in ring-film" }
           exit $code
+      - name: Press an app's own screen by touch, by key and through UI Automation, and refuse a press that no longer counts
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -329,10 +334,13 @@ jobs:
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page composed $extra" -ProcessName OuroShop.WinUI -ReadyId composed.add_item -Out "$env:EV\uia-composed-$s.json" @c
             $q = @{}; if ($Shots) { $q.Screenshot = "$env:EV\ring-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page ring $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.ring.size -Out "$env:EV\uia-ring-$s.json" @q
+            $v = @{}; if ($Shots) { $v.Screenshot = "$env:EV\screen-$s.png" }
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-screen-$s.json" @v
           }
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
           & $pages light "--theme light" -Shots
           & $pages dark "--theme dark" -Shots
+          foreach ($t in "light", "dark") { & tools/dump.ps1 -Command $env:APP -Arguments "--page confirmation --theme $t" -ProcessName OuroShop.WinUI -ReadyId card.confirmation -SettleMs 500 -Out "$env:EV\uia-confirmation-$t.json" -Screenshot "$env:EV\confirmation-$t.png" }
           & tools/dump.ps1 -Command "ouro-shop://action/place_grocery_order?token=spoofed" -ProcessName OuroShop.WinUI -Out "$env:EV\uia-uri-person-only.json" -Screenshot "$env:EV\refusal-app-action.png"
           & tools/dump.ps1 -Command "ouro-shop://action/add_shopping_list_item?name=oat%20milk&token=t1" -ProcessName OuroShop.WinUI -Out "$env:EV\uia-uri-write.json" -Screenshot "$env:EV\app-action-add.png"
           & tools/a11y.ps1 -Animations off -TextScale 100 -Contrast off

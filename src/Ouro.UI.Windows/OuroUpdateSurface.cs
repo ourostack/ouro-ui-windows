@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 
 namespace Ouro.UI.Windows;
@@ -19,19 +20,20 @@ public sealed partial class OuroUpdateSurface : UserControl
     public const double Gap = 12, WindowGap = 8, WindowPadding = 16, WindowMaxWidth = 384,
         BannerPaddingX = 16, BannerPaddingY = 12, BannerRowGap = 8, Target = 44;
 
-    // Narrower than this, a banner puts its message and button under the line.
-    private const double BannerWideWidth = 600;
+    private const double DotSize = 8, DotGap = 8, SmallText = 12;
 
     private readonly Border frame = new();
     private readonly Grid body = new() { ColumnSpacing = Gap };
-    private readonly Grid header = new() { ColumnSpacing = 8 };
-    private readonly Border dot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Grid header = new() { ColumnSpacing = Gap };
+    private readonly Border dot = new() { Width = DotSize, Height = DotSize, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
     private readonly OuroBadge badge = new() { Variant = OuroVariant.Soft, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock line = Words();
     private readonly TextBlock description = Words();
+    private readonly TextBlock probe = new() { TextWrapping = TextWrapping.NoWrap };
     private readonly OuroUpdateProgressBar bar = new() { MinHeight = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel details = new() { Spacing = 4 };
     private readonly TextBlock currentPair = Words(), latestPair = Words(), channelPair = Words(), checkedText = Words();
+    private readonly TextBlock[] facts;
     private readonly StackPanel whats = new() { Spacing = 4 };
     private readonly TextBlock whatsTitle = Words();
     private readonly StackPanel whatsItems = new() { Spacing = 4 };
@@ -60,15 +62,20 @@ public sealed partial class OuroUpdateSurface : UserControl
         AutomationProperties.SetName(this, "Update status");
         AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
         line.FontWeight = whatsTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        line.VerticalAlignment = description.VerticalAlignment = VerticalAlignment.Center;
+        facts = [currentPair, latestPair, channelPair, checkedText];
+        foreach (var fact in facts) fact.FontSize = SmallText;
 
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
+        foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star) })
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        Grid.SetColumn(line, 2);
+        Grid.SetColumn(line, 1);
         header.Children.Add(dot);
         header.Children.Add(badge);
         header.Children.Add(line);
 
-        foreach (var pair in new[] { currentPair, latestPair, channelPair, checkedText }) details.Children.Add(pair);
+        foreach (var fact in facts) details.Children.Add(fact);
+        whats.BorderThickness = new Thickness(0, 1, 0, 0);
+        whats.Padding = new Thickness(0, Gap, 0, 0);
         whats.Children.Add(whatsTitle);
         whats.Children.Add(whatsItems);
         actions.Children.Add(primary);
@@ -77,7 +84,6 @@ public sealed partial class OuroUpdateSurface : UserControl
 
         foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(1, GridUnitType.Star), GridLength.Auto })
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        for (var row = 0; row < 6; row++) body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var child in new FrameworkElement[] { header, description, bar, details, whats, actions }) body.Children.Add(child);
 
         frame.Child = body;
@@ -113,6 +119,7 @@ public sealed partial class OuroUpdateSurface : UserControl
             if (next == previous) return;
 
             var focused = Buttons().FirstOrDefault(b => b.FocusState != FocusState.Unfocused);
+            var how = focused?.FocusState ?? FocusState.Programmatic;
             state = next;
             Refresh();
 
@@ -124,7 +131,7 @@ public sealed partial class OuroUpdateSurface : UserControl
                 Report();
             }
             // A button that stays, relabelled or not, keeps focus; only one that went hands it on.
-            if (mounted && focused is { Visibility: Visibility.Collapsed }) MoveFocus();
+            if (mounted && focused is { Visibility: Visibility.Collapsed }) MoveFocus(how);
         }
     }
 
@@ -136,7 +143,7 @@ public sealed partial class OuroUpdateSurface : UserControl
     public double? Progress
     {
         get => progressValue;
-        set { progressValue = value is >= 0 and <= 1 ? value : null; Refresh(); }
+        set { progressValue = OuroUpdateRules.Progress(value); Refresh(); }
     }
     public string Message { get => message; set { message = value ?? ""; Refresh(); } }
     public string Detail { get => detail; set { detail = value ?? ""; Refresh(); } }
@@ -287,17 +294,17 @@ public sealed partial class OuroUpdateSurface : UserControl
         return null;
     }
 
-    private void MoveFocus()
+    private void MoveFocus(FocusState how)
     {
         UpdateLayout();
         var next = Buttons().FirstOrDefault(b => b.Visibility == Visibility.Visible && !b.IsBusy);
         if (next is not null)
         {
-            next.Focus(FocusState.Keyboard);
+            next.Focus(how);
             return;
         }
         IsTabStop = true;
-        Focus(FocusState.Keyboard);
+        Focus(how);
     }
 
     private void Refresh()
@@ -312,14 +319,15 @@ public sealed partial class OuroUpdateSurface : UserControl
             State, banner, Warning.Length > 0, OuroUI.HighContrast);
 
         frame.Background = OuroUI.Brush(banner ? paint.Surface : 0);
-        frame.BorderBrush = OuroUI.Brush(paint.Edge);
-        frame.BorderThickness = new Thickness(paint.Edge == 0 ? 0 : 1);
+        frame.BorderBrush = OuroUI.Brush(paint.Edge != 0 ? paint.Edge : paint.Line);
+        frame.BorderThickness = new Thickness(banner ? 1 : 0);
         frame.CornerRadius = new CornerRadius(OuroUI.Theme.Radius);
         frame.Padding = banner ? new Thickness(BannerPaddingX, BannerPaddingY, BannerPaddingX, BannerPaddingY)
             : new Thickness(window ? WindowPadding : 0);
         frame.MaxWidth = window ? WindowMaxWidth : double.PositiveInfinity;
         body.RowSpacing = banner ? BannerRowGap : window ? WindowGap : Gap;
 
+        header.ColumnSpacing = banner ? DotGap : Gap;
         Show(dot, banner);
         dot.Background = OuroUI.Brush(paint.Dot);
         Show(badge, !banner);
@@ -338,17 +346,18 @@ public sealed partial class OuroUpdateSurface : UserControl
         Pair(currentPair, "Current", Current, true);
         Pair(latestPair, "Latest", Version, State is not (OuroUpdateState.NotChecked or OuroUpdateState.Current));
         Pair(channelPair, "Channel", Channel, true);
-        Say(checkedText, CheckedAt, paint.Words);
+        Say(checkedText, CheckedAt, paint.Quiet);
         Show(details, !banner && details.Children.Any(c => c.Visibility == Visibility.Visible));
 
         var changes = OuroUpdateRules.WhatsNew(WhatsNew);
+        whats.BorderBrush = OuroUI.Brush(paint.Line);
         Show(whats, !banner && ShowsWhatsNew && changes.Count > 0);
         Say(whatsTitle, string.IsNullOrWhiteSpace(WhatsNewVersion) ? "What's new" : $"What's new in {WhatsNewVersion}", paint.Words);
         whatsItems.Children.Clear();
         foreach (var change in changes)
         {
             var item = Words();
-            Say(item, change, paint.Words);
+            Say(item, change, paint.Quiet);
             whatsItems.Children.Add(item);
         }
 
@@ -360,7 +369,8 @@ public sealed partial class OuroUpdateSurface : UserControl
     private void Pair(TextBlock text, string term, string value, bool wanted)
     {
         var shown = wanted && !string.IsNullOrWhiteSpace(value);
-        Say(text, shown ? $"{term} {value}" : "", paint.Words);
+        Say(text, shown ? $"{term} " : "", paint.Quiet);
+        if (shown) text.Inlines.Add(new Run { Text = value, Foreground = OuroUI.Brush(paint.Words) });
         AutomationProperties.SetName(text, shown ? $"{term}, {value}" : "");
     }
 
@@ -381,7 +391,6 @@ public sealed partial class OuroUpdateSurface : UserControl
             primary.Variant = solid ? OuroVariant.Solid : OuroVariant.Outline;
         }
         var checking = State == OuroUpdateState.Checking;
-        primary.AllowFocusWhenDisabled = checking;
         primary.IsBusy = checking;
         AutomationProperties.SetHelpText(primary, checking ? "Checking for updates…" : "");
 
@@ -397,23 +406,47 @@ public sealed partial class OuroUpdateSurface : UserControl
         var shown = Buttons().Where(b => b.Visibility == Visibility.Visible).ToArray();
         Show(actions, shown.Length > 0);
         var stacked = OuroUI.TextScale >= OuroUI.StackAtTextScale;
-        var wide = banner && !stacked && ActualWidth >= BannerWideWidth && description.Visibility == Visibility.Visible && shown.Length > 0;
 
-        var needed = actions.Spacing * (shown.Length - 1);
+        var needed = actions.Spacing * Math.Max(0, shown.Length - 1);
         foreach (var button in shown)
         {
             button.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             needed += button.DesiredSize.Width;
         }
-        var available = ActualWidth - frame.Padding.Left - frame.Padding.Right;
+        var available = ActualWidth - frame.Padding.Left - frame.Padding.Right - frame.BorderThickness.Left - frame.BorderThickness.Right;
         actions.Orientation = stacked || (ActualWidth > 0 && needed > available) ? Orientation.Vertical : Orientation.Horizontal;
 
-        Place(header, 0, 0, wide ? 1 : 3);
-        Place(description, wide ? 0 : 1, wide ? 1 : 0, wide ? 1 : 3);
-        Place(bar, 2, 0, 3);
-        Place(details, 3, 0, 3);
-        Place(whats, 4, 0, 3);
-        Place(actions, wide ? 0 : 5, wide ? 2 : 0, wide ? 1 : 3);
+        var place = banner && !stacked && shown.Length > 0
+            ? OuroUpdateRules.Banner(available, DotSize + DotGap + OneLine(line), OneLine(description), needed, Gap)
+            : OuroUpdateBannerPlace.Under;
+        var beside = place != OuroUpdateBannerPlace.Under;
+        var together = place == OuroUpdateBannerPlace.AllBeside && description.Visibility == Visibility.Visible;
+        body.ColumnDefinitions[0].Width = together ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+
+        // Only shown parts take a row: a grid spaces its empty rows too.
+        var row = 0;
+        Place(header, row, 0, together ? 1 : beside ? 2 : 3);
+        if (together) Place(description, row, 1, 1);
+        if (beside) Place(actions, row, 2, 1);
+        foreach (var part in new FrameworkElement[] { description, bar, details, whats, actions })
+        {
+            if (part.Visibility != Visibility.Visible || (together && part == description) || (beside && part == actions)) continue;
+            Place(part, ++row, 0, 3);
+        }
+        while (body.RowDefinitions.Count <= row) body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        while (body.RowDefinitions.Count > row + 1) body.RowDefinitions.RemoveAt(body.RowDefinitions.Count - 1);
+    }
+
+    /// <summary>How wide a text is on one line, measured apart so the one on screen keeps its layout; 0 when it isn't shown.</summary>
+    private double OneLine(TextBlock text)
+    {
+        if (text.Visibility != Visibility.Visible) return 0;
+        probe.FontFamily = text.FontFamily;
+        probe.FontSize = text.FontSize;
+        probe.FontWeight = text.FontWeight;
+        probe.Text = text.Text;
+        probe.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Ceiling(probe.DesiredSize.Width);
     }
 
     private static void Place(FrameworkElement e, int row, int column, int span)
@@ -428,7 +461,7 @@ public sealed partial class OuroUpdateSurface : UserControl
         var banner = IsBanner;
         var badgePaint = OuroUI.Paint(this, OuroUpdateRules.BadgeTone(State), OuroVariant.Soft);
         var barShown = OuroUpdateRules.IsBusy(State);
-        var texts = new[] { line, description, currentPair, latestPair, channelPair, checkedText, whatsTitle }
+        var texts = new[] { line, description, whatsTitle }.Concat(facts)
             .Concat(whatsItems.Children.OfType<TextBlock>());
         OuroUI.Report(this, barShown ? "Busy" : "", "update-surface",
             ("announce", "polite"),
@@ -438,9 +471,11 @@ public sealed partial class OuroUpdateSurface : UserControl
             ("title", OuroPaint.Hex(paint.Words)),
             ("description", OuroPaint.Hex(paint.Description)),
             ("descriptionShown", description.Visibility == Visibility.Visible),
+            ("quiet", OuroPaint.Hex(paint.Quiet)),
             ("surface", OuroPaint.Hex(paint.Surface)),
             ("edge", OuroPaint.Hex(paint.Edge)),
             ("edgeShown", paint.Edge != 0),
+            ("hairline", OuroPaint.Hex(paint.Line)),
             ("badge", !banner),
             ("badgeText", OuroPaint.Hex(badgePaint.Label)),
             ("badgeFill", OuroPaint.Hex(badgePaint.Behind(paint.Surface))),
