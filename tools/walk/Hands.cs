@@ -1,4 +1,5 @@
-// A person's hands: real key presses and mouse clicks through SendInput, which reach whatever window is in front, as a keyboard's and a mouse's do.
+// A person's hands: real key presses and mouse clicks through SendInput, which reach whatever window is in front, as a keyboard's and a mouse's do, and a
+// finger through Windows' touch injection, which reaches the window under it.
 using System.Runtime.InteropServices;
 
 namespace OuroShop.Walk;
@@ -67,6 +68,71 @@ internal static class Hands
         Send([new Input { Type = 0, Of = new Either { Mouse = new Mouse { Flags = 2 } } }]);
         Thread.Sleep(40);
         Send([new Input { Type = 0, Of = new Either { Mouse = new Mouse { Flags = 4 } } }]);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Area { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Pointer
+    {
+        public uint Type, Id, Frame, Flags;
+        public nint Device, Target;
+        public Point Pixel, Himetric, RawPixel, RawHimetric;
+        public uint Time, History;
+        public int Data;
+        public uint KeyStates;
+        public ulong Counter;
+        public uint Change;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Finger
+    {
+        public Pointer At;
+        public uint Flags, Mask;
+        public Area Contact, RawContact;
+        public uint Orientation, Pressure;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool InitializeTouchInjection(uint fingers, uint feedback);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool InjectTouchInput(uint count, Finger[] fingers);
+
+    private const uint InRange = 2, InContact = 4, FingerDown = 0x10000, FingerMoved = 0x20000, FingerUp = 0x40000, Canceled = 0x8000;
+    private static bool touching;
+
+    /// <summary>
+    /// Puts a finger down at the first point, takes it through the others, one every <paramref name="frame"/> ms, and holds it at the last for
+    /// <paramref name="hold"/> ms before it lifts, so a hold of zero is a flick. With <paramref name="taken"/> Windows cancels the touch in place of the lift.
+    /// </summary>
+    public static void Touch(IReadOnlyList<(int X, int Y)> path, int hold, int frame = 10, bool taken = false)
+    {
+        // 3 is TOUCH_FEEDBACK_NONE: Windows draws no ring under the finger, so a screenshot shows the app alone.
+        if (!touching && !InitializeTouchInjection(1, 3)) throw new InvalidOperationException($"Windows refused touch injection, error {Marshal.GetLastWin32Error()}");
+        touching = true;
+        Inject(path[0], FingerDown | InRange | InContact);
+        foreach (var at in path.Skip(1))
+        {
+            Thread.Sleep(frame);
+            Inject(at, FingerMoved | InRange | InContact);
+        }
+        // Windows lifts an injected finger it hears nothing from, so a held one keeps saying where it is.
+        for (var held = 0; held < hold; held += frame)
+        {
+            Thread.Sleep(frame);
+            Inject(path[^1], FingerMoved | InRange | InContact);
+        }
+        Inject(path[^1], taken ? FingerUp | Canceled : FingerUp);
+    }
+
+    private static void Inject((int X, int Y) at, uint flags)
+    {
+        var around = new Area { Left = at.X - 2, Top = at.Y - 2, Right = at.X + 2, Bottom = at.Y + 2 };
+        var finger = new Finger { At = new Pointer { Type = 2, Flags = flags, Pixel = new Point { X = at.X, Y = at.Y } }, Mask = 7, Contact = around, Orientation = 90, Pressure = 32000 };
+        if (!InjectTouchInput(1, [finger])) throw new InvalidOperationException($"Windows refused a touch at {at.X},{at.Y}, error {Marshal.GetLastWin32Error()}");
     }
 
     private static Input Key((ushort Key, bool Extended) key, uint flags) =>

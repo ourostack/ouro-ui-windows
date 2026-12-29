@@ -224,16 +224,33 @@ internal sealed class SpecCases
             s.ActionInvoked += (_, action) => Hear($"swipe-actions.{id}", $"action {action}");
             return s;
         }
+        // Row content as wide as the row that says when it was pressed, which a swipe across it must not do.
+        OuroButton Pressed(string id)
+        {
+            var b = Slot("content", "Lunch plans");
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            b.Click += (_, _) => Hear($"swipe-actions.{id}", "pressed");
+            return b;
+        }
         Case("swipe-actions", "trailing-delete", Swipe("trailing-delete", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Content = Slot("content", "Lunch plans") }));
         Case("swipe-actions", "named-actions-button", Swipe("named-actions-button", new() { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Slot("content", "Lunch plans") }));
-        var gone = new StackPanel();
-        foreach (var name in new[] { "Lentil soup", "Pea risotto", "Plum tart" })
+        // The two actions are wider than 60% of the row, so it rests open past where a release runs the first.
+        Extra("swipe-actions", "narrow", Swipe("narrow", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Width = 260, HorizontalAlignment = HorizontalAlignment.Left, Content = Pressed("narrow") }));
+        // Three actions wider than the row, which keeps part of itself in view.
+        Extra("swipe-actions", "crowded", Swipe("crowded", new() { Label = "Lunch plans", Trailing = "Delete, Archive, Remind me later", Tone = OuroTone.Destructive, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Content = Pressed("crowded") }));
+        Extra("swipe-actions", "right-to-left", Swipe("right-to-left", new() { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, FlowDirection = FlowDirection.RightToLeft, Content = Slot("content", "Lunch plans") }));
+        // One set of rows for the keyboard to remove from, and one for a finger.
+        foreach (var (id, names) in new[] { ("removed", new[] { "Lentil soup", "Pea risotto", "Plum tart" }), ("swiped-away", new[] { "Bean stew", "Corn bread", "Date cake" }) })
         {
-            var row = Swipe("removed", new() { Label = name, Trailing = "Delete", Tone = OuroTone.Destructive, Content = Text(name) });
-            row.ActionInvoked += (_, _) => gone.Children.Remove(row);
-            gone.Children.Add(row);
+            var gone = new StackPanel();
+            foreach (var name in names)
+            {
+                var row = Swipe(id, new() { Label = name, Trailing = "Delete", Tone = OuroTone.Destructive, Content = Text(name) });
+                row.ActionInvoked += (_, _) => gone.Children.Remove(row);
+                gone.Children.Add(row);
+            }
+            Extra("swipe-actions", id, gone);
         }
-        Extra("swipe-actions", "removed", gone);
         OuroReorderableRow Step(string name) => new(name, name, Text(name));
         OuroReorderable Order(string id, OuroReorderable r)
         {
