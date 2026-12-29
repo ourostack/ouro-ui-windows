@@ -306,7 +306,7 @@ const checks: Record<string, (kind: string) => Result> = {
     const runs = done(kind, (s) => Boolean(s.closes));
     const missing = scope === undefined ? CLOSES[kind]!.filter((w) => !runs.some((x) => x.s.closes!.includes(w))) : [];
     return all([...runs.map(({ s, on, r }) => ({ ok: r?.ok === true, why: r ? failedAt(r) : `${on}, closed by ${s.closes!.join(", ")}, wasn't run` })), ...missing.map((w) => ({ ok: false, why: `nothing closes it by ${w}` }))],
-      `${kind} runs that opened it from the keyboard and closed it (${CLOSES[kind]!.join(", ")}) with focus back where it belongs`);
+      `${kind} runs that opened it and closed it (${CLOSES[kind]!.join(", ")}) with focus back where it belongs`);
   },
   "keyboard.operable": (kind) => {
     const spec = specs.find((s: any) => s.name === kind);
