@@ -142,7 +142,9 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
   "message-list": ({ e, r, page }) => {
     const items = page.filter((x) => x.controlType === "ControlType.ListItem" && inside(x.rect, e.rect));
     const realized = Number(r.realized);
-    return e.controlType === "ControlType.List" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) &&
+    // The rows sit in a ListView of their own, which has to stay a Pane, or a screen reader hears a list in a list.
+    const lists = page.filter((x) => x.controlType === "ControlType.List" && inside(x.rect, e.rect));
+    return e.controlType === "ControlType.List" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) && lists.length === 1 &&
       (Number(r.messages) < 100 ? items.length === Number(r.messages) && realized <= items.length : items.length > 0 && realized < 100) &&
       (r.hasOlder === "true" ? Boolean(named(page, e, r.olderName)) : true);
   },
