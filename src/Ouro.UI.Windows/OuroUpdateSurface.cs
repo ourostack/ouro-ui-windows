@@ -434,6 +434,7 @@ public sealed partial class OuroUpdateSurface : UserControl
             : OuroUpdateBannerPlace.Under;
         var beside = place != OuroUpdateBannerPlace.Under;
         var together = place == OuroUpdateBannerPlace.AllBeside && description.Visibility == Visibility.Visible;
+        header.VerticalAlignment = beside ? VerticalAlignment.Center : VerticalAlignment.Stretch;
         body.ColumnDefinitions[0].Width = together ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
 
         // Only shown parts take a row: a grid spaces its empty rows too.
@@ -484,8 +485,9 @@ public sealed partial class OuroUpdateSurface : UserControl
             && (shown.Length == 0 || Grid.GetColumn(actions) == 0)
             && (shown.Length < 2 || actions.Orientation == Orientation.Vertical);
         // As laid out, before anything around them cuts them off; UI Automation's rectangles are what is left after.
-        var spans = shown.Select(b => (Left: b.TransformToVisual(actions).TransformPoint(default).X, b.ActualWidth)).ToArray();
-        var wide = spans.Length == 0 ? 0 : spans.Max(s => s.Left + s.ActualWidth) - spans.Min(s => s.Left);
+        var spans = shown.Select(b => (At: b.TransformToVisual(actions).TransformPoint(default), b.ActualWidth, b.ActualHeight)).ToArray();
+        var wide = spans.Length == 0 ? 0 : spans.Max(s => s.At.X + s.ActualWidth) - spans.Min(s => s.At.X);
+        var tall = spans.Length == 0 ? 0 : spans.Max(s => s.At.Y + s.ActualHeight) - spans.Min(s => s.At.Y);
         OuroUI.Report(this, barShown ? "Busy" : "", "update-surface",
             ("announce", "polite"),
             ("notified", notified),
@@ -513,6 +515,7 @@ public sealed partial class OuroUpdateSurface : UserControl
             ("trimmed", texts.Any(t => t.IsTextTrimmed)),
             ("stacked", stacked),
             ("buttonsWide", Math.Round(wide)),
+            ("buttonsTall", Math.Round(tall)),
             ("room", Math.Round(Math.Min(ActualWidth, frame.MaxWidth) - frame.Padding.Left - frame.Padding.Right)),
             ("accessory", false));
     }

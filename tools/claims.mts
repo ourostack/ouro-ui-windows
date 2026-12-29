@@ -79,9 +79,17 @@ const buttonsIn = (page: any[], panel: any) => page.filter((b) => b.controlType 
 /** An update surface's buttons fit in the room its presentation gives them, and all of what it laid out is on screen: a button cut off shows less. */
 const buttonsFit = (x: { e: any; r: Record<string, string>; dpi: number; page: any[] }) => {
   const bs = buttonsIn(x.page, x.e), names = (x.r.buttonNames ?? "").split("|").filter(Boolean);
-  const wide = bs.length ? (Math.max(...bs.map((b) => b.rect.x + b.rect.width)) - Math.min(...bs.map((b) => b.rect.x))) / x.dpi : 0;
-  const laid = Number(x.r.buttonsWide), room = Number(x.r.room);
-  return { ok: bs.length === names.length && bs.every((b) => b.rect.height / x.dpi >= 44) && room > 0 && laid <= room + 1 && Math.abs(wide - laid) <= 2, why: `${key(x)}: ${bs.length} of ${names.length} buttons, ${laid} epx laid out in ${room}, ${wide.toFixed(0)} on screen, heights ${bs.map((b) => (b.rect.height / x.dpi).toFixed(0)).join(", ")}` };
+  const span = (at: "x" | "y", size: "width" | "height") => bs.length ? (Math.max(...bs.map((b) => b.rect[at] + b.rect[size])) - Math.min(...bs.map((b) => b.rect[at]))) / x.dpi : 0;
+  const wide = span("x", "width"), tall = span("y", "height"), laidWide = Number(x.r.buttonsWide), laidTall = Number(x.r.buttonsTall), room = Number(x.r.room);
+  return { ok: bs.length === names.length && room > 0 && laidWide <= room + 1 && Math.abs(wide - laidWide) <= 2 && Math.abs(tall - laidTall) <= 2, why: `${key(x)}: ${bs.length} of ${names.length} buttons, laid out ${laidWide}x${laidTall} epx in ${room}, on screen ${wide.toFixed(0)}x${tall.toFixed(0)}` };
+};
+/** A banner with its button beside its words reads as one line: each text's middle is the button's. */
+const bannerLevel = (x: { e: any; r: Record<string, string>; dpi: number; page: any[] }) => {
+  const [button] = buttonsIn(x.page, x.e);
+  if (x.r.badge !== "false" || x.r.stacked !== "false" || !button) return [];
+  const middle = (b: any) => (b.rect.y + b.rect.height / 2) / x.dpi;
+  const texts = x.page.filter((t) => t.controlType === "ControlType.Text" && inside(t.rect, x.e.rect) && !inside(t.rect, button.rect));
+  return [{ ok: texts.length > 0 && texts.every((t) => Math.abs(middle(t) - middle(button)) <= 2), why: `${key(x)}: button's middle at ${middle(button).toFixed(0)}, ${texts.map((t) => `"${t.name}" at ${middle(t).toFixed(0)}`).join(", ")}` }];
 };
 const named = (page: any[], panel: any, name: string | undefined) => buttonsIn(page, panel).find((b) => b.name === name);
 /** The panel's title is a level 2 heading and, when it has a description, its words are a text inside it. */
@@ -381,10 +389,10 @@ const checks: Record<string, (kind: string) => Result> = {
   "name.spoken": (kind) => all(of("light", kind).map((x) => ({ ok: spoken[kind]!(x), why: `${key(x)}: ${x.e.controlType} "${x.e.name}" focusable ${x.e.isKeyboardFocusable} help "${x.e.helpText ?? ""}"` })), `${kind}s named and typed as the spec says`),
   "dismiss.reachable": (kind) => all(of("light", kind).map((x) => { const b = named(x.page, x.e, x.r.close); return { ok: Boolean(b) && b.isKeyboardFocusable, why: `${key(x)}: close "${x.r.close}" ${b ? `found, focusable ${b.isKeyboardFocusable}` : "not found inside it"}` }; }), `${kind}s with a named Close button a screen reader reaches`),
   "target.touch": (kind) => kind === "update-surface"
-    ? all((["light", "text225"] as const).flatMap((s) => of(s, kind).map(buttonsFit)).concat(of("light", kind).flatMap((x) => {
+    ? all((["light", "text225"] as const).flatMap((s) => of(s, kind).map(buttonsFit)).concat(of("light", kind).flatMap(bannerLevel), of("light", kind).flatMap((x) => {
       const bs = buttonsIn(x.page, x.e);
       return bs.length === 0 ? [{ ok: true, why: `${key(x)} has no buttons` }] : bs.map((b) => ({ ok: b.rect.width / x.dpi >= 44 && b.rect.height / x.dpi >= 44, why: `${key(x)} "${b.name}" ${(b.rect.width / x.dpi).toFixed(0)}x${(b.rect.height / x.dpi).toFixed(0)} epx` }));
-    })), `${kind} button checks: at least 44x44 epx, and none past the surface's own width`)
+    })), `${kind} button checks: at least 44x44 epx, whole, and level with a banner's words`)
     : PANELS.includes(kind)
       ? all(of("light", kind).flatMap((x) => { const bs = buttonsIn(x.page, x.e); return bs.length === 0 ? [{ ok: kind === "message-list", why: `${key(x)} has no buttons` }] : bs.map((b) => ({ ok: b.rect.width / x.dpi >= 44 && b.rect.height / x.dpi >= 44, why: `${key(x)} "${b.name}" ${(b.rect.width / x.dpi).toFixed(0)}x${(b.rect.height / x.dpi).toFixed(0)} epx` })); }), `${kind} buttons at least 44x44 epx`)
       : all(of("light", kind).map((x) => !x.e.rect ? { ok: false, why: `${key(x)} not on screen` } : ({ ok: x.e.rect.width / x.dpi >= 44 && x.e.rect.height / x.dpi >= 44, why: `${key(x)} ${(x.e.rect.width / x.dpi).toFixed(0)}x${(x.e.rect.height / x.dpi).toFixed(0)} epx` })), `${kind}s at least 44x44 epx`),
