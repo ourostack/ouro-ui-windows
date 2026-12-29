@@ -323,7 +323,8 @@ public sealed partial class OuroUpdateSurface : UserControl
         frame.Background = OuroUI.Brush(banner ? paint.Surface : 0);
         frame.BorderBrush = OuroUI.Brush(paint.Edge != 0 ? paint.Edge : paint.Line);
         frame.BorderThickness = new Thickness(banner ? 1 : 0);
-        frame.CornerRadius = new CornerRadius(OuroUI.Theme.Radius);
+        // Rounded corners cut off what is in them, and without a banner's padding that is the badge.
+        frame.CornerRadius = new CornerRadius(banner ? OuroUI.Theme.Radius : 0);
         frame.Padding = banner ? new Thickness(BannerPaddingX, BannerPaddingY, BannerPaddingX, BannerPaddingY)
             : new Thickness(window ? WindowPadding : 0);
         frame.MaxWidth = window ? WindowMaxWidth : double.PositiveInfinity;
