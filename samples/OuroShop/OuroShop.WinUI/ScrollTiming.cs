@@ -12,7 +12,7 @@ namespace OuroShop;
 
 internal static class ScrollTiming
 {
-    private const int Settle = 60, Frames = 600, After = 30;
+    private const int Settle = 60, Frames = 600, After = 30, Seconds = 90;
 
     public static Window Start(string path)
     {
@@ -25,14 +25,22 @@ internal static class ScrollTiming
         var frame = 0;
         var most = 0;
         double loadCall = 0, newCall = 0, from = 0, to = 0;
+        var wall = Stopwatch.StartNew();
+        double settled = 0, scrolled = 0;
+        // Off the UI thread, so a stuck one is reported too.
+        var late = new Timer(_ =>
+        {
+            File.WriteAllText(path + ".late.json", JsonSerializer.Serialize(new { afterSeconds = Seconds, frame, framesTimed = work.Count, of = Frames + After * 2, settledAtSeconds = settled, scrolledAtSeconds = scrolled, mostRowsRealized = most }));
+            Environment.Exit(2);
+        }, null, Seconds * 1000, Timeout.Infinite);
         CompositionTarget.Rendering += (_, _) =>
         {
             clock.Restart();
             if (Find<ScrollViewer>(list) is not { } scroller || Find<ItemsStackPanel>(list) is not { } panel) return;
             frame++;
-            if (frame == Settle) from = scroller.VerticalOffset / 2;
+            if (frame == Settle) (from, settled) = (scroller.VerticalOffset / 2, wall.Elapsed.TotalSeconds);
             if (frame >= Settle && frame < Settle + Frames) scroller.ChangeView(null, from + (frame - Settle) * 60, null, true);
-            if (frame == Settle + Frames) to = scroller.VerticalOffset;
+            if (frame == Settle + Frames) (to, scrolled) = (scroller.VerticalOffset, wall.Elapsed.TotalSeconds);
             if (frame == Settle + Frames)
             {
                 var older = string.Join("; ", Enumerable.Range(1, 100).Select(i => $"older{i}: Guest | 8:00 | Earlier {i}."));
@@ -54,9 +62,11 @@ internal static class ScrollTiming
             work.Add(clock.Elapsed.TotalMilliseconds);
             reported.Add(e.FrameDuration.TotalMilliseconds);
             if (work.Count != Frames + After * 2) return;
+            late.Dispose();
             File.WriteAllText(path, JsonSerializer.Serialize(new
             {
                 messages = 2000,
+                scrollSeconds = Math.Round(scrolled - settled, 1),
                 mostRowsRealized = most,
                 scrolledPixels = Math.Round(to - from),
                 scroll = Sum(work.Take(Frames)),
