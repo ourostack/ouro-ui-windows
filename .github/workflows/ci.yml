@@ -193,6 +193,14 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $size = { param($d) [math]::Round(((Get-ChildItem -Recurse $d | Measure-Object Length -Sum).Sum / 1MB), 1) }
           [ordered]@{ buildSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1); appOutputMB = (& $size out/app); mcpOutputMB = (& $size out/mcp) } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:EV\build.json"; Get-Content "$env:EV\build.json"
+      - name: UI Automation is loaded as soon as an app uses the kit
+        # Without it, some windows opened with nothing for a screen reader or an agent to read (#158).
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet publish tools/startup -c Release -o out/startup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          out\startup\OuroStartupCheck.exe
+          exit $LASTEXITCODE
       - name: Package, sign and install the MSIX
         run: |
           & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix
