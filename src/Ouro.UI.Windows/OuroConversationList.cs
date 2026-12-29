@@ -1,6 +1,6 @@
 // Core's ConversationList (vendor/core/components/conversation-list.spec.json): a long list of conversations that builds only the rows in view. It is a WinUI
 // ListView, virtualised by its ItemsStackPanel, whose items are rows of data: a row's content is built when the ListView asks for its container. Each row is a
-// ListItem with the SelectionItem pattern, the open one selected, named by its title, unread label, time and preview; each has a more button. The list is one tab
+// ListItem with the SelectionItem pattern, the open one selected, named by its title, unread label, time and preview; each has a more button once the app gives a menu. The list is one tab
 // stop that lands on the open row; the arrows, Home and End move between rows without opening one, Enter or Space opens one, Right reaches a row's more button and
 // Left or Escape comes back. Shift+F10 or the Menu key opens a row's menu, and closing it puts focus on the row or on what took its place. A heading row opens and
 // closes its section.
@@ -90,6 +90,8 @@ public sealed partial class OuroConversationList : Control
     private OuroConversationDensity density;
     private bool quiet, pending;
     private FlyoutBase? opened;
+    private Func<string, FlyoutBase?>? rowMenu;
+    private EventHandler<string>? moreRequested;
     private int tries;
 
     public OuroConversationList()
@@ -147,13 +149,22 @@ public sealed partial class OuroConversationList : Control
     public event EventHandler<OuroSectionOpenEventArgs>? SectionOpenChanged;
 
     /// <summary>Raised when a person asks for a conversation's menu, with its more button, a right click, Shift+F10 or the Menu key; carries the conversation's id.</summary>
-    public event EventHandler<string>? MoreRequested;
+    public event EventHandler<string>? MoreRequested
+    {
+        add { var had = HasMenu; moreRequested += value; if (HasMenu != had) Rebuild(); }
+        remove { var had = HasMenu; moreRequested -= value; if (HasMenu != had) Rebuild(); }
+    }
 
     /// <summary>
     /// Gives the menu for a conversation by its id, or null for none. The list opens it by the row and, when it closes, puts focus back on the
     /// row, or on the row that took its place when a menu entry took it away. An app that shows its own in <see cref="MoreRequested"/> does that itself.
+    /// With neither of them, rows have no more button.
     /// </summary>
-    public Func<string, FlyoutBase?>? RowMenu { get; set; }
+    public Func<string, FlyoutBase?>? RowMenu
+    {
+        get => rowMenu;
+        set { var had = HasMenu; rowMenu = value; if (HasMenu != had) Rebuild(); }
+    }
 
     /// <summary>What the list is, such as "Conversations". It names the list.</summary>
     public string Label
@@ -209,6 +220,8 @@ public sealed partial class OuroConversationList : Control
         set { rows = value; Rebuild(); }
     }
 
+    private bool HasMenu => rowMenu is not null || moreRequested is not null;
+
     internal bool ShowsEmpty => !rows.Any(r => !r.IsSection);
 
     internal string SpokenName => ShowsEmpty ? OuroListRules.EmptyText(empty) : label;
@@ -247,8 +260,8 @@ public sealed partial class OuroConversationList : Control
 
     private void Menu(OuroConversationRow row, global::Windows.Foundation.Point? at)
     {
-        MoreRequested?.Invoke(this, row.Id);
-        if (RowMenu?.Invoke(row.Id) is not { } menu || list.ContainerFromItem(row) is not ListViewItem item) return;
+        moreRequested?.Invoke(this, row.Id);
+        if (rowMenu?.Invoke(row.Id) is not { } menu || list.ContainerFromItem(row) is not ListViewItem item) return;
         opened = menu;
         var place = shown.IndexOf(row);
         void Closed(object? sender, object e)
@@ -381,7 +394,7 @@ public sealed partial class OuroConversationList : Control
     {
         var p = OuroUI.SurfacePaint(this);
         item.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        item.Padding = new Thickness(12, 0, 4, 0);
+        item.Padding = new Thickness(12, 0, row.IsSection || HasMenu ? 4 : 12, 0);
         item.MinHeight = row.IsSection ? RowMinHeight : density == OuroConversationDensity.Compact ? RowHeightCompact : RowHeightComfortable;
         Speak(item, row);
         if (item.ContentTemplateRoot is not Grid grid) return;
@@ -401,10 +414,10 @@ public sealed partial class OuroConversationList : Control
             return;
         }
         var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 8, 0, 8) };
-        var top = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
+        var top = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
         if (row.Unread)
         {
-            var dot = new Ellipse { Width = UnreadDot, Height = UnreadDot, Fill = OuroUI.Brush(OuroUI.Paint(this, OuroTone.Primary, OuroVariant.Solid).Fill), VerticalAlignment = VerticalAlignment.Center };
+            var dot = new Ellipse { Width = UnreadDot, Height = UnreadDot, Fill = OuroUI.Brush(OuroUI.Paint(this, OuroTone.Primary, OuroVariant.Solid).Fill), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
             top.Children.Add(dot);
         }
@@ -412,12 +425,14 @@ public sealed partial class OuroConversationList : Control
         title.Tag = "title";
         Grid.SetColumn(title, 1);
         var time = Words(row.Time, p.Muted, wrap: false);
+        time.Margin = new Thickness(8, 0, 0, 0);
         Grid.SetColumn(time, 2);
         top.Children.Add(title);
         top.Children.Add(time);
         lines.Children.Add(top);
         if (density == OuroConversationDensity.Comfortable && row.Preview.Length > 0) lines.Children.Add(Words(row.Preview, p.Muted, wrap: false));
         grid.Children.Add(lines);
+        if (!HasMenu) return;
         var more = More(OuroListRules.MoreName(row.Title, moreLabel));
         more.Foreground = OuroUI.Brush(p.Muted);
         foreach (var key in new[] { "ButtonBackground", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" }) more.Resources[key] = OuroUI.Brush(0);
@@ -494,7 +509,7 @@ public sealed partial class OuroConversationList : Control
             ("label", label), ("title", OuroPaint.Hex(p.Text)), ("muted", OuroPaint.Hex(p.Muted)), ("dot", OuroPaint.Hex(dot)), ("behind", OuroPaint.Hex(p.Behind)),
             ("showsEmpty", showsEmpty), ("rows", conversations.Count), ("unread", conversations.Count(r => r.Unread)), ("selected", selectedId),
             ("rowNames", string.Join("|", conversations.Select(r => OuroListRules.ConversationName(r.Title, r.Unread, unreadLabel, r.Time, r.Preview, r.Id == selectedId)))),
-            ("moreNames", string.Join("|", conversations.Select(r => OuroListRules.MoreName(r.Title, moreLabel)))),
+            ("moreNames", string.Join("|", conversations.Where(_ => HasMenu).Select(r => OuroListRules.MoreName(r.Title, moreLabel)))),
             ("trimmed", title?.IsTextTrimmed ?? false), ("textHeight", Math.Round(Math.Max(0, (title?.ActualHeight ?? 0) - (showsEmpty ? 2 * EmptyPadding : 0)))));
         if (!showsEmpty && (title is null || title.ActualHeight == 0) && tries++ < 20) Later();
     }
