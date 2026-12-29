@@ -2,7 +2,6 @@
 // and the words of the spec it shows, then its steps. tools/claims.mts judges the record this writes.
 //   focus X      start here (through UI Automation)          keys K K     press these keys, one after another
 //   type T       type this text                              click X      press the mouse on X, or on "outside", the page's empty edge
-//   hit X        verify X's clickable point                  clickhit X   click X at its verified clickable point
 //   reveal       bring this case into the page's viewport
 //   at X         keyboard focus is on X                      state X = S  X reports S, such as "toggle On" or "selected"
 //   rememberbounds K X   remember X's screen bounds as K     samebounds K P   X has not moved by more than P pixels
@@ -11,20 +10,16 @@
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
 //   says W       a screen reader was told W since the last keys
 // X is Role|Name, Role|Start of a name*, *|Name for any role, or #automationId. {case} is the scenario's component.case.
-using System.Diagnostics;
 using System.Text.Json;
-using System.Windows;
 using System.Windows.Automation;
-using Com = Interop.UIAutomationClient;
 
 namespace OuroShop.Walk;
 
 internal sealed class Keys(string app)
 {
     private Shop shop = Open(app);
-    private readonly Com.CUIAutomation8 automation = new();
     private int before;
-    private readonly Dictionary<string, (string Target, double X, double Y, double Width, double Height)> bounds = [];
+    private readonly Dictionary<string, (string Target, System.Windows.Rect At)> bounds = [];
 
     private static Shop Open(string app)
     {
@@ -85,54 +80,21 @@ internal sealed class Keys(string app)
         shop.Hush();
     }
 
-    private static bool Usable(AutomationElement element)
+    /// <summary>How far the remembered element's bounds have moved, or why they can't be read.</summary>
+    private (double Moved, string Got) Moved(string key, string scope)
     {
-        var current = element.Current;
-        var rect = current.BoundingRectangle;
-        return Bounds.Usable(rect.X, rect.Y, rect.Width, rect.Height, current.IsOffscreen);
+        var (target, was) = bounds[key];
+        if (shop.Find(target, scope) is not { } element) return (double.NaN, $"{target} is not there");
+        var now = element.Current.BoundingRectangle;
+        if (!Usable(element)) return (double.NaN, $"{target} is there but not in view: {now}");
+        var moved = new[] { now.X - was.X, now.Y - was.Y, now.Width - was.Width, now.Height - was.Height }.Max(d => Math.Abs(d));
+        return (moved, $"{moved:0.##} px, from {was} to {now}");
     }
 
-    private Point? HitPoint(AutomationElement target, out string detail)
+    private static bool Usable(AutomationElement element)
     {
-        var current = target.Current;
-        var rect = current.BoundingRectangle;
-        var usable = Bounds.Usable(rect.X, rect.Y, rect.Width, rect.Height, current.IsOffscreen);
-        var hasPoint = target.TryGetClickablePoint(out var point);
-        detail = $"rect {rect.X:0.##},{rect.Y:0.##} {rect.Width:0.##}x{rect.Height:0.##}; offscreen {current.IsOffscreen}; usable {usable}; point " +
-            (hasPoint ? $"{point.X:0.##},{point.Y:0.##}" : "unavailable");
-        if (!hasPoint && usable)
-        {
-            point = new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
-            detail += $"; center {point.X:0.##},{point.Y:0.##}";
-            hasPoint = true;
-        }
-        if (!hasPoint || !double.IsFinite(point.X) || !double.IsFinite(point.Y) ||
-            point.X < int.MinValue || point.X > int.MaxValue || point.Y < int.MinValue || point.Y > int.MaxValue)
-        {
-            detail += "; hit unavailable";
-            return null;
-        }
-        point = new Point((int)point.X, (int)point.Y);
-        var managedHit = AutomationElement.FromPoint(point);
-        if (managedHit is not null)
-            detail += $"; managed hit {Shop.Role(managedHit)}|{managedHit.Current.Name}; class {managedHit.Current.ClassName}";
-        var hit = automation.ElementFromPoint(new Com.tagPOINT { x = (int)point.X, y = (int)point.Y });
-        if (hit is null) detail += "; hit unavailable";
-        else
-        {
-            var hitRect = hit.CurrentBoundingRectangle;
-            detail += $"; COM hit {hit.CurrentName}; class {hit.CurrentClassName}; id {hit.CurrentAutomationId}; " +
-                $"rect {hitRect.left},{hitRect.top} {hitRect.right - hitRect.left}x{hitRect.bottom - hitRect.top}";
-        }
-        var targetId = Shop.Id(target);
-        for (var ancestor = hit; ancestor is not null; ancestor = automation.RawViewWalker.GetParentElement(ancestor))
-            if (string.Join(".", ancestor.GetRuntimeId()) == targetId)
-            {
-                detail += "; in target subtree";
-                return usable ? point : null;
-            }
-        detail += "; outside target subtree";
-        return null;
+        var at = element.Current.BoundingRectangle;
+        return !element.Current.IsOffscreen && !at.IsEmpty && at.Width > 0 && at.Height > 0;
     }
 
     private bool Do(string step, string at, out string got)
@@ -179,99 +141,32 @@ internal sealed class Keys(string app)
                 }
                 Thread.Sleep(150);
                 return true;
-            case "hit":
-            {
-                var target = Wait.For(() => shop.Find(what, scope), wait);
-                if (target is null) { got = $"no {what}"; return false; }
-                var point = HitPoint(target, out got);
-                return point is not null;
-            }
-            case "clickhit":
-            {
-                Mark();
-                var target = Wait.For(() => shop.Find(what, scope), wait) ?? throw new InvalidOperationException($"no {what}");
-                var point = HitPoint(target, out got);
-                if (point is null) return false;
-                Hands.Click((int)point.Value.X, (int)point.Value.Y);
-                Thread.Sleep(150);
-                return true;
-            }
             case "rememberbounds":
             {
                 var cut = what.IndexOf(' ');
-                var key = what[..cut];
                 var target = what[(cut + 1)..];
                 var element = Wait.For(() => shop.Find(target, scope) is { } found && Usable(found) ? found : null, wait)
-                    ?? throw new InvalidOperationException($"no visible finite nonempty bounds for {target}");
-                var rect = element.Current.BoundingRectangle;
-                bounds[key] = (target, rect.X, rect.Y, rect.Width, rect.Height);
-                got = $"{rect.X:0.##},{rect.Y:0.##} {rect.Width:0.##}x{rect.Height:0.##}";
+                    ?? throw new InvalidOperationException($"no {target} in view");
+                bounds[what[..cut]] = (target, element.Current.BoundingRectangle);
+                got = $"{element.Current.BoundingRectangle}";
                 return true;
             }
             case "samebounds":
-            {
-                var cut = what.LastIndexOf(' ');
-                var key = what[..cut];
-                var tolerance = double.Parse(what[(cut + 1)..], System.Globalization.CultureInfo.InvariantCulture);
-                var movement = double.NaN;
-                var stableSince = Stopwatch.StartNew();
-                var stable = false;
-                var stayed = Wait.For(() =>
-                {
-                    var anchor = bounds[key];
-                    var element = shop.Find(anchor.Target, scope);
-                    if (element is null || !Usable(element))
-                    {
-                        stable = false;
-                        movement = double.NaN;
-                        return null;
-                    }
-                    var rect = element.Current.BoundingRectangle;
-                    movement = new[]
-                    {
-                        Math.Abs(rect.X - anchor.X), Math.Abs(rect.Y - anchor.Y),
-                        Math.Abs(rect.Width - anchor.Width), Math.Abs(rect.Height - anchor.Height),
-                    }.Max();
-                    if (!double.IsFinite(movement) || movement > tolerance)
-                    {
-                        stable = false;
-                        return null;
-                    }
-                    if (!stable)
-                    {
-                        stable = true;
-                        stableSince.Restart();
-                    }
-                    return stableSince.ElapsedMilliseconds >= 250 ? element : null;
-                }, wait);
-                got = double.IsNaN(movement) ? "anchor not found" : $"{movement:0.##} px";
-                return stayed is not null;
-            }
             case "movedbounds":
             {
                 var cut = what.LastIndexOf(' ');
-                var key = what[..cut];
-                var tolerance = double.Parse(what[(cut + 1)..], System.Globalization.CultureInfo.InvariantCulture);
-                var movement = double.NaN;
-                var moved = Wait.For(() =>
+                var pixels = double.Parse(what[(cut + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+                var last = "";
+                var held = 0;
+                // A place that is only passed through is not kept, so it has to hold for a few looks.
+                var ok = Wait.For(() =>
                 {
-                    var anchor = bounds[key];
-                    var element = shop.Find(anchor.Target, scope);
-                    if (element is null || !Usable(element))
-                    {
-                        movement = double.NaN;
-                        return null;
-                    }
-                    var rect = element.Current.BoundingRectangle;
-                    movement = new[]
-                    {
-                        Math.Abs(rect.X - anchor.X), Math.Abs(rect.Y - anchor.Y),
-                        Math.Abs(rect.Width - anchor.Width), Math.Abs(rect.Height - anchor.Height),
-                    }.Max();
-                    return double.IsFinite(movement) && movement > tolerance ? element : null;
+                    (var moved, last) = Moved(what[..cut], scope);
+                    held = (verb == "samebounds" ? moved <= pixels : moved > pixels) ? held + 1 : 0;
+                    return held >= 5 ? last : null;
                 }, wait);
-                got = double.IsNaN(movement) ? "anchor not found" : $"{movement:0.##} px";
-                return moved is not null;
+                got = last;
+                return ok is not null;
             }
             case "at":
             {

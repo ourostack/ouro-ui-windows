@@ -201,6 +201,17 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           out\startup\OuroStartupCheck.exe
           exit $LASTEXITCODE
+      - name: How much of each frame a long conversation takes
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $out = "$env:EV\long-chat-frames.json"
+          $app = Start-Process -FilePath out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $out -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Host "::error::The long conversation didn't finish scrolling in 2 minutes"; exit 1 }
+          if (-not (Test-Path $out)) { Write-Host "::error::Ouro Shop left without writing $out"; Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue; exit 1 }
+          $t = Get-Content -Raw $out | ConvertFrom-Json
+          $t | Select-Object -ExcludeProperty framesMs | ConvertTo-Json -Depth 4
+          if ($t.mostRowsRealized -ge 100) { Write-Host "::error::$($t.mostRowsRealized) of $($t.messages) rows were realized, not only those near the view"; exit 1 }
+          if ($t.scroll.p95Ms -ge 8.33) { Write-Host "::error::Scrolling took $($t.scroll.p95Ms) ms of the UI thread at p95, over 120 Hz's 8.33 ms"; exit 1 }
       - name: Package, sign and install the MSIX
         run: |
           & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix

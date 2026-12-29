@@ -123,11 +123,7 @@ internal sealed class Shop : IDisposable
     /// </summary>
     public AutomationElement? Find(string what, string scope)
     {
-        if (what.StartsWith('#'))
-        {
-            if (InPage(scope) is { } scoped && ById(scoped, what[1..]) is { } match) return match;
-            return InPage(what[1..]);
-        }
+        if (what.StartsWith('#')) return InPage(what[1..]);
         if (InPage(scope) is { } at && Within(at, what) is { } here) return here;
         var read = false;
         foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, Mine))

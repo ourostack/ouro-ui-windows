@@ -19,7 +19,7 @@ namespace Ouro.UI.Windows;
 /// <summary>A conversation of <see cref="OuroMessage"/>s that opens at the newest. Use <see cref="OuroMessage"/> alone for a single note.</summary>
 public sealed partial class OuroMessageList : Control
 {
-    private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = false, IsTabStop = false };
+    private readonly Rows list = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = false, IsTabStop = false, ItemContainerTransitions = new() };
     private readonly ObservableCollection<OuroListMessage> rows = [];
     private readonly HashSet<ListViewItem> realized = [];
     private readonly OuroButton older = new() { Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center };
@@ -39,6 +39,18 @@ public sealed partial class OuroMessageList : Control
         IsTabStop = false;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         list.ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid /></DataTemplate>");
+        // Windows' own row paints itself under the pointer; a message is not something to press.
+        list.ItemContainerStyle = (Style)XamlReader.Load("""
+            <Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ListViewItem'>
+              <Setter Property='Template'>
+                <Setter.Value>
+                  <ControlTemplate TargetType='ListViewItem'>
+                    <ContentPresenter Content='{TemplateBinding Content}' ContentTemplate='{TemplateBinding ContentTemplate}' HorizontalContentAlignment='Stretch' />
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+            """);
         list.ItemsSource = rows;
         list.ContainerContentChanging += (_, e) =>
         {
@@ -55,7 +67,6 @@ public sealed partial class OuroMessageList : Control
         };
         list.Loaded += (_, _) => OnListLoaded();
         list.PreviewKeyDown += OnListPreviewKeyDown;
-        AutomationProperties.SetAutomationId(list, "message-list-items");
         older.Click += (_, _) => LoadOlder?.Invoke(this, EventArgs.Empty);
         jump.Click += (_, _) => ToNewest();
         OuroUI.Follow(this, Refresh);
@@ -80,7 +91,14 @@ public sealed partial class OuroMessageList : Control
     public bool HasOlder
     {
         get => hasOlder;
-        set { hasOlder = value; Refresh(); }
+        set
+        {
+            // The button's room goes to the list when it leaves, so the messages would move up.
+            var place = hasOlder && !value ? Place() : null;
+            hasOlder = value;
+            Refresh();
+            Restore(place);
+        }
     }
 
     /// <summary>The load-older button's name, for other languages.</summary>
@@ -130,12 +148,12 @@ public sealed partial class OuroMessageList : Control
         var wasAtBottom = before.Count == 0 || scroller is null || OuroChatRules.AtBottom(scroller.VerticalOffset, scroller.ScrollableHeight);
         slot = value;
         messages = OuroChatRules.ParseMessages(value);
-        var appended = before.Count > 0 && messages.Count > before.Count &&
-            before.Select((m, i) => m.Id == messages[i].Id).All(same => same);
-        SetScrollMode(appended && wasAtBottom ? ItemsUpdatingScrollMode.KeepLastItemInView : ItemsUpdatingScrollMode.KeepItemsInView);
+        var follow = OuroChatRules.FollowsNewest(before, messages, wasAtBottom);
+        var place = follow ? null : Place();
+        SetScrollMode(follow ? ItemsUpdatingScrollMode.KeepLastItemInView : ItemsUpdatingScrollMode.KeepItemsInView);
         OuroChatRules.ReconcileMessages(rows, messages);
         foreach (var m in OuroChatRules.ToAnnounce(before, messages)) Announce(m);
-        if (before.Count == 0 || appended && wasAtBottom)
+        if (follow)
         {
             openAtNewest = true;
             if (list.IsLoaded)
@@ -145,7 +163,44 @@ public sealed partial class OuroMessageList : Control
                 openAtNewest = false;
             }
         }
+        else Restore(place);
         Refresh();
+    }
+
+    /// <summary>The first message in view and how far down it starts, or nothing before the list is on screen.</summary>
+    private (string Id, double Top)? Place()
+    {
+        if (scroller is null || !list.IsLoaded) return null;
+        var top = list.TransformToVisual(this).TransformPoint(default).Y;
+        return realized.Where(item => item.IsLoaded && list.ItemFromContainer(item) is OuroListMessage)
+            .Select(item => (((OuroListMessage)list.ItemFromContainer(item)).Id, Top: Top(item), item.ActualHeight))
+            .Where(row => row.Top + row.ActualHeight > top + 0.5 && row.Top < top + list.ActualHeight)
+            .OrderBy(row => row.Top)
+            .Select(row => ((string, double)?)(row.Id, row.Top))
+            .FirstOrDefault();
+    }
+
+    private double Top(ListViewItem item) => item.TransformToVisual(this).TransformPoint(default).Y;
+
+    // The panel keeps the place only while its rows' heights are known and it isn't at the very top, so put it back exactly.
+    private void Restore((string Id, double Top)? place)
+    {
+        if (place is not { } kept || scroller is null) return;
+        var at = 0;
+        while (at < rows.Count && rows[at].Id != kept.Id) at++;
+        if (at == rows.Count) return;
+        for (var tries = 0; tries < 3; tries++)
+        {
+            list.UpdateLayout();
+            if (list.ContainerFromIndex(at) is not ListViewItem item)
+            {
+                list.ScrollIntoView(rows[at], ScrollIntoViewAlignment.Leading);
+                continue;
+            }
+            var moved = Top(item) - kept.Top;
+            if (Math.Abs(moved) < 0.5) return;
+            scroller.ChangeView(null, scroller.VerticalOffset + moved, null, true);
+        }
     }
 
     private void OnListLoaded()
@@ -240,10 +295,7 @@ public sealed partial class OuroMessageList : Control
             AutomationProperties.SetAccessibilityView(view, AccessibilityView.Raw);
             grid.Children.Add(view);
         }
-        view.Author = message.Author;
-        view.Time = message.Time;
-        view.Text = message.Text;
-        view.Role = message.Mine ? OuroMessageRole.User : OuroMessageRole.Assistant;
+        view.Fill(message);
     }
 
     private void Announce(OuroListMessage m)
@@ -283,6 +335,17 @@ public sealed partial class OuroMessageList : Control
                 .SelectMany(item => ((Grid)item.ContentTemplateRoot).Children.OfType<OuroMessage>())
                 .Sum(m => m.TextHeight))));
     }
+}
+
+/// <summary>The list's rows. The message list is already the List a screen reader hears, so this is the pane it scrolls in.</summary>
+internal sealed partial class Rows : ListView
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => new RowsAutomationPeer(this);
+}
+
+internal sealed partial class RowsAutomationPeer(Rows owner) : ListViewAutomationPeer(owner)
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
 }
 
 /// <summary>A message list to UI Automation: a List named by its label, never a tab stop. Its messages are ListItems in order.</summary>

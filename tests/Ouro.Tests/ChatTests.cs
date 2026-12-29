@@ -120,6 +120,14 @@ public class ChatTests
         Assert.Equal(1, change.NewStartingIndex);
     }
 
+    [Theory]
+    [InlineData("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.", true, true)]
+    [InlineData("a: Ana | 9:41 | Hi. How are you?", true, true)]
+    [InlineData("z: Ana | 9:40 | Earlier.; a: Ana | 9:41 | Hi.", true, false)]
+    [InlineData("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.", false, false)]
+    public void The_list_follows_its_newest_message_only_for_a_reader_who_was_there(string now, bool wasAtBottom, bool follows) =>
+        Assert.Equal(follows, OuroChatRules.FollowsNewest(Msgs("a: Ana | 9:41 | Hi."), Msgs(now), wasAtBottom));
+
     [Fact]
     public void A_long_history_parses_and_reconciles_without_resetting_the_collection()
     {

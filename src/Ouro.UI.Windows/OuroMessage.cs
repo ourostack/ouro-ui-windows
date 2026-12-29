@@ -93,6 +93,13 @@ public sealed partial class OuroMessage : Control
         set { pending = value; Refresh(); }
     }
 
+    /// <summary>Shows a list's message, drawing once for all of it.</summary>
+    internal void Fill(OuroListMessage message)
+    {
+        (author, time, body, role) = (message.Author, message.Time, message.Text, message.Mine ? OuroMessageRole.User : OuroMessageRole.Assistant);
+        Refresh();
+    }
+
     /// <summary>The words a screen reader reads for this message.</summary>
     internal string SpokenName => OuroChatRules.MessageName(author, time, body, failed, pending);
 

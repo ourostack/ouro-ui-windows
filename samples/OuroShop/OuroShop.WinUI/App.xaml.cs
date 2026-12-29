@@ -1,6 +1,6 @@
 // Ouro Shop's start: one action runtime for the app, a window, and an App Action launch when there is one.
 // Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
-// Automation), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
+// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Ouro.Actions;
@@ -13,7 +13,7 @@ namespace OuroShop;
 public partial class App : Application
 {
     private static readonly string[] Args = Environment.GetCommandLineArgs().Skip(1).ToArray();
-    private MainWindow? window;
+    private Window? window;
 
     /// <summary>Where the app writes an exception it could not handle, so CI (and a person) can read why it stopped.</summary>
     public static string CrashLog { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OuroShop", "crash.txt");
@@ -49,7 +49,14 @@ public partial class App : Application
 
     private void Launch()
     {
-        var w = window = new MainWindow(Arg("--page") ?? "list");
+        if (Arg("--time-scroll") is { } times)
+        {
+            window = ScrollTiming.Start(times);
+            window.Activate();
+            return;
+        }
+        var w = new MainWindow(Arg("--page") ?? "list");
+        window = w;
         Runtime.Confirm = OuroPerson.Dialog(() => w.Content?.XamlRoot);
         w.Activate();
         var activated = AppInstance.GetCurrent().GetActivatedEventArgs();
