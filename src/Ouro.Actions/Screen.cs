@@ -14,6 +14,7 @@ using System.Text.RegularExpressions;
 namespace Ouro.Actions;
 
 /// <summary>One field an event sends with it (core's <c>ScreenEventField</c>).</summary>
+/// <param name="Description">What it says, for the app's builder.</param>
 /// <param name="Type">string, strings, boolean or number.</param>
 /// <param name="Names">Its text names something on the screen now: "children" for the ids of the part's own children, or one of the part's strings props.</param>
 /// <param name="All">With <paramref name="Names"/>, for strings: every one of them exactly once, as a new order is.</param>
