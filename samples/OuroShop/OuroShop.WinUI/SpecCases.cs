@@ -94,6 +94,8 @@ internal sealed class SpecCases
         Case("button", "action-write", Button("action-write", new() { Action = OuroActions.Catalog.Find("add_shopping_list_item"), Tone = OuroTone.Primary }));
         Case("button", "action-person-only", Button("action-person-only", new() { Action = OuroActions.Catalog.Find("place_grocery_order"), Tone = OuroTone.Secondary, Variant = OuroVariant.Soft }));
         Case("button", "destructive-outline", Button("destructive-outline", new() { Label = "Delete list", Tone = OuroTone.Destructive, Variant = OuroVariant.Outline }));
+        // Its action is running: a screen reader can still put focus on it, hears it is unavailable, and can't press it.
+        Extra("button", "busy", Button("busy", new() { Label = "Save changes", IsBusy = true }));
     }
 
     private void Words()
