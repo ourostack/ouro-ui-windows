@@ -28,7 +28,7 @@ public sealed partial class OuroUpdateSurface : UserControl
     private readonly OuroBadge badge = new() { Variant = OuroVariant.Soft, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock line = Words();
     private readonly TextBlock description = Words();
-    private readonly ProgressBar bar = new() { Minimum = 0, Maximum = 1, MinHeight = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly OuroUpdateProgressBar bar = new() { Minimum = 0, Maximum = 1, MinHeight = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel details = new() { Spacing = 4 };
     private readonly TextBlock currentPair = Words(), latestPair = Words(), channelPair = Words(), checkedText = Words();
     private readonly StackPanel whats = new() { Spacing = 4 };
@@ -332,6 +332,7 @@ public sealed partial class OuroUpdateSurface : UserControl
         bar.Foreground = OuroUI.Brush(paint.Bar);
         bar.Background = OuroUI.Brush(paint.Track);
         bar.IsIndeterminate = State != OuroUpdateState.Installing || Progress is null;
+        AutomationProperties.SetItemStatus(bar, bar.IsIndeterminate ? "Busy" : "");
         bar.Value = bar.IsIndeterminate ? 0 : Progress.GetValueOrDefault();
 
         Pair(currentPair, "Current", Current, true);
@@ -464,4 +465,14 @@ public sealed partial class OuroUpdateSurfaceAutomationPeer(OuroUpdateSurface ow
     protected override string GetClassNameCore() => nameof(OuroUpdateSurface);
     protected override string GetNameCore() => "Update status";
     protected override bool IsKeyboardFocusableCore() => owner.IsTabStop;
+}
+
+internal sealed partial class OuroUpdateProgressBar : ProgressBar
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => new OuroUpdateProgressBarAutomationPeer(this);
+}
+
+internal sealed partial class OuroUpdateProgressBarAutomationPeer(OuroUpdateProgressBar owner) : ProgressBarAutomationPeer(owner)
+{
+    protected override string GetNameCore() => AutomationProperties.GetName(owner);
 }
