@@ -159,8 +159,8 @@ internal sealed class Keys(string app)
                 Mark();
                 var cut = what.LastIndexOf(verb is "tap" or "hold" ? " at " : " by ", StringComparison.Ordinal);
                 var by = double.Parse(what[(cut + 4)..], System.Globalization.CultureInfo.InvariantCulture);
-                // An open row's parts have moved, so a tap goes by where the row was when it was last swiped.
-                var r = verb is "tap" or "hold" && !row.IsEmpty ? row : row = InView(what[..cut], scope);
+                // An open row's parts have moved, so a tap goes by where the row was when it was last swiped. A hold finds it again: focus may have scrolled the page since.
+                var r = verb is "tap" && !row.IsEmpty ? row : row = InView(what[..cut], scope);
                 // A swipe is centred on X, so it starts and ends on it whichever way it goes.
                 var (from, to) = verb is "tap" or "hold" ? (by, by) : (0.5 - by / 2, 0.5 + by / 2);
                 var steps = verb switch { "swipe" or "rush" or "lose" => 40, "flick" => 8, _ => 0 };
