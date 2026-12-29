@@ -17,7 +17,8 @@ public class ScreenTests
 
     private static JsonNode Read(string path) => OuroJson.Read(File.ReadAllText(Path.Combine(Root(), path)))!;
 
-    private static readonly JsonObject Cases = Read("vendor/core/screens.cases.json").AsObject();
+    // Core's deepest case nests past what OuroJson.Read takes, so that its check can say where.
+    private static readonly JsonObject Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), "vendor/core/screens.cases.json")), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
 
     private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
 
