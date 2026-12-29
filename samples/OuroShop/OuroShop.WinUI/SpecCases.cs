@@ -572,6 +572,17 @@ internal sealed class SpecCases
         toButton.RelaunchPressed += (_, _) => Hear("update-surface.focus-to-button", "relaunch");
         Extra("update-surface", "focus-to-button", toButton);
 
+        // The button goes because its version does, with no change of state.
+        var wentBack = new OuroUpdateSurface { State = OuroUpdateState.Current, AppName = "Tandem", Current = "1.4", BackVersion = "1.3" };
+        AutomationProperties.SetAutomationId(wentBack, "gallery.update-surface.focus-after-going-back");
+        wentBack.CheckPressed += (_, _) => Hear("update-surface.focus-after-going-back", "check");
+        wentBack.GoBackPressed += (_, _) =>
+        {
+            wentBack.BackVersion = "";
+            Hear("update-surface.focus-after-going-back", "goBack");
+        };
+        Extra("update-surface", "focus-after-going-back", wentBack);
+
         var toSurface = new OuroUpdateSurface
         {
             State = OuroUpdateState.ReadyToRelaunch,
@@ -599,8 +610,9 @@ internal sealed class SpecCases
         var noFocusTrigger = Id(new OuroButton { Label = "Change update state" }, "gallery.update-surface.no-focus-steal-trigger");
         noFocusTrigger.Click += (_, _) =>
         {
+            // The state first and its version after it: what is announced still names the version.
+            noFocusSurface.State = noFocusSurface.State == OuroUpdateState.NotChecked ? OuroUpdateState.UpdateAvailable : OuroUpdateState.Installed;
             noFocusSurface.Version = "1.4";
-            noFocusSurface.State = OuroUpdateState.UpdateAvailable;
             Hear("update-surface.no-focus-steal", "changed");
         };
         Extra("update-surface", "no-focus-steal", new StackPanel

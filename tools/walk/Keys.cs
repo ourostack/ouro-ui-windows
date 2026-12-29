@@ -17,6 +17,7 @@
 //   hears E      the control raised E since the last keys    quiet        it raised nothing
 //   once E       it raised E, once, and nothing else
 //   says W       a screen reader was told W since the last keys
+//   tells W      a live region changed once since the last keys, and its words were W; "tells nothing" when none did
 // X is Role|Name, Role|Start of a name*, *|Name for any role, or #automationId. {case} is the scenario's component.case.
 using System.Text.Json;
 using System.Windows.Automation;
@@ -319,6 +320,13 @@ internal sealed class Keys(string app)
                 var found = Wait.For(() => shop.Said.Contains(what) ? "" : null, wait);
                 got = shop.Said.Count > 0 ? string.Join("; ", shop.Said) : $"nothing, while {shop.Heard} focus changes were heard";
                 return found is not null;
+            }
+            case "tells":
+            {
+                if (what != "nothing") Wait.For(() => shop.Told.Count > 0 ? "" : null, wait);
+                Thread.Sleep(500);
+                got = shop.Told.Count > 0 ? string.Join("; ", shop.Told) : "nothing";
+                return got == what;
             }
             default:
                 throw new ArgumentException($"no step {verb}");

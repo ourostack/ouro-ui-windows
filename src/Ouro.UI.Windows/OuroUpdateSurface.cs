@@ -26,7 +26,7 @@ public sealed partial class OuroUpdateSurface : UserControl
     private readonly Grid body = new() { ColumnSpacing = Gap };
     private readonly Grid header = new() { ColumnSpacing = Gap };
     private readonly Border dot = new() { Width = DotSize, Height = DotSize, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
-    private readonly OuroBadge badge = new() { Variant = OuroVariant.Soft, VerticalAlignment = VerticalAlignment.Center };
+    private readonly OuroBadge badge = new() { Variant = OuroVariant.Soft, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock line = Words();
     private readonly TextBlock description = Words();
     private readonly TextBlock probe = new() { TextWrapping = TextWrapping.NoWrap };
@@ -48,7 +48,8 @@ public sealed partial class OuroUpdateSurface : UserControl
         warning = "", checkedAt = "", whatsNewText = "", whatsNewVersion = "", backVersion = "";
     private double? progressValue;
     private OuroUpdatePresentation presentation = OuroUpdatePresentation.Inline;
-    private bool mounted;
+    private bool mounted, announcing;
+    private OuroUpdateState announced;
     private int notified;
     private OuroUpdatePaint paint;
 
@@ -68,6 +69,8 @@ public sealed partial class OuroUpdateSurface : UserControl
 
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star) })
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetColumn(line, 1);
         header.Children.Add(dot);
         header.Children.Add(badge);
@@ -98,11 +101,14 @@ public sealed partial class OuroUpdateSurface : UserControl
         {
             if (ReferenceEquals(e.OriginalSource, this)) IsTabStop = false;
         };
+        // What it opens with, or comes back with, isn't news.
         Loaded += (_, _) =>
         {
             mounted = true;
+            announced = state;
             Refresh();
         };
+        Unloaded += (_, _) => mounted = IsLoaded;
         SizeChanged += (_, _) => Refresh();
         line.SizeChanged += (_, _) => Report();
         OuroUI.Follow(this, Refresh);
@@ -114,24 +120,13 @@ public sealed partial class OuroUpdateSurface : UserControl
         get => state;
         set
         {
-            var previous = state;
             var next = OuroUpdateRules.Normalize(value);
-            if (next == previous) return;
-
-            var focused = Buttons().FirstOrDefault(b => b.FocusState != FocusState.Unfocused);
-            var how = focused?.FocusState ?? FocusState.Programmatic;
+            if (next == state) return;
             state = next;
             Refresh();
-
-            // Never on mount or into installed: the app's toast says that one.
-            if (OuroUpdateRules.ShouldAnnounce(previous, next, mounted))
-            {
-                notified++;
-                FrameworkElementAutomationPeer.CreatePeerForElement(line)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-                Report();
-            }
-            // A button that stays, relabelled or not, keeps focus; only one that went hands it on.
-            if (mounted && focused is { Visibility: Visibility.Collapsed }) MoveFocus(how);
+            if (announcing || !mounted) return;
+            // Said once the app has set everything it is setting, so the words are the ones that stay on screen.
+            announcing = DispatcherQueue.TryEnqueue(Announce);
         }
     }
 
@@ -168,26 +163,15 @@ public sealed partial class OuroUpdateSurface : UserControl
     /// <summary>The state and versions, with only the actions whose app callback is present.</summary>
     public OuroUpdateAgentRead AgentRead()
     {
-        var allowed = OuroUpdateRules.Actions(State, BackVersion)
-            .Where(a => a switch
+        return OuroUpdateRules.Read(State, Current, Version, Progress, OuroUpdateRules.Support(Warning, Message, Detail),
+            WhatsNew, WhatsNewVersion, BackVersion, a => a switch
             {
                 "check" => checkPressed is not null,
                 "download" => downloadPressed is not null,
                 "relaunch" => relaunchPressed is not null,
                 "go-back" => goBackPressed is not null,
                 _ => false
-            }).ToArray();
-        return new OuroUpdateAgentRead(
-            State,
-            OuroUpdateRules.Badge(State),
-            OrNull(Current),
-            OrNull(Version),
-            State == OuroUpdateState.Installing ? Progress : null,
-            OrNull(OuroUpdateRules.Support(Warning, Message, Detail)),
-            ShowsWhatsNew ? OuroUpdateRules.WhatsNew(WhatsNew) : [],
-            ShowsWhatsNew ? OrNull(WhatsNewVersion) : null,
-            OrNull(BackVersion),
-            allowed);
+            });
     }
 
     /// <summary>The agent snapshot as JSON, using core's camelCase state names.</summary>
@@ -226,8 +210,6 @@ public sealed partial class OuroUpdateSurface : UserControl
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroUpdateSurfaceAutomationPeer(this);
 
-    private bool ShowsWhatsNew => State is OuroUpdateState.UpdateAvailable or OuroUpdateState.ReadyToRelaunch or OuroUpdateState.Installed;
-
     private bool IsBanner => OuroUpdateRules.EffectivePresentation(State, Presentation) == OuroUpdatePresentation.Prominent;
 
     private string BarName => State switch
@@ -237,11 +219,10 @@ public sealed partial class OuroUpdateSurface : UserControl
         _ => ""
     };
 
-    private static string? OrNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
-
     private static TextBlock Words() => new()
     {
         TextWrapping = TextWrapping.Wrap,
+        TextTrimming = TextTrimming.CharacterEllipsis,
         IsTextScaleFactorEnabled = true,
         HighContrastAdjustment = ElementHighContrastAdjustment.None
     };
@@ -294,6 +275,18 @@ public sealed partial class OuroUpdateSurface : UserControl
         return null;
     }
 
+    private void Announce()
+    {
+        announcing = false;
+        var before = announced;
+        announced = state;
+        // Never into installed: the app's toast says that one.
+        if (!OuroUpdateRules.ShouldAnnounce(before, state, mounted)) return;
+        notified++;
+        FrameworkElementAutomationPeer.CreatePeerForElement(line)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        Report();
+    }
+
     private void MoveFocus(FocusState how)
     {
         UpdateLayout();
@@ -309,6 +302,8 @@ public sealed partial class OuroUpdateSurface : UserControl
 
     private void Refresh()
     {
+        var focused = Buttons().FirstOrDefault(b => b.FocusState != FocusState.Unfocused);
+        var how = focused?.FocusState ?? FocusState.Programmatic;
         var presented = OuroUpdateRules.EffectivePresentation(State, Presentation);
         var banner = presented == OuroUpdatePresentation.Prominent;
         var window = presented == OuroUpdatePresentation.Window;
@@ -316,7 +311,7 @@ public sealed partial class OuroUpdateSurface : UserControl
         paint = OuroPaint.Update(OuroUI.SurfacePaint(this),
             new OuroUpdateSource(OuroUI.Argb(theme.Card), OuroUI.Argb(theme.CardForeground), OuroUI.Argb(theme.Foreground),
                 OuroUI.Argb(theme.Warning), OuroUI.Argb(theme.Success), OuroUI.Argb(theme.Destructive)),
-            State, banner, Warning.Length > 0, OuroUI.HighContrast);
+            State, banner, !string.IsNullOrWhiteSpace(Warning), OuroUI.HighContrast);
 
         frame.Background = OuroUI.Brush(banner ? paint.Surface : 0);
         frame.BorderBrush = OuroUI.Brush(paint.Edge != 0 ? paint.Edge : paint.Line);
@@ -339,9 +334,10 @@ public sealed partial class OuroUpdateSurface : UserControl
         Show(bar, OuroUpdateRules.IsBusy(State));
         AutomationProperties.SetName(bar, BarName);
         bar.SetPaint(OuroUI.Brush(paint.Bar), OuroUI.Brush(paint.Track));
-        bar.IsIndeterminate = State != OuroUpdateState.Installing || Progress is null;
+        // A hidden bar that slides still costs frames.
+        bar.IsIndeterminate = State == OuroUpdateState.Checking || (State == OuroUpdateState.Installing && Progress is null);
         AutomationProperties.SetItemStatus(bar, bar.IsIndeterminate ? "Busy" : "");
-        bar.Value = bar.IsIndeterminate ? 0 : Progress.GetValueOrDefault();
+        bar.Value = State == OuroUpdateState.Installing ? Progress ?? 0 : 0;
 
         Pair(currentPair, "Current", Current, true);
         Pair(latestPair, "Latest", Version, State is not (OuroUpdateState.NotChecked or OuroUpdateState.Current));
@@ -351,7 +347,7 @@ public sealed partial class OuroUpdateSurface : UserControl
 
         var changes = OuroUpdateRules.WhatsNew(WhatsNew);
         whats.BorderBrush = OuroUI.Brush(paint.Line);
-        Show(whats, !banner && ShowsWhatsNew && changes.Count > 0);
+        Show(whats, !banner && OuroUpdateRules.HasWhatsNew(State) && changes.Count > 0);
         Say(whatsTitle, string.IsNullOrWhiteSpace(WhatsNewVersion) ? "What's new" : $"What's new in {WhatsNewVersion}", paint.Words);
         whatsItems.Children.Clear();
         foreach (var change in changes)
@@ -364,6 +360,8 @@ public sealed partial class OuroUpdateSurface : UserControl
         RefreshButtons(banner);
         Arrange(banner);
         Report();
+        // A button that stays, relabelled or not, keeps focus; only one that went hands it on, whatever took it away.
+        if (mounted && focused is { Visibility: Visibility.Collapsed }) MoveFocus(how);
     }
 
     private void Pair(TextBlock text, string term, string value, bool wanted)
@@ -391,6 +389,8 @@ public sealed partial class OuroUpdateSurface : UserControl
             primary.Variant = solid ? OuroVariant.Solid : OuroVariant.Outline;
         }
         var checking = State == OuroUpdateState.Checking;
+        // It looks enabled to Tab while busy; this lets UI Automation focus it too.
+        primary.AllowFocusWhenDisabled = checking;
         primary.IsBusy = checking;
         AutomationProperties.SetHelpText(primary, checking ? "Checking for updates…" : "");
 
@@ -413,8 +413,14 @@ public sealed partial class OuroUpdateSurface : UserControl
             button.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             needed += button.DesiredSize.Width;
         }
-        var available = ActualWidth - frame.Padding.Left - frame.Padding.Right - frame.BorderThickness.Left - frame.BorderThickness.Right;
+        var available = Math.Min(ActualWidth, frame.MaxWidth) - frame.Padding.Left - frame.Padding.Right - frame.BorderThickness.Left - frame.BorderThickness.Right;
         actions.Orientation = stacked || (ActualWidth > 0 && needed > available) ? Orientation.Vertical : Orientation.Horizontal;
+
+        // At large text the badge would squeeze the line, so the line goes under it. A banner's dot stays beside it.
+        var under = stacked && !banner;
+        Grid.SetRow(line, under ? 1 : 0);
+        Grid.SetColumn(line, under ? 0 : 1);
+        Grid.SetColumnSpan(line, under ? 2 : 1);
 
         var place = banner && !stacked && shown.Length > 0
             ? OuroUpdateRules.Banner(available, DotSize + DotGap + OneLine(line), OneLine(description), needed, Gap)
@@ -428,7 +434,9 @@ public sealed partial class OuroUpdateSurface : UserControl
         Place(header, row, 0, together ? 1 : beside ? 2 : 3);
         if (together) Place(description, row, 1, 1);
         if (beside) Place(actions, row, 2, 1);
-        foreach (var part in new FrameworkElement[] { description, bar, details, whats, actions })
+        foreach (var part in banner
+            ? new FrameworkElement[] { description, actions, bar }
+            : [description, bar, details, whats, actions])
         {
             if (part.Visibility != Visibility.Visible || (together && part == description) || (beside && part == actions)) continue;
             Place(part, ++row, 0, 3);
@@ -463,10 +471,15 @@ public sealed partial class OuroUpdateSurface : UserControl
         var barShown = OuroUpdateRules.IsBusy(State);
         var texts = new[] { line, description, whatsTitle }.Concat(facts)
             .Concat(whatsItems.Children.OfType<TextBlock>());
+        var shown = Buttons().Where(b => b.Visibility == Visibility.Visible).ToArray();
+        // Read from where the parts are, so a layout that keeps them side by side can't say otherwise.
+        var stacked = (banner || Grid.GetRow(line) > 0)
+            && (shown.Length == 0 || Grid.GetColumn(actions) == 0)
+            && (shown.Length < 2 || actions.Orientation == Orientation.Vertical);
         OuroUI.Report(this, barShown ? "Busy" : "", "update-surface",
             ("announce", "polite"),
             ("notified", notified),
-            ("buttonNames", string.Join("|", Buttons().Where(b => b.Visibility == Visibility.Visible).Select(b => b.Label))),
+            ("buttonNames", string.Join("|", shown.Select(b => b.Label))),
             ("barName", BarName),
             ("title", OuroPaint.Hex(paint.Words)),
             ("description", OuroPaint.Hex(paint.Description)),
@@ -488,7 +501,8 @@ public sealed partial class OuroUpdateSurface : UserControl
             ("pressScale", OuroUI.PressScale),
             ("textHeight", Math.Round(line.ActualHeight)),
             ("trimmed", texts.Any(t => t.IsTextTrimmed)),
-            ("stacked", OuroUI.TextScale >= OuroUI.StackAtTextScale),
+            ("stacked", stacked),
+            ("room", Math.Round(Math.Min(ActualWidth, frame.MaxWidth) - frame.Padding.Left - frame.Padding.Right)),
             ("accessory", false));
     }
 }

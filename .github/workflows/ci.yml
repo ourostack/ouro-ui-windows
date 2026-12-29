@@ -330,6 +330,8 @@ jobs:
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page updates-3 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.update-surface.unavailable -Out "$env:EV\uia-updates-3-$s.json" @u3
             $u4 = @{}; if ($Shots) { $u4.Screenshot = "$env:EV\updates-4-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page updates-4 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.update-surface.go-back -Out "$env:EV\uia-updates-4-$s.json" @u4
+            $u5 = @{}; if ($Shots) { $u5.Screenshot = "$env:EV\updates-5-$s.png" }
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page updates-5 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.update-surface.window -Out "$env:EV\uia-updates-5-$s.json" @u5
             $c = @{}; if ($Shots) { $c.Screenshot = "$env:EV\composed-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page composed $extra" -ProcessName OuroShop.WinUI -ReadyId composed.add_item -Out "$env:EV\uia-composed-$s.json" @c
             $q = @{}; if ($Shots) { $q.Screenshot = "$env:EV\ring-$s.png" }

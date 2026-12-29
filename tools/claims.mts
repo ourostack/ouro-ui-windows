@@ -43,7 +43,7 @@ if (missing.length) {
 /** Every dump, by the setting it was taken under. Each holds the list page and the gallery's two pages. */
 const settings = ["light", "dark", "contrast", "noanim", "text225"] as const;
 type Setting = (typeof settings)[number];
-const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
 
 const report = (e: any): Record<string, string> => {
   const m = /ouro:([\w-]+);(.*)$/.exec(String(e?.itemStatus ?? ""));
@@ -76,6 +76,12 @@ const all = (xs: { ok: boolean; why: string }[], what: string): Result =>
 const inside = (a: any, b: any) => Boolean(a && b) && a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1;
 /** The buttons of a panel: the controls inside its box, by name. */
 const buttonsIn = (page: any[], panel: any) => page.filter((b) => b.controlType === "ControlType.Button" && inside(b.rect, panel.rect));
+/** An update surface's buttons, from the first one's left to the last one's right, fit in the room its presentation gives them. */
+const buttonsFit = (x: { e: any; r: Record<string, string>; dpi: number; page: any[] }) => {
+  const bs = buttonsIn(x.page, x.e), names = (x.r.buttonNames ?? "").split("|").filter(Boolean);
+  const wide = bs.length ? (Math.max(...bs.map((b) => b.rect.x + b.rect.width)) - Math.min(...bs.map((b) => b.rect.x))) / x.dpi : 0;
+  return { ok: bs.length === names.length && Number(x.r.room) > 0 && wide <= Number(x.r.room) + 1, why: `${key(x)}: ${bs.length} of ${names.length} buttons whole, ${wide.toFixed(0)} epx wide in ${x.r.room}` };
+};
 const named = (page: any[], panel: any, name: string | undefined) => buttonsIn(page, panel).find((b) => b.name === name);
 /** The panel's title is a level 2 heading and, when it has a description, its words are a text inside it. */
 const headed = (page: any[], e: any) => e.name && page.some((h) => h.headingLevel === 2 && h.name === e.name && inside(h.rect, e.rect));
@@ -374,10 +380,10 @@ const checks: Record<string, (kind: string) => Result> = {
   "name.spoken": (kind) => all(of("light", kind).map((x) => ({ ok: spoken[kind]!(x), why: `${key(x)}: ${x.e.controlType} "${x.e.name}" focusable ${x.e.isKeyboardFocusable} help "${x.e.helpText ?? ""}"` })), `${kind}s named and typed as the spec says`),
   "dismiss.reachable": (kind) => all(of("light", kind).map((x) => { const b = named(x.page, x.e, x.r.close); return { ok: Boolean(b) && b.isKeyboardFocusable, why: `${key(x)}: close "${x.r.close}" ${b ? `found, focusable ${b.isKeyboardFocusable}` : "not found inside it"}` }; }), `${kind}s with a named Close button a screen reader reaches`),
   "target.touch": (kind) => kind === "update-surface"
-    ? all(of("light", kind).flatMap((x) => {
+    ? all((["light", "text225"] as const).flatMap((s) => of(s, kind).map(buttonsFit)).concat(of("light", kind).flatMap((x) => {
       const bs = buttonsIn(x.page, x.e);
       return bs.length === 0 ? [{ ok: true, why: `${key(x)} has no buttons` }] : bs.map((b) => ({ ok: b.rect.width / x.dpi >= 44 && b.rect.height / x.dpi >= 44, why: `${key(x)} "${b.name}" ${(b.rect.width / x.dpi).toFixed(0)}x${(b.rect.height / x.dpi).toFixed(0)} epx` }));
-    }), `${kind} buttons at least 44x44 epx`)
+    })), `${kind} button checks: at least 44x44 epx, and none past the surface's own width`)
     : PANELS.includes(kind)
       ? all(of("light", kind).flatMap((x) => { const bs = buttonsIn(x.page, x.e); return bs.length === 0 ? [{ ok: kind === "message-list", why: `${key(x)} has no buttons` }] : bs.map((b) => ({ ok: b.rect.width / x.dpi >= 44 && b.rect.height / x.dpi >= 44, why: `${key(x)} "${b.name}" ${(b.rect.width / x.dpi).toFixed(0)}x${(b.rect.height / x.dpi).toFixed(0)} epx` })); }), `${kind} buttons at least 44x44 epx`)
       : all(of("light", kind).map((x) => !x.e.rect ? { ok: false, why: `${key(x)} not on screen` } : ({ ok: x.e.rect.width / x.dpi >= 44 && x.e.rect.height / x.dpi >= 44, why: `${key(x)} ${(x.e.rect.width / x.dpi).toFixed(0)}x${(x.e.rect.height / x.dpi).toFixed(0)} epx` })), `${kind}s at least 44x44 epx`),

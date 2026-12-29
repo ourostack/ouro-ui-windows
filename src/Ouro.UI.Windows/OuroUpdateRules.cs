@@ -147,6 +147,32 @@ public static class OuroUpdateRules
         return result;
     }
 
+    /// <summary>The states that show What's New.</summary>
+    public static bool HasWhatsNew(OuroUpdateState state) =>
+        Normalize(state) is OuroUpdateState.UpdateAvailable or OuroUpdateState.ReadyToRelaunch or OuroUpdateState.Installed;
+
+    /// <summary>What an agent reads: only what the state has to show, and only the actions the app handles.</summary>
+    public static OuroUpdateAgentRead Read(OuroUpdateState state, string current, string version, double? progress, string support,
+        string whatsNew, string whatsNewVersion, string backVersion, Func<string, bool> handled)
+    {
+        var now = Normalize(state);
+        var allowed = Actions(now, backVersion).Where(handled).ToArray();
+        var changes = HasWhatsNew(now) ? WhatsNew(whatsNew) : [];
+        return new OuroUpdateAgentRead(
+            now,
+            Badge(now),
+            OrNull(current),
+            now is OuroUpdateState.NotChecked or OuroUpdateState.Current ? null : OrNull(version),
+            now == OuroUpdateState.Installing ? progress : null,
+            OrNull(support),
+            changes,
+            changes.Count > 0 ? OrNull(whatsNewVersion) : null,
+            allowed.Contains("go-back") ? backVersion : null,
+            allowed);
+    }
+
+    private static string? OrNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
     public static OuroUpdatePresentation EffectivePresentation(OuroUpdateState state, OuroUpdatePresentation presentation) =>
         Normalize(state) == OuroUpdateState.Installed ? OuroUpdatePresentation.Inline : presentation;
 

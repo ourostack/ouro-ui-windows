@@ -20,7 +20,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "updates", "updates-2", "updates-3", "updates-4", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "confirmation", the notice after an update restarts the app; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "updates", "updates-2", "updates-3", "updates-4", "updates-5", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "confirmation", the notice after an update restarts the app; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -130,6 +130,7 @@ public sealed class MainWindow : Window
             "updates-2" => Column(16, Updates(2), status),
             "updates-3" => Column(16, Updates(3), status),
             "updates-4" => Column(16, Updates(4), status),
+            "updates-5" => Column(16, Updates(5), status),
             "confirmation" => Column(16, AfterRestart()),
             "composed" => Column(16, Composed(), status, data),
             "a2ui" => Column(16, A2UI(), status, data),
@@ -532,14 +533,18 @@ public sealed class MainWindow : Window
             (Surface("prominent-available", OuroUpdateState.UpdateAvailable, s => { s.Current = "1.3"; s.Version = "1.4"; s.WhatsNew = "Search finds a chat by what was said in it."; s.WhatsNewVersion = "1.4"; s.Presentation = OuroUpdatePresentation.Prominent; s.DownloadPressed += (_, _) => { }; }), "prominent-available"),
             (Surface("prominent-installing", OuroUpdateState.Installing, s => { s.Current = "1.3"; s.Version = "1.4"; s.Progress = 0.4; s.Presentation = OuroUpdatePresentation.Prominent; }), "prominent-installing"),
             (Surface("prominent-failed", OuroUpdateState.Failed, s => { s.Before = OuroUpdateBefore.Checking; s.Message = "You're offline."; s.Presentation = OuroUpdatePresentation.Prominent; s.CheckPressed += (_, _) => { }; }), "prominent-failed"),
+            // Not spec cases: a window's surface in a host wider than it grows, and a banner with both a button and a bar.
+            (Surface("window", OuroUpdateState.Current, s => { s.Current = "1.4"; s.BackVersion = "1.3"; s.Presentation = OuroUpdatePresentation.Window; s.CheckPressed += (_, _) => { }; s.GoBackPressed += (_, _) => { }; s.OpenReleasePressed += (_, _) => { }; }), "window"),
+            (Surface("prominent-checking", OuroUpdateState.Checking, s => { s.Presentation = OuroUpdatePresentation.Prominent; s.CheckPressed += (_, _) => { }; }), "prominent-checking"),
         };
         var start = (page - 1) * 4;
         var shown = cases.Skip(start).Take(4).ToArray();
         var grid = new Grid { ColumnSpacing = 24, RowSpacing = 24, MinWidth = 800, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() }, RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } } };
         for (var i = 0; i < shown.Length; i++)
         {
-            Grid.SetColumn(shown[i].Surface, i % 2);
-            Grid.SetRow(shown[i].Surface, i / 2);
+            Grid.SetColumn(shown[i].Surface, page == 5 ? 0 : i % 2);
+            Grid.SetColumnSpan(shown[i].Surface, page == 5 ? 2 : 1);
+            Grid.SetRow(shown[i].Surface, page == 5 ? i : i / 2);
             shown[i].Surface.VerticalAlignment = VerticalAlignment.Top;
             grid.Children.Add(shown[i].Surface);
         }

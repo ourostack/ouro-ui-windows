@@ -16,7 +16,7 @@ internal sealed record Stop(string Id, string AutomationId, string Role, string 
 internal sealed class Shop : IDisposable
 {
     private readonly Process process;
-    private readonly ConcurrentQueue<string> said = new();
+    private readonly ConcurrentQueue<string> said = new(), told = new();
     private Com.CUIAutomation8? com;
     private Listener? listener;
 
@@ -290,8 +290,12 @@ internal sealed class Shop : IDisposable
     public void Listen()
     {
         com = new Com.CUIAutomation8();
-        listener = new(said);
+        listener = new(said, told);
         ((Com.IUIAutomation5)com).AddNotificationEventHandler(com.GetRootElement(), Com.TreeScope.TreeScope_Subtree, com.CreateCacheRequest(), listener);
+        // A live region's words, kept with the event, so a line corrected afterwards still shows what was said first.
+        var words = com.CreateCacheRequest();
+        words.AddProperty(Com.UIA_PropertyIds.UIA_NamePropertyId);
+        com.AddAutomationEventHandler(Com.UIA_EventIds.UIA_LiveRegionChangedEventId, com.GetRootElement(), Com.TreeScope.TreeScope_Subtree, words, listener);
         // What shows the connection works when nothing is announced: Windows tells the same client about every focus change.
         com.AddFocusChangedEventHandler(null, listener);
     }
@@ -302,14 +306,23 @@ internal sealed class Shop : IDisposable
     /// <summary>How many focus changes the same client heard about.</summary>
     public int Heard => listener?.FocusChanges ?? 0;
 
-    public void Hush() => said.Clear();
+    /// <summary>The words of each live region that changed since the last call to <see cref="Hush"/>.</summary>
+    public IReadOnlyList<string> Told => [.. told];
+
+    public void Hush()
+    {
+        said.Clear();
+        told.Clear();
+    }
 
     [System.Runtime.InteropServices.ComVisible(true)]
-    public sealed class Listener(ConcurrentQueue<string> said) : Com.IUIAutomationNotificationEventHandler, Com.IUIAutomationFocusChangedEventHandler
+    public sealed class Listener(ConcurrentQueue<string> said, ConcurrentQueue<string> told) : Com.IUIAutomationNotificationEventHandler, Com.IUIAutomationEventHandler, Com.IUIAutomationFocusChangedEventHandler
     {
         public int FocusChanges;
 
         public void HandleFocusChangedEvent(Com.IUIAutomationElement sender) => Interlocked.Increment(ref FocusChanges);
+
+        public void HandleAutomationEvent(Com.IUIAutomationElement sender, int eventId) => told.Enqueue(sender.CachedName);
 
         public void HandleNotificationEvent(Com.IUIAutomationElement sender, Com.NotificationKind notificationKind, Com.NotificationProcessing notificationProcessing, string displayString, string activityId) => said.Enqueue(displayString);
     }

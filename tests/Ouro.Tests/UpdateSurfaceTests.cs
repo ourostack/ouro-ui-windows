@@ -78,6 +78,34 @@ public class UpdateSurfaceTests
         Assert.DoesNotContain("relaunch", OuroUpdateRules.Actions(OuroUpdateState.UpdateAvailable, ""));
     }
 
+    private static OuroUpdateAgentRead Read(OuroUpdateState state, string whatsNew = "Faster.", params string[] handled) =>
+        OuroUpdateRules.Read(state, "1.3", "1.4", 0.4, "", whatsNew, "1.4", "1.2", a => handled.Contains(a));
+
+    [Theory]
+    [InlineData(OuroUpdateState.NotChecked, false, false)]
+    [InlineData(OuroUpdateState.Current, false, false)]
+    [InlineData(OuroUpdateState.Checking, true, false)]
+    [InlineData(OuroUpdateState.Installing, true, false)]
+    [InlineData(OuroUpdateState.UpdateAvailable, true, true)]
+    [InlineData(OuroUpdateState.Installed, true, true)]
+    public void An_agent_reads_the_version_and_whats_new_only_where_a_person_does(OuroUpdateState state, bool version, bool whatsNew)
+    {
+        var read = Read(state);
+        Assert.Equal(version ? "1.4" : null, read.Version);
+        Assert.Equal(whatsNew ? "1.4" : null, read.WhatsNewVersion);
+        Assert.Equal(whatsNew, read.WhatsNew.Count > 0);
+        Assert.Null(Read(state, whatsNew: "").WhatsNewVersion);
+    }
+
+    [Fact]
+    public void An_agent_reads_a_version_to_go_back_to_only_when_it_can()
+    {
+        Assert.Equal("1.2", Read(OuroUpdateState.Current, handled: "go-back").Back);
+        Assert.Null(Read(OuroUpdateState.Current).Back);
+        Assert.Null(Read(OuroUpdateState.Installing, handled: "go-back").Back);
+        Assert.Equal(["check"], Read(OuroUpdateState.Current, handled: "check").Actions);
+    }
+
     [Fact]
     public void Whats_new_is_one_change_per_nonempty_line()
     {
