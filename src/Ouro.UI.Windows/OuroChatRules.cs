@@ -92,6 +92,52 @@ public static class OuroChatRules
         return list;
     }
 
+    /// <summary>Applies message changes by id without resetting the collection, preserving unchanged rows for virtualized lists.</summary>
+    public static void ReconcileMessages(IList<OuroListMessage> current, IReadOnlyList<OuroListMessage> next)
+    {
+        var wanted = next.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        var present = current.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        for (var i = current.Count - 1; i >= 0; i--)
+        {
+            if (wanted.Contains(current[i].Id)) continue;
+            present.Remove(current[i].Id);
+            current.RemoveAt(i);
+        }
+
+        for (var i = 0; i < next.Count; i++)
+        {
+            var message = next[i];
+            if (i < current.Count && current[i].Id == message.Id)
+            {
+                if (current[i] != message) current[i] = message;
+                continue;
+            }
+
+            if (!present.Contains(message.Id))
+            {
+                current.Insert(i, message);
+                present.Add(message.Id);
+                continue;
+            }
+
+            var found = i + 1;
+            while (found < current.Count && current[found].Id != message.Id) found++;
+            if (found < current.Count) current.RemoveAt(found);
+            else present.Remove(message.Id);
+            current.Insert(i, message);
+            present.Add(message.Id);
+        }
+
+        while (current.Count > next.Count) current.RemoveAt(current.Count - 1);
+    }
+
+    /// <summary>
+    /// Whether a changed list goes to its newest message: it had none, or the reader was at the newest and a message arrived, left or
+    /// changed, as one above does when a reply grows. Older messages loading above never move the reader.
+    /// </summary>
+    public static bool FollowsNewest(IReadOnlyList<OuroListMessage> before, IReadOnlyList<OuroListMessage> now, bool wasAtBottom) =>
+        before.Count == 0 || wasAtBottom && !now.TakeLast(before.Count).SequenceEqual(before);
+
     /// <summary>
     /// The messages to announce when a list changes from <paramref name="before"/> to <paramref name="now"/>: only those added after
     /// the old newest one and written by someone else. A list that started empty, and older messages loaded above, announce nothing.
@@ -104,7 +150,8 @@ public static class OuroChatRules
         for (var i = 0; i < now.Count; i++)
             if (now[i].Id == last) at = i;
         if (at < 0) return [];
-        return now.Skip(at + 1).Where(m => !m.Mine && !before.Any(b => b.Id == m.Id)).ToList();
+        var existing = before.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        return now.Skip(at + 1).Where(m => !m.Mine && existing.Add(m.Id)).ToList();
     }
 
     /// <summary>What a new message is announced as: "author: text".</summary>

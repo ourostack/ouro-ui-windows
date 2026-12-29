@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using Ouro.UI.Windows;
 using Xunit;
 
@@ -61,6 +63,94 @@ public class ChatTests
         Assert.Empty(OuroChatRules.ToAnnounce([], now));
         Assert.Empty(OuroChatRules.ToAnnounce(Msgs("a: Ana | 9:41 | Hi."), now));
         Assert.Empty(OuroChatRules.ToAnnounce(Msgs("a: Ana | 9:41 | Hi."), Msgs("z: Ana | 9:50 | Else.")));
+    }
+
+    [Fact]
+    public void Prepending_history_inserts_only_the_new_rows_and_keeps_existing_rows()
+    {
+        var original = Msgs("m1: Ana | 9:41 | Hi.");
+        var rows = new ObservableCollection<OuroListMessage>(original);
+        var changes = new List<NotifyCollectionChangedEventArgs>();
+        rows.CollectionChanged += (_, e) => changes.Add(e);
+        var older = Enumerable.Range(1, 100).Select(i => $"old{i}: Ana | 8:00 | Earlier {i}.");
+        var next = Msgs(string.Join("; ", older) + "; m1: Ana | 9:41 | Hi.");
+
+        OuroChatRules.ReconcileMessages(rows, next);
+
+        Assert.Equal(101, rows.Count);
+        Assert.Same(original[0], rows[^1]);
+        Assert.Equal(100, changes.Count);
+        Assert.All(changes, change => Assert.Equal(NotifyCollectionChangedAction.Add, change.Action));
+        Assert.Empty(OuroChatRules.ToAnnounce(original, next));
+    }
+
+    [Fact]
+    public void Appending_a_message_adds_one_row_without_resetting_or_replacing_existing_rows()
+    {
+        var original = Msgs("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.");
+        var rows = new ObservableCollection<OuroListMessage>(original);
+        var changes = new List<NotifyCollectionChangedEventArgs>();
+        rows.CollectionChanged += (_, e) => changes.Add(e);
+        var next = Msgs("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.; c: Cy | 9:43 | Welcome.");
+
+        OuroChatRules.ReconcileMessages(rows, next);
+
+        Assert.Equal(3, rows.Count);
+        Assert.Same(original[0], rows[0]);
+        Assert.Same(original[1], rows[1]);
+        var change = Assert.Single(changes);
+        Assert.Equal(NotifyCollectionChangedAction.Add, change.Action);
+        Assert.Equal(2, change.NewStartingIndex);
+    }
+
+    [Fact]
+    public void Updating_an_existing_message_replaces_only_that_row()
+    {
+        var original = Msgs("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.");
+        var rows = new ObservableCollection<OuroListMessage>(original);
+        var changes = new List<NotifyCollectionChangedEventArgs>();
+        rows.CollectionChanged += (_, e) => changes.Add(e);
+
+        OuroChatRules.ReconcileMessages(rows, Msgs("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Updated."));
+
+        Assert.Same(original[0], rows[0]);
+        Assert.NotSame(original[1], rows[1]);
+        var change = Assert.Single(changes);
+        Assert.Equal(NotifyCollectionChangedAction.Replace, change.Action);
+        Assert.Equal(1, change.NewStartingIndex);
+    }
+
+    [Theory]
+    [InlineData("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.", true, true)]
+    [InlineData("a: Ana | 9:41 | Hi. How are you?", true, true)]
+    [InlineData("z: Ana | 9:40 | Earlier.; a: Ana | 9:41 | Hi.", true, false)]
+    [InlineData("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.", false, false)]
+    public void The_list_follows_its_newest_message_only_for_a_reader_who_was_there(string now, bool wasAtBottom, bool follows) =>
+        Assert.Equal(follows, OuroChatRules.FollowsNewest(Msgs("a: Ana | 9:41 | Hi."), Msgs(now), wasAtBottom));
+
+    [Theory]
+    [InlineData("a: Ana | 9:41 | Hi. How are you?; b: Bo | 9:42 | Hello.", true, true)]
+    [InlineData("a: Ana | 9:41 | Hi. How are you?; b: Bo | 9:42 | Hello.", false, false)]
+    [InlineData("b: Bo | 9:42 | Hello.", true, true)]
+    [InlineData("z: Ana | 9:40 | Earlier.; a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello.", true, false)]
+    public void A_reader_at_the_newest_stays_there_when_a_message_above_it_changes(string now, bool wasAtBottom, bool follows) =>
+        Assert.Equal(follows, OuroChatRules.FollowsNewest(Msgs("a: Ana | 9:41 | Hi.; b: Bo | 9:42 | Hello."), Msgs(now), wasAtBottom));
+
+    [Fact]
+    public void A_long_history_parses_and_reconciles_without_resetting_the_collection()
+    {
+        var slot = string.Join("; ", Enumerable.Range(1, 2000).Select(i => $"m{i}: Guest | 9:00 | Message {i} {new string('x', i % 80)}"));
+        var original = Msgs(slot);
+        var rows = new ObservableCollection<OuroListMessage>(original);
+        var resets = 0;
+        rows.CollectionChanged += (_, e) => resets += e.Action == NotifyCollectionChangedAction.Reset ? 1 : 0;
+
+        OuroChatRules.ReconcileMessages(rows, Msgs(slot + "; m2001: Guest | 9:01 | New message."));
+
+        Assert.Equal(2000, original.Count);
+        Assert.Equal(2001, rows.Count);
+        Assert.Equal(0, resets);
+        Assert.Same(original[^1], rows[1999]);
     }
 
     [Theory]

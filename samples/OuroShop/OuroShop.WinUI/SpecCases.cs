@@ -321,9 +321,50 @@ internal sealed class SpecCases
         var older = new OuroMessageList { Label = "Team chat", HasOlder = true, Messages = "a: Ana | 9:41 | Morning." };
         older.LoadOlder += (_, _) => Hear("message-list.older-available", "loadOlder");
         Case("message-list", "older-available", older);
-        var lines = Enumerable.Range(1, 20).Select(i => $"m{i}: {(i % 2 == 0 ? "You" : "Ana")} | 9:{i + 10} | Message {i}.{(i % 2 == 0 ? " | mine" : "")}");
+        var lines = Enumerable.Range(1, 2000).Select(i => $"m{i}: Guest | 9:{i % 60:00} | Message {i}.{string.Concat(Enumerable.Repeat(" More words to wrap.", i % 7 * 2))}{(i % 2 == 0 ? " | mine" : "")}");
         var log = new OuroMessageList { Label = "Long chat", Messages = string.Join("; ", lines), Height = 240 };
         Extra("message-list", "long", log);
+        var history = new OuroMessageList { Label = "Conversation history", HasOlder = true, Messages = string.Join("; ", lines), Height = 240 };
+        var loads = 0;
+        history.LoadOlder += (_, _) =>
+        {
+            loads++;
+            Hear("message-list.prepend", "loadOlder");
+            var olderLines = Enumerable.Range(1, 100).Select(i => $"load{loads}-{i}: Guest | 8:00 | Load {loads}, message {i}.");
+            history.Messages = string.Join("; ", olderLines) + "; " + history.Messages;
+            Hear("message-list.prepend", "historyUpdated");
+        };
+        Extra("message-list", "prepend", history);
+        // Its buttons stand in for what other people and the app do. Its own names, as the walk looks past a case for a button it doesn't find there.
+        var said = Enumerable.Range(1, 30).Select(i => $"m{i}: Guest | 9:{i:00} | Message {i}.").ToList();
+        var live = new OuroMessageList { Label = "Live chat", JumpLabel = "Jump to live", OlderLabel = "Load older live messages", HasOlder = true, Messages = string.Join("; ", said), Height = 240 };
+        live.NewMessage += (_, words) => Hear("message-list.arriving", $"newMessage {words}");
+        OuroButton Stand(string label, Action does)
+        {
+            var b = new OuroButton { Label = label, Variant = OuroVariant.Outline };
+            b.Click += (_, _) => does();
+            return b;
+        }
+        var arrived = 0;
+        Extra("message-list", "arriving", new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children =
+                    {
+                        Stand("Bo writes", () => { said.Add($"bo{++arrived}: Bo | 9:59 | New {arrived}."); live.Messages = string.Join("; ", said); }),
+                        Stand("Message 30 grows", () => { said[29] += string.Concat(Enumerable.Repeat(" More words to wrap.", 12)); live.Messages = string.Join("; ", said); }),
+                        Stand("No older messages", () => live.HasOlder = false),
+                    },
+                },
+                live,
+            },
+        });
         OuroComposer Write(string id, OuroComposer c)
         {
             c.Send += (_, text) =>

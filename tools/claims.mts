@@ -139,10 +139,15 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
     return e.controlType === "ControlType.Group" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) && names.length === Number(r.pills) && buttons.length === names.length &&
       names.every((n) => buttons.some((b) => b.name === n));
   },
-  "message-list": ({ e, r, page }) =>
-    e.controlType === "ControlType.List" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) &&
-    page.filter((x) => x.controlType === "ControlType.ListItem" && inside(x.rect, e.rect)).length === Number(r.messages) &&
-    (r.hasOlder === "true" ? Boolean(named(page, e, r.olderName)) : true),
+  "message-list": ({ e, r, page }) => {
+    const items = page.filter((x) => x.controlType === "ControlType.ListItem" && inside(x.rect, e.rect));
+    const realized = Number(r.realized);
+    // The rows sit in a ListView of their own, which has to stay a Pane, or a screen reader hears a list in a list.
+    const lists = page.filter((x) => x.controlType === "ControlType.List" && inside(x.rect, e.rect));
+    return e.controlType === "ControlType.List" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) && lists.length === 1 &&
+      (Number(r.messages) < 100 ? items.length === Number(r.messages) && realized <= items.length : items.length > 0 && realized < 100) &&
+      (r.hasOlder === "true" ? Boolean(named(page, e, r.olderName)) : true);
+  },
   composer: ({ e, r, page }) => {
     const edit = page.find((x) => x.controlType === "ControlType.Edit" && x.name === r.spokenName && inside(x.rect, e.rect));
     return e.controlType === "ControlType.Group" && Boolean(e.name) && e.name === r.spokenName && !e.isKeyboardFocusable && Boolean(e.rect) &&
