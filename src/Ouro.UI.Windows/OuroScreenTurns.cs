@@ -51,7 +51,7 @@ internal sealed class OuroScreenTurns
         {
             while (waiting.TryDequeue(out var next))
             {
-                IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? [new OuroTreeProblem("", "The screen shows no tree.")] : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
+                IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") } : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
                 if (problems.Count > 0)
                 {
                     // A refused event does nothing.
