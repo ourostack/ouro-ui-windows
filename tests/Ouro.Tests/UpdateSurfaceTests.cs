@@ -1,0 +1,99 @@
+using Xunit;
+using Ouro.UI.Windows;
+
+namespace Ouro.Tests;
+
+public class UpdateSurfaceTests
+{
+    [Fact]
+    public void Unknown_state_and_presentation_fail_safe()
+    {
+        Assert.Equal(OuroUpdateState.NotChecked, OuroUpdateRules.Normalize((OuroUpdateState)999));
+        Assert.Equal(OuroUpdatePresentation.Inline, OuroUpdateRules.EffectivePresentation(OuroUpdateState.Installed, OuroUpdatePresentation.Prominent));
+    }
+
+    [Fact]
+    public void Every_spec_state_has_a_camel_case_state_name()
+    {
+        Assert.Equal("notChecked", OuroUpdateRules.ToSpecState(OuroUpdateState.NotChecked));
+        Assert.Equal("updateAvailable", OuroUpdateRules.ToSpecState(OuroUpdateState.UpdateAvailable));
+        Assert.Equal("readyToRelaunch", OuroUpdateRules.ToSpecState(OuroUpdateState.ReadyToRelaunch));
+        Assert.Equal(OuroUpdateState.NotChecked, OuroUpdateRules.FromSpecState("other"));
+    }
+
+    [Theory]
+    [InlineData(OuroUpdateBefore.Checking, "Couldn't check for updates.")]
+    [InlineData(OuroUpdateBefore.Installing, "Update 1.4 failed.")]
+    [InlineData(OuroUpdateBefore.ReadyToRelaunch, "Update 1.4 failed.")]
+    public void Failure_before_state_names_the_failed_phase(OuroUpdateBefore before, string expected)
+    {
+        Assert.Equal(expected, OuroUpdateRules.Title(OuroUpdateState.Failed, before, "Tandem", "1.4"));
+    }
+
+    [Fact]
+    public void Unknown_failure_has_no_guessed_phase()
+    {
+        Assert.Equal("The update check or install failed.", OuroUpdateRules.Title(OuroUpdateState.Failed, null, "Tandem", ""));
+        Assert.Equal("The update failed.", OuroUpdateRules.Title(OuroUpdateState.Failed, OuroUpdateBefore.Installing, "Tandem", ""));
+    }
+
+    [Fact]
+    public void Agent_actions_are_state_gated_and_back_is_excluded_while_installing()
+    {
+        Assert.Equal(["check"], OuroUpdateRules.Actions(OuroUpdateState.Current, ""));
+        Assert.Equal(["check", "go-back"], OuroUpdateRules.Actions(OuroUpdateState.Current, "1.3"));
+        Assert.Equal(["download"], OuroUpdateRules.Actions(OuroUpdateState.UpdateAvailable, ""));
+        Assert.Equal(["relaunch"], OuroUpdateRules.Actions(OuroUpdateState.ReadyToRelaunch, ""));
+        Assert.Equal(["check"], OuroUpdateRules.Actions(OuroUpdateState.Failed, ""));
+        Assert.DoesNotContain("go-back", OuroUpdateRules.Actions(OuroUpdateState.Installing, "1.3"));
+        Assert.DoesNotContain("relaunch", OuroUpdateRules.Actions(OuroUpdateState.UpdateAvailable, ""));
+    }
+
+    [Fact]
+    public void Whats_new_is_one_change_per_nonempty_line()
+    {
+        Assert.Equal(["Search finds a chat.", "It is faster."], OuroUpdateRules.WhatsNew("Search finds a chat.\r\nIt is faster.\n"));
+    }
+
+    [Fact]
+    public void Warning_replaces_message_and_detail()
+    {
+        Assert.Equal("Disk is full.", OuroUpdateRules.Support("Disk is full.", "offline", "more"));
+        Assert.Equal("offline", OuroUpdateRules.Support("", "offline", "more"));
+        Assert.Equal("more", OuroUpdateRules.Support("", "", "more"));
+    }
+
+    [Fact]
+    public void Live_region_never_announces_on_mount_or_installed()
+    {
+        Assert.False(OuroUpdateRules.ShouldAnnounce(OuroUpdateState.NotChecked, OuroUpdateState.NotChecked, false));
+        Assert.False(OuroUpdateRules.ShouldAnnounce(OuroUpdateState.Current, OuroUpdateState.Installed, true));
+        Assert.True(OuroUpdateRules.ShouldAnnounce(OuroUpdateState.Current, OuroUpdateState.UpdateAvailable, true));
+    }
+
+    private static readonly OuroSurfacePaint Page = new(0xFFFFFFFF, 0xFFFFFFFF, 0xFF111111, 0xFF555555, 0xFF555555, 0xFFE5E5E5, 0xFF888888, 0xFF000000, 0xFFB00020, 0xFF111111, 0xFFFFFFFF);
+    private static readonly OuroUpdateSource Theme = new(0xFFFAFAFA, 0xFF101010, 0xFF111111, 0xFFF5C542, 0xFF22C55E, 0xFFDC2626);
+
+    [Theory]
+    [InlineData(OuroUpdateState.UpdateAvailable, true)]
+    [InlineData(OuroUpdateState.Failed, true)]
+    [InlineData(OuroUpdateState.Current, false)]
+    [InlineData(OuroUpdateState.Checking, false)]
+    public void Banner_washes_only_what_needs_action_and_stays_readable(OuroUpdateState state, bool washed)
+    {
+        var paint = OuroPaint.Update(Page, Theme, state, banner: true, warning: false, systemColors: false);
+
+        Assert.Equal(washed, paint.Surface != Theme.Card);
+        Assert.True(OuroPaint.Contrast(paint.Words, paint.Surface) >= OuroPaint.MinContrast);
+        Assert.True(OuroPaint.Contrast(paint.Description, paint.Surface) >= OuroPaint.MinContrast);
+        Assert.True(OuroPaint.Contrast(paint.Dot, paint.Surface) >= OuroPaint.GraphicContrast);
+    }
+
+    [Fact]
+    public void Contrast_theme_draws_only_the_system_colours()
+    {
+        var paint = OuroPaint.Update(Page, Theme, OuroUpdateState.Failed, banner: true, warning: true, systemColors: true);
+
+        Assert.Equal(new OuroUpdatePaint(Page.Behind, Page.Text, Page.Text, Page.Text, Page.Text, Page.Checked, Page.Behind), paint);
+    }
+}

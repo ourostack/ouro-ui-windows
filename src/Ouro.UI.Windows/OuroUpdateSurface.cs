@@ -1,0 +1,466 @@
+// Core's UpdateSurface (vendor/core/components/update-surface.spec.json): an app-owned update snapshot
+// with one moving action, polite state changes and no action that starts outside the app's callbacks.
+//
+// The tree is built once and only shown, hidden and re-placed after that: a button that stays on screen keeps focus,
+// and no element is ever given a second parent.
+using System.Text.Json.Nodes;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace Ouro.UI.Windows;
+
+/// <summary>Where an app's own update has got to, and the button that moves it on.</summary>
+public sealed partial class OuroUpdateSurface : UserControl
+{
+    public const double Gap = 12, WindowGap = 8, WindowPadding = 16, WindowMaxWidth = 384,
+        BannerPaddingX = 16, BannerPaddingY = 12, BannerRowGap = 8, Target = 44;
+
+    // Narrower than this, a banner puts its message and button under the line.
+    private const double BannerWideWidth = 600;
+
+    private readonly Border frame = new();
+    private readonly Grid body = new() { ColumnSpacing = Gap };
+    private readonly Grid header = new() { ColumnSpacing = 8 };
+    private readonly Border dot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
+    private readonly OuroBadge badge = new() { Variant = OuroVariant.Soft, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock line = Words();
+    private readonly TextBlock description = Words();
+    private readonly ProgressBar bar = new() { Minimum = 0, Maximum = 1, MinHeight = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel details = new() { Spacing = 4 };
+    private readonly TextBlock currentPair = Words(), latestPair = Words(), channelPair = Words(), checkedText = Words();
+    private readonly StackPanel whats = new() { Spacing = 4 };
+    private readonly TextBlock whatsTitle = Words();
+    private readonly StackPanel whatsItems = new() { Spacing = 4 };
+    private readonly StackPanel actions = new() { Spacing = 8 };
+    private readonly OuroButton primary = new() { HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly OuroButton back = new() { Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly OuroButton notes = new() { Label = "View release notes", Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Left };
+
+    private OuroUpdateState state = OuroUpdateState.NotChecked;
+    private OuroUpdateBefore? before;
+    private string appName = "", currentText = "", version = "", channel = "", message = "", detail = "",
+        warning = "", checkedAt = "", whatsNewText = "", whatsNewVersion = "", backVersion = "";
+    private double? progressValue;
+    private OuroUpdatePresentation presentation = OuroUpdatePresentation.Inline;
+    private bool mounted;
+    private int notified;
+    private OuroUpdatePaint paint;
+
+    private EventHandler? checkPressed, downloadPressed, relaunchPressed, goBackPressed, openReleasePressed;
+
+    public OuroUpdateSurface()
+    {
+        IsTabStop = false;
+        UseSystemFocusVisuals = true;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        AutomationProperties.SetName(this, "Update status");
+        AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
+        line.FontWeight = whatsTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        Grid.SetColumn(line, 2);
+        header.Children.Add(dot);
+        header.Children.Add(badge);
+        header.Children.Add(line);
+
+        foreach (var pair in new[] { currentPair, latestPair, channelPair, checkedText }) details.Children.Add(pair);
+        whats.Children.Add(whatsTitle);
+        whats.Children.Add(whatsItems);
+        actions.Children.Add(primary);
+        actions.Children.Add(back);
+        actions.Children.Add(notes);
+
+        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(1, GridUnitType.Star), GridLength.Auto })
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        for (var row = 0; row < 6; row++) body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (var child in new FrameworkElement[] { header, description, bar, details, whats, actions }) body.Children.Add(child);
+
+        frame.Child = body;
+        Content = frame;
+
+        primary.Click += (_, _) => PressPrimary();
+        back.Click += (_, _) => goBackPressed?.Invoke(this, EventArgs.Empty);
+        notes.Click += (_, _) => openReleasePressed?.Invoke(this, EventArgs.Empty);
+        KeepWordsWhileBusy(primary);
+
+        LostFocus += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, this)) IsTabStop = false;
+        };
+        Loaded += (_, _) =>
+        {
+            mounted = true;
+            Refresh();
+        };
+        SizeChanged += (_, _) => Refresh();
+        line.SizeChanged += (_, _) => Report();
+        OuroUI.Follow(this, Refresh);
+        Refresh();
+    }
+
+    public OuroUpdateState State
+    {
+        get => state;
+        set
+        {
+            var previous = state;
+            var next = OuroUpdateRules.Normalize(value);
+            if (next == previous) return;
+
+            var focused = Buttons().FirstOrDefault(b => b.FocusState != FocusState.Unfocused);
+            state = next;
+            Refresh();
+
+            // Never on mount or into installed: the app's toast says that one.
+            if (OuroUpdateRules.ShouldAnnounce(previous, next, mounted))
+            {
+                notified++;
+                FrameworkElementAutomationPeer.CreatePeerForElement(line)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+                Report();
+            }
+            // A button that stays, relabelled or not, keeps focus; only one that went hands it on.
+            if (mounted && focused is { Visibility: Visibility.Collapsed }) MoveFocus();
+        }
+    }
+
+    public OuroUpdateBefore? Before { get => before; set { before = value; Refresh(); } }
+    public string AppName { get => appName; set { appName = value ?? ""; Refresh(); } }
+    public string Current { get => currentText; set { currentText = value ?? ""; Refresh(); } }
+    public string Version { get => version; set { version = value ?? ""; Refresh(); } }
+    public string Channel { get => channel; set { channel = value ?? ""; Refresh(); } }
+    public double? Progress
+    {
+        get => progressValue;
+        set { progressValue = value is >= 0 and <= 1 ? value : null; Refresh(); }
+    }
+    public string Message { get => message; set { message = value ?? ""; Refresh(); } }
+    public string Detail { get => detail; set { detail = value ?? ""; Refresh(); } }
+    public string Warning { get => warning; set { warning = value ?? ""; Refresh(); } }
+    public string CheckedAt { get => checkedAt; set { checkedAt = value ?? ""; Refresh(); } }
+    public string WhatsNew { get => whatsNewText; set { whatsNewText = value ?? ""; Refresh(); } }
+    public string WhatsNewVersion { get => whatsNewVersion; set { whatsNewVersion = value ?? ""; Refresh(); } }
+    public string BackVersion { get => backVersion; set { backVersion = value ?? ""; Refresh(); } }
+    public OuroUpdatePresentation Presentation { get => presentation; set { presentation = value; Refresh(); } }
+
+    /// <summary>Check for updates or Try again was pressed.</summary>
+    public event EventHandler? CheckPressed { add { checkPressed += value; Refresh(); } remove { checkPressed -= value; Refresh(); } }
+    /// <summary>Download update was pressed.</summary>
+    public event EventHandler? DownloadPressed { add { downloadPressed += value; Refresh(); } remove { downloadPressed -= value; Refresh(); } }
+    /// <summary>Relaunch to update was pressed.</summary>
+    public event EventHandler? RelaunchPressed { add { relaunchPressed += value; Refresh(); } remove { relaunchPressed -= value; Refresh(); } }
+    /// <summary>Go back was pressed.</summary>
+    public event EventHandler? GoBackPressed { add { goBackPressed += value; Refresh(); } remove { goBackPressed -= value; Refresh(); } }
+    /// <summary>View release notes was pressed.</summary>
+    public event EventHandler? OpenReleasePressed { add { openReleasePressed += value; Refresh(); } remove { openReleasePressed -= value; Refresh(); } }
+
+    /// <summary>The state and versions, with only the actions whose app callback is present.</summary>
+    public OuroUpdateAgentRead AgentRead()
+    {
+        var allowed = OuroUpdateRules.Actions(State, BackVersion)
+            .Where(a => a switch
+            {
+                "check" => checkPressed is not null,
+                "download" => downloadPressed is not null,
+                "relaunch" => relaunchPressed is not null,
+                "go-back" => goBackPressed is not null,
+                _ => false
+            }).ToArray();
+        return new OuroUpdateAgentRead(
+            State,
+            OuroUpdateRules.Badge(State),
+            OrNull(Current),
+            OrNull(Version),
+            State == OuroUpdateState.Installing ? Progress : null,
+            OrNull(OuroUpdateRules.Support(Warning, Message, Detail)),
+            ShowsWhatsNew ? OuroUpdateRules.WhatsNew(WhatsNew) : [],
+            ShowsWhatsNew ? OrNull(WhatsNewVersion) : null,
+            OrNull(BackVersion),
+            allowed);
+    }
+
+    /// <summary>The agent snapshot as JSON, using core's camelCase state names.</summary>
+    public JsonObject AgentReadJson()
+    {
+        var r = AgentRead();
+        return new JsonObject
+        {
+            ["state"] = OuroUpdateRules.ToSpecState(r.State),
+            ["label"] = r.Label,
+            ["current"] = r.Current,
+            ["version"] = r.Version,
+            ["progress"] = r.Progress,
+            ["message"] = r.Message,
+            ["whatsNew"] = new JsonArray(r.WhatsNew.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+            ["whatsNewVersion"] = r.WhatsNewVersion,
+            ["back"] = r.Back,
+            ["actions"] = new JsonArray(r.Actions.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray())
+        };
+    }
+
+    /// <summary>Runs a state-gated private app action. It never adds consent or opens a door.</summary>
+    public bool TryRunAgentAction(string action)
+    {
+        if (!AgentRead().Actions.Contains(action)) return false;
+        var handler = action switch
+        {
+            "check" => checkPressed,
+            "download" => downloadPressed,
+            "relaunch" => relaunchPressed,
+            _ => goBackPressed
+        };
+        handler?.Invoke(this, EventArgs.Empty);
+        return handler is not null;
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new OuroUpdateSurfaceAutomationPeer(this);
+
+    private bool ShowsWhatsNew => State is OuroUpdateState.UpdateAvailable or OuroUpdateState.ReadyToRelaunch or OuroUpdateState.Installed;
+
+    private bool IsBanner => OuroUpdateRules.EffectivePresentation(State, Presentation) == OuroUpdatePresentation.Prominent;
+
+    private string BarName => State switch
+    {
+        OuroUpdateState.Checking => "Checking for updates",
+        OuroUpdateState.Installing => "Installing update",
+        _ => ""
+    };
+
+    private static string? OrNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static TextBlock Words() => new()
+    {
+        TextWrapping = TextWrapping.Wrap,
+        IsTextScaleFactorEnabled = true,
+        HighContrastAdjustment = ElementHighContrastAdjustment.None
+    };
+
+    private OuroButton[] Buttons() => [primary, back, notes];
+
+    private static void Show(FrameworkElement e, bool shown) => e.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+
+    private static void Say(TextBlock text, string words, uint colour)
+    {
+        text.Text = words;
+        text.Foreground = OuroUI.Brush(colour);
+        Show(text, words.Length > 0);
+    }
+
+    private void PressPrimary()
+    {
+        if (primary.IsBusy) return;
+        var handler = State switch
+        {
+            OuroUpdateState.UpdateAvailable => downloadPressed,
+            OuroUpdateState.ReadyToRelaunch => relaunchPressed,
+            _ => checkPressed
+        };
+        handler?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Core keeps the words while checking, dimmed, where OuroButton's busy look swaps them for a spinner.
+    private static void KeepWordsWhileBusy(OuroButton button)
+    {
+        var words = (TextBlock)button.Content;
+        words.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (_, _) =>
+        {
+            if (button.IsBusy && words.Opacity == 0) words.Opacity = 0.5;
+        });
+        button.SizeChanged += (_, _) =>
+        {
+            if (Find(button, "Spinner") is { } spinner) spinner.Opacity = 0;
+        };
+    }
+
+    private static FrameworkElement? Find(DependencyObject root, string name)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement e && e.Name == name) return e;
+            if (Find(child, name) is { } found) return found;
+        }
+        return null;
+    }
+
+    private void MoveFocus()
+    {
+        UpdateLayout();
+        var next = Buttons().FirstOrDefault(b => b.Visibility == Visibility.Visible && !b.IsBusy);
+        if (next is not null)
+        {
+            next.Focus(FocusState.Keyboard);
+            return;
+        }
+        IsTabStop = true;
+        Focus(FocusState.Keyboard);
+    }
+
+    private void Refresh()
+    {
+        var presented = OuroUpdateRules.EffectivePresentation(State, Presentation);
+        var banner = presented == OuroUpdatePresentation.Prominent;
+        var window = presented == OuroUpdatePresentation.Window;
+        var theme = OuroUI.Colors(this);
+        paint = OuroPaint.Update(OuroUI.SurfacePaint(this),
+            new OuroUpdateSource(OuroUI.Argb(theme.Card), OuroUI.Argb(theme.CardForeground), OuroUI.Argb(theme.Foreground),
+                OuroUI.Argb(theme.Warning), OuroUI.Argb(theme.Success), OuroUI.Argb(theme.Destructive)),
+            State, banner, Warning.Length > 0, OuroUI.HighContrast);
+
+        frame.Background = OuroUI.Brush(banner ? paint.Surface : 0);
+        frame.BorderBrush = OuroUI.Brush(paint.Edge);
+        frame.BorderThickness = new Thickness(paint.Edge == 0 ? 0 : 1);
+        frame.CornerRadius = new CornerRadius(OuroUI.Theme.Radius);
+        frame.Padding = banner ? new Thickness(BannerPaddingX, BannerPaddingY, BannerPaddingX, BannerPaddingY)
+            : new Thickness(window ? WindowPadding : 0);
+        frame.MaxWidth = window ? WindowMaxWidth : double.PositiveInfinity;
+        body.RowSpacing = banner ? BannerRowGap : window ? WindowGap : Gap;
+
+        Show(dot, banner);
+        dot.Background = OuroUI.Brush(paint.Dot);
+        Show(badge, !banner);
+        badge.Text = OuroUpdateRules.Badge(State);
+        badge.Tone = OuroUpdateRules.BadgeTone(State);
+        Say(line, OuroUpdateRules.Title(State, Before, AppName, Version), paint.Words);
+        Say(description, OuroUpdateRules.Support(Warning, Message, Detail), paint.Description);
+
+        Show(bar, OuroUpdateRules.IsBusy(State));
+        AutomationProperties.SetName(bar, BarName);
+        bar.Foreground = OuroUI.Brush(paint.Bar);
+        bar.Background = OuroUI.Brush(paint.Track);
+        bar.IsIndeterminate = State != OuroUpdateState.Installing || Progress is null;
+        bar.Value = bar.IsIndeterminate ? 0 : Progress.GetValueOrDefault();
+
+        Pair(currentPair, "Current", Current, true);
+        Pair(latestPair, "Latest", Version, State is not (OuroUpdateState.NotChecked or OuroUpdateState.Current));
+        Pair(channelPair, "Channel", Channel, true);
+        Say(checkedText, CheckedAt, paint.Words);
+        Show(details, !banner && details.Children.Any(c => c.Visibility == Visibility.Visible));
+
+        var changes = OuroUpdateRules.WhatsNew(WhatsNew);
+        Show(whats, !banner && ShowsWhatsNew && changes.Count > 0);
+        Say(whatsTitle, string.IsNullOrWhiteSpace(WhatsNewVersion) ? "What's new" : $"What's new in {WhatsNewVersion}", paint.Words);
+        whatsItems.Children.Clear();
+        foreach (var change in changes)
+        {
+            var item = Words();
+            Say(item, change, paint.Words);
+            whatsItems.Children.Add(item);
+        }
+
+        RefreshButtons(banner);
+        Arrange(banner);
+        Report();
+    }
+
+    private void Pair(TextBlock text, string term, string value, bool wanted)
+    {
+        var shown = wanted && !string.IsNullOrWhiteSpace(value);
+        Say(text, shown ? $"{term} {value}" : "", paint.Words);
+        AutomationProperties.SetName(text, shown ? $"{term}, {value}" : "");
+    }
+
+    private void RefreshButtons(bool banner)
+    {
+        var (words, handled, solid) = State switch
+        {
+            OuroUpdateState.UpdateAvailable => ("Download update", downloadPressed is not null, true),
+            OuroUpdateState.ReadyToRelaunch => ("Relaunch to update", relaunchPressed is not null, true),
+            OuroUpdateState.Failed => ("Try again", checkPressed is not null, true),
+            OuroUpdateState.Installing or OuroUpdateState.Unavailable => ("", false, false),
+            _ => ("Check for updates", checkPressed is not null, false)
+        };
+        Show(primary, handled);
+        if (handled)
+        {
+            primary.Label = words;
+            primary.Variant = solid ? OuroVariant.Solid : OuroVariant.Outline;
+        }
+        var checking = State == OuroUpdateState.Checking;
+        primary.IsBusy = checking;
+        AutomationProperties.SetHelpText(primary, checking ? "Checking for updates…" : "");
+
+        var canGoBack = !banner && State != OuroUpdateState.Installing && !string.IsNullOrWhiteSpace(BackVersion) && goBackPressed is not null;
+        Show(back, canGoBack);
+        if (canGoBack) back.Label = $"Go back to {BackVersion}";
+        Show(notes, !banner && openReleasePressed is not null);
+    }
+
+    // Side by side only where it fits: a narrow or large-text surface stacks, so nothing is cut off.
+    private void Arrange(bool banner)
+    {
+        var shown = Buttons().Where(b => b.Visibility == Visibility.Visible).ToArray();
+        Show(actions, shown.Length > 0);
+        var stacked = OuroUI.TextScale >= OuroUI.StackAtTextScale;
+        var wide = banner && !stacked && ActualWidth >= BannerWideWidth && description.Visibility == Visibility.Visible && shown.Length > 0;
+
+        var needed = actions.Spacing * (shown.Length - 1);
+        foreach (var button in shown)
+        {
+            button.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            needed += button.DesiredSize.Width;
+        }
+        var available = ActualWidth - frame.Padding.Left - frame.Padding.Right;
+        actions.Orientation = stacked || (ActualWidth > 0 && needed > available) ? Orientation.Vertical : Orientation.Horizontal;
+
+        Place(header, 0, 0, wide ? 1 : 3);
+        Place(description, wide ? 0 : 1, wide ? 1 : 0, wide ? 1 : 3);
+        Place(bar, 2, 0, 3);
+        Place(details, 3, 0, 3);
+        Place(whats, 4, 0, 3);
+        Place(actions, wide ? 0 : 5, wide ? 2 : 0, wide ? 1 : 3);
+    }
+
+    private static void Place(FrameworkElement e, int row, int column, int span)
+    {
+        Grid.SetRow(e, row);
+        Grid.SetColumn(e, column);
+        Grid.SetColumnSpan(e, span);
+    }
+
+    private void Report()
+    {
+        var banner = IsBanner;
+        var badgePaint = OuroUI.Paint(this, OuroUpdateRules.BadgeTone(State), OuroVariant.Soft);
+        var barShown = OuroUpdateRules.IsBusy(State);
+        var texts = new[] { line, description, currentPair, latestPair, channelPair, checkedText, whatsTitle }
+            .Concat(whatsItems.Children.OfType<TextBlock>());
+        OuroUI.Report(this, barShown ? "Busy" : "", "update-surface",
+            ("announce", "polite"),
+            ("notified", notified),
+            ("buttonNames", string.Join("|", Buttons().Where(b => b.Visibility == Visibility.Visible).Select(b => b.Label))),
+            ("barName", BarName),
+            ("title", OuroPaint.Hex(paint.Words)),
+            ("description", OuroPaint.Hex(paint.Description)),
+            ("descriptionShown", description.Visibility == Visibility.Visible),
+            ("surface", OuroPaint.Hex(paint.Surface)),
+            ("edge", OuroPaint.Hex(paint.Edge)),
+            ("edgeShown", paint.Edge != 0),
+            ("badge", !banner),
+            ("badgeText", OuroPaint.Hex(badgePaint.Label)),
+            ("badgeFill", OuroPaint.Hex(badgePaint.Behind(paint.Surface))),
+            ("dot", banner),
+            ("dotColor", OuroPaint.Hex(paint.Dot)),
+            ("dotBehind", OuroPaint.Hex(paint.Surface)),
+            ("barShown", barShown),
+            ("bar", OuroPaint.Hex(paint.Bar)),
+            ("barBehind", OuroPaint.Hex(paint.Track)),
+            ("pressScale", OuroUI.PressScale),
+            ("textHeight", Math.Round(line.ActualHeight)),
+            ("trimmed", texts.Any(t => t.IsTextTrimmed)),
+            ("stacked", OuroUI.TextScale >= OuroUI.StackAtTextScale),
+            ("accessory", false));
+    }
+}
+
+/// <summary>A UI Automation Group named "Update status"; the progress and buttons are real child peers.</summary>
+public sealed partial class OuroUpdateSurfaceAutomationPeer(OuroUpdateSurface owner) : FrameworkElementAutomationPeer(owner)
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+    protected override string GetClassNameCore() => nameof(OuroUpdateSurface);
+    protected override string GetNameCore() => "Update status";
+    protected override bool IsKeyboardFocusableCore() => owner.IsTabStop;
+}

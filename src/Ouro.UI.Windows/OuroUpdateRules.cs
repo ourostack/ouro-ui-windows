@@ -1,0 +1,156 @@
+namespace Ouro.UI.Windows;
+
+public enum OuroUpdateState
+{
+    NotChecked, Checking, Current, UpdateAvailable, Installing, ReadyToRelaunch, Installed, Unavailable, Failed
+}
+
+public enum OuroUpdatePresentation
+{
+    Inline, Prominent, Window
+}
+
+public enum OuroUpdateBefore
+{
+    Checking, Installing, ReadyToRelaunch
+}
+
+public sealed record OuroUpdateAgentRead(
+    OuroUpdateState State,
+    string Label,
+    string? Current,
+    string? Version,
+    double? Progress,
+    string? Message,
+    IReadOnlyList<string> WhatsNew,
+    string? WhatsNewVersion,
+    string? Back,
+    IReadOnlyList<string> Actions);
+
+/// <summary>
+/// Pure update-state decisions shared with off-WinUI tests. It owns the words, failure wording,
+/// allowed private agent actions, presentation fallback and live/focus state rules.
+/// </summary>
+public static class OuroUpdateRules
+{
+    public static string ToSpecState(OuroUpdateState state) => Normalize(state) switch
+    {
+        OuroUpdateState.NotChecked => "notChecked",
+        OuroUpdateState.Checking => "checking",
+        OuroUpdateState.Current => "current",
+        OuroUpdateState.UpdateAvailable => "updateAvailable",
+        OuroUpdateState.Installing => "installing",
+        OuroUpdateState.ReadyToRelaunch => "readyToRelaunch",
+        OuroUpdateState.Installed => "installed",
+        OuroUpdateState.Unavailable => "unavailable",
+        _ => "failed"
+    };
+
+    public static OuroUpdateState FromSpecState(string? state) => state switch
+    {
+        "notChecked" => OuroUpdateState.NotChecked,
+        "checking" => OuroUpdateState.Checking,
+        "current" => OuroUpdateState.Current,
+        "updateAvailable" => OuroUpdateState.UpdateAvailable,
+        "installing" => OuroUpdateState.Installing,
+        "readyToRelaunch" => OuroUpdateState.ReadyToRelaunch,
+        "installed" => OuroUpdateState.Installed,
+        "unavailable" => OuroUpdateState.Unavailable,
+        "failed" => OuroUpdateState.Failed,
+        _ => OuroUpdateState.NotChecked
+    };
+    public static OuroUpdateState Normalize(OuroUpdateState state) => state switch
+    {
+        OuroUpdateState.NotChecked or OuroUpdateState.Checking or OuroUpdateState.Current
+            or OuroUpdateState.UpdateAvailable or OuroUpdateState.Installing
+            or OuroUpdateState.ReadyToRelaunch or OuroUpdateState.Installed
+            or OuroUpdateState.Unavailable or OuroUpdateState.Failed => state,
+        _ => OuroUpdateState.NotChecked
+    };
+
+    public static string Badge(OuroUpdateState state) => Normalize(state) switch
+    {
+        OuroUpdateState.NotChecked => "Not checked",
+        OuroUpdateState.Checking => "Checking",
+        OuroUpdateState.Current => "Current",
+        OuroUpdateState.UpdateAvailable => "Available",
+        OuroUpdateState.Installing => "Installing",
+        OuroUpdateState.ReadyToRelaunch => "Ready",
+        OuroUpdateState.Installed => "Installed",
+        OuroUpdateState.Unavailable => "Unavailable",
+        _ => "Failed"
+    };
+
+    public static string Title(OuroUpdateState state, OuroUpdateBefore? before, string appName, string version)
+    {
+        var name = string.IsNullOrWhiteSpace(appName) ? "This app" : appName;
+        var hasVersion = !string.IsNullOrWhiteSpace(version);
+        return Normalize(state) switch
+        {
+            OuroUpdateState.NotChecked => "Updates have not been checked yet.",
+            OuroUpdateState.Checking => "Checking for updates…",
+            OuroUpdateState.Current => $"{name} is up to date.",
+            OuroUpdateState.UpdateAvailable => hasVersion ? $"Update {version} is available." : "An update is available.",
+            OuroUpdateState.Installing => "Installing update…",
+            OuroUpdateState.ReadyToRelaunch => hasVersion
+                ? $"Update {version} is downloaded and ready to install."
+                : "The update is downloaded and ready to install.",
+            OuroUpdateState.Installed => hasVersion ? $"Updated to {version} on this launch." : "Updated on this launch.",
+            OuroUpdateState.Unavailable => "Updates are unavailable.",
+            OuroUpdateState.Failed => before switch
+            {
+                OuroUpdateBefore.Checking => "Couldn't check for updates.",
+                OuroUpdateBefore.Installing => hasVersion ? $"Update {version} failed." : "The update failed.",
+                OuroUpdateBefore.ReadyToRelaunch => hasVersion ? $"Update {version} failed." : "The update failed.",
+                _ => "The update check or install failed."
+            },
+            _ => "Updates have not been checked yet."
+        };
+    }
+
+    public static string Support(string warning, string message, string detail)
+    {
+        if (!string.IsNullOrWhiteSpace(warning)) return warning;
+        if (!string.IsNullOrWhiteSpace(message)) return message;
+        return detail ?? "";
+    }
+
+    public static IReadOnlyList<string> WhatsNew(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return [];
+        return value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(v => v.Trim()).Where(v => v.Length > 0).ToArray();
+    }
+
+    public static IReadOnlyList<string> Actions(OuroUpdateState state, string backVersion)
+    {
+        var result = new List<string>();
+        var normalized = Normalize(state);
+        if (normalized is OuroUpdateState.NotChecked or OuroUpdateState.Current or OuroUpdateState.Installed or OuroUpdateState.Failed)
+            result.Add("check");
+        if (normalized == OuroUpdateState.UpdateAvailable)
+            result.Add("download");
+        if (normalized == OuroUpdateState.ReadyToRelaunch)
+            result.Add("relaunch");
+        if (!string.IsNullOrWhiteSpace(backVersion) && normalized != OuroUpdateState.Installing)
+            result.Add("go-back");
+        return result;
+    }
+
+    public static OuroUpdatePresentation EffectivePresentation(OuroUpdateState state, OuroUpdatePresentation presentation) =>
+        Normalize(state) == OuroUpdateState.Installed ? OuroUpdatePresentation.Inline : presentation;
+
+    public static bool ShouldAnnounce(OuroUpdateState previous, OuroUpdateState next, bool initialized) =>
+        initialized && Normalize(previous) != Normalize(next) && Normalize(next) != OuroUpdateState.Installed;
+
+    public static bool IsBusy(OuroUpdateState state) =>
+        Normalize(state) is OuroUpdateState.Checking or OuroUpdateState.Installing;
+
+    public static OuroTone BadgeTone(OuroUpdateState state) => Normalize(state) switch
+    {
+        OuroUpdateState.Current or OuroUpdateState.Installed => OuroTone.Success,
+        OuroUpdateState.UpdateAvailable or OuroUpdateState.ReadyToRelaunch => OuroTone.Warning,
+        OuroUpdateState.Failed => OuroTone.Destructive,
+        _ => OuroTone.Secondary
+    };
+}

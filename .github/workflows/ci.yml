@@ -317,6 +317,14 @@ jobs:
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page chat $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.message.received -Out "$env:EV\uia-chat-$s.json" @h
             $t = @{}; if ($Shots) { $t.Screenshot = "$env:EV\tables-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page tables $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.table.basic -Out "$env:EV\uia-tables-$s.json" @t
+            $u = @{}; if ($Shots) { $u.Screenshot = "$env:EV\updates-$s.png" }
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page updates $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.update-surface.not-checked -Out "$env:EV\uia-updates-$s.json" @u
+            $u2 = @{}; if ($Shots) { $u2.Screenshot = "$env:EV\updates-2-$s.png" }
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page updates-2 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.update-surface.installing -Out "$env:EV\uia-updates-2-$s.json" @u2
+            $u3 = @{}; if ($Shots) { $u3.Screenshot = "$env:EV\updates-3-$s.png" }
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page updates-3 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.update-surface.unavailable -Out "$env:EV\uia-updates-3-$s.json" @u3
+            $u4 = @{}; if ($Shots) { $u4.Screenshot = "$env:EV\updates-4-$s.png" }
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page updates-4 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.update-surface.go-back -Out "$env:EV\uia-updates-4-$s.json" @u4
             $c = @{}; if ($Shots) { $c.Screenshot = "$env:EV\composed-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page composed $extra" -ProcessName OuroShop.WinUI -ReadyId composed.add_item -Out "$env:EV\uia-composed-$s.json" @c
             $q = @{}; if ($Shots) { $q.Screenshot = "$env:EV\ring-$s.png" }
