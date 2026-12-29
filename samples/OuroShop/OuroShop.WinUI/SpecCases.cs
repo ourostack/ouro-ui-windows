@@ -289,6 +289,10 @@ internal sealed class SpecCases
             Label = "Work", SelectedId = "2",
             Rows = new[] { new OuroConversationRow("1", "Mia", "Tue", "The oven is fixed"), new OuroConversationRow("2", "Noor", "Tue", "See you there"), new OuroConversationRow("3", "Theo", "Mon", "Two crates of lemons"), OuroConversationRow.Section("old", "Older"), new OuroConversationRow("4", "Ines", "May", "Thanks") },
         }));
+        // An app that gives no menu.
+        var plain = new OuroConversationList { Label = "Suppliers", Rows = new[] { new OuroConversationRow("1", "Rosa", "Tue", "Lemons on Friday", unread: true), new OuroConversationRow("2", "Otto", "Mon", "Invoice sent") } };
+        plain.Selected += (_, row) => Hear("conversation-list.no-menu", $"select {row}");
+        Extra("conversation-list", "no-menu", plain);
         // Long enough that the first row is out of reach while the last one shows.
         Extra("conversation-list", "long", Chats("long", new()
         {
