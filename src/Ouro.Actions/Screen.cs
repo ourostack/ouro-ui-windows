@@ -31,7 +31,7 @@ public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<
 
 /// <summary>
 /// What draws an app's own screens: HX's components that only show things, Ouro's screen parts and the app's own (core's
-/// <c>ScreenCatalog</c>). Make one with <see cref="OuroScreen.Catalog"/>. It isn't an <see cref="OuroComposedCatalog"/>,
+/// <c>ScreenCatalog</c>). Make one with <see cref="OuroScreenRules.Catalog"/>. It isn't an <see cref="OuroComposedCatalog"/>,
 /// so nothing that takes an agent's catalog takes it, and nobody can add a part once it's made.
 /// </summary>
 public sealed class OuroScreenCatalog
@@ -43,8 +43,8 @@ public sealed class OuroScreenCatalog
         Shown = new OuroComposedCatalog("screen", new ReadOnlyDictionary<string, OuroComponentSpec>(components.ToDictionary(c => c.Key, c => c.Value.Spec, StringComparer.Ordinal)), new Dictionary<string, OuroCatalogAction>());
     }
 
-    /// <summary>The version of the screen parts it was made with (<see cref="OuroScreen.Version"/>).</summary>
-    public int Screen => OuroScreen.Version;
+    /// <summary>The version of the screen parts it was made with (<see cref="OuroScreenRules.Version"/>).</summary>
+    public int Screen => OuroScreenRules.Version;
 
     /// <summary>Every part a screen may hold, by name, in core's order: HX's, Ouro's, then the app's.</summary>
     public IReadOnlyDictionary<string, OuroScreenPart> Components { get; }
@@ -73,7 +73,7 @@ public sealed record OuroScreenEvent(string Id, string Event, JsonObject? Value 
 /// Ouro's screen parts (core's <c>screen.mts</c>), a preview: the parts an app's own screen may hold, the check on its tree,
 /// and the check on each thing a person does to it.
 /// </summary>
-public static class OuroScreen
+public static class OuroScreenRules
 {
     /// <summary>0 while the screen parts are a preview (core's <c>SCREEN_VERSION</c>).</summary>
     public const int Version = 0;

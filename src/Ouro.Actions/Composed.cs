@@ -563,7 +563,7 @@ public static class OuroComposed
 
     /// <summary>
     /// The components an agent's catalog may never hold (core's <c>agentCatalogProblems</c>): a dot in a name means a part
-    /// of an app's own screens (<see cref="OuroScreen"/>), which a card could use to pretend to be the app. Whatever takes an
+    /// of an app's own screens (<see cref="OuroScreenRules"/>), which a card could use to pretend to be the app. Whatever takes an
     /// agent's catalog checks it: <see cref="OuroComposedCatalog.Load"/>, <see cref="TreeUpdateProblems"/>,
     /// <see cref="ApplyTreeUpdate"/>, <see cref="OuroComposedResult.Problems"/> and Ouro.UI.Windows' OuroComposedSurface.
     /// </summary>

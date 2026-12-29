@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Ouro.Actions;
+using Ouro.UI.Windows;
 using Xunit;
 
 namespace Ouro.Tests;
@@ -18,7 +19,7 @@ public class ScreenTests
 
     private static readonly JsonObject Cases = Read("vendor/core/screens.cases.json").AsObject();
 
-    private static readonly OuroScreenCatalog Catalog = OuroScreen.Catalog(Cases["parts"]!.AsObject());
+    private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
 
     private static JsonObject Screen(string name) => Cases["screens"]![name]!.AsObject();
 
@@ -44,7 +45,7 @@ public class ScreenTests
     {
         foreach (var c in Cases["trees"]!.AsArray())
         {
-            var got = Said(OuroScreen.TreeProblems(Catalog, c!["tree"]));
+            var got = Said(OuroScreenRules.TreeProblems(Catalog, c!["tree"]));
             Assert.True(Expected(c).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
     }
@@ -56,7 +57,7 @@ public class ScreenTests
         {
             var screen = c!["screen"]!.GetValue<string>();
             var drawn = c["drawn"]?.GetValue<string>() ?? screen;
-            var got = Said(OuroScreen.EventProblems(Catalog, Screen(screen), c["event"], Screen(drawn)));
+            var got = Said(OuroScreenRules.EventProblems(Catalog, Screen(screen), c["event"], Screen(drawn)));
             Assert.True(Expected(c).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
     }
@@ -100,7 +101,7 @@ public class ScreenTests
     public void A_screens_catalog_holds_what_only_shows_things_Ouros_parts_and_the_apps()
     {
         var shown = OuroComposed.Components.Keys.Where(n => !OuroComposed.InputComponents.Contains(n));
-        string[] want = [.. shown, .. OuroScreen.Components.Keys, .. Cases["parts"]!.AsObject().Select(p => p.Key)];
+        string[] want = [.. shown, .. OuroScreenRules.Components.Keys, .. Cases["parts"]!.AsObject().Select(p => p.Key)];
         Assert.Equal(want, Catalog.Components.Keys);
         Assert.Equal(0, Catalog.Screen);
         Assert.Throws<NotSupportedException>(() => ((IDictionary<string, OuroScreenPart>)Catalog.Components).Add("App.Late", Catalog.Components["App.Wheel"]));
@@ -111,7 +112,7 @@ public class ScreenTests
     public void Screen_Button_has_its_component_specs_props_and_events()
     {
         var spec = Read("vendor/core/components/button.spec.json");
-        var part = OuroScreen.Components["Screen.Button"];
+        var part = OuroScreenRules.Components["Screen.Button"];
         var kinds = new Dictionary<string, OuroPropKind> { ["string"] = OuroPropKind.String, ["enum"] = OuroPropKind.Enum, ["boolean"] = OuroPropKind.Boolean };
         var want = spec["properties"]!.AsArray().Where(p => p!["type"]!.GetValue<string>() != "action").Select(p => (
             p!["name"]!.GetValue<string>(), kinds[p["type"]!.GetValue<string>()], p["required"]?.GetValue<bool>() ?? false,
@@ -143,8 +144,8 @@ public class ScreenTests
     [Fact]
     public void An_apps_own_parts_are_refused_for_each_thing_they_get_wrong_and_taken_when_right()
     {
-        Assert.Empty(OuroScreen.PartProblems(Wheel()));
-        Assert.Empty(OuroScreen.PartProblems(JsonNode.Parse("""{ "App.Card": { "description": "The app's own.", "props": {} } }""")));
+        Assert.Empty(OuroScreenRules.PartProblems(Wheel()));
+        Assert.Empty(OuroScreenRules.PartProblems(JsonNode.Parse("""{ "App.Card": { "description": "The app's own.", "props": {} } }""")));
         var wrong = new (JsonNode Parts, string Says)[]
         {
             (new JsonArray(), "object of"),
@@ -179,8 +180,8 @@ public class ScreenTests
         };
         foreach (var (parts, says) in wrong)
         {
-            Assert.Contains(says, string.Join(" ", OuroScreen.PartProblems(parts)));
-            if (parts is JsonObject o) Assert.Contains(says, Assert.Throws<InvalidDataException>(() => OuroScreen.Catalog(o)).Message);
+            Assert.Contains(says, string.Join(" ", OuroScreenRules.PartProblems(parts)));
+            if (parts is JsonObject o) Assert.Contains(says, Assert.Throws<InvalidDataException>(() => OuroScreenRules.Catalog(o)).Message);
         }
     }
 
@@ -191,23 +192,23 @@ public class ScreenTests
         var press = JsonNode.Parse("""{ "id": "send", "event": "press" }""");
         JsonObject deep = new() { ["id"] = "d", ["component"] = "Stack", ["props"] = new JsonObject(), ["children"] = new JsonArray() };
         for (var i = 0; i < 20_000; i++) deep = new() { ["id"] = "d", ["component"] = "Stack", ["props"] = new JsonObject(), ["children"] = new JsonArray(deep) };
-        Assert.Single(OuroScreen.TreeProblems(Catalog, deep));
+        Assert.Single(OuroScreenRules.TreeProblems(Catalog, deep));
         foreach (var bad in new JsonNode?[] { null, 5, "home", new JsonObject(), JsonNode.Parse("""{ "id": "home", "props": null }"""), deep })
         {
-            Assert.Single(OuroScreen.EventProblems(Catalog, bad, press, home));
-            Assert.Single(OuroScreen.EventProblems(Catalog, home, press, bad));
+            Assert.Single(OuroScreenRules.EventProblems(Catalog, bad, press, home));
+            Assert.Single(OuroScreenRules.EventProblems(Catalog, home, press, bad));
         }
         // A child nobody can read is passed over, and a part this catalog lacks takes no events.
         var odd = (JsonObject)home.DeepClone();
         var children = odd["children"]!.AsArray();
         children.Insert(0, JsonNode.Parse("""{ "id": "x", "component": "App.Gone", "props": {}, "children": [] }"""));
         children.Insert(0, null);
-        Assert.Empty(OuroScreen.EventProblems(Catalog, odd, press, odd));
+        Assert.Empty(OuroScreenRules.EventProblems(Catalog, odd, press, odd));
         var list = JsonNode.Parse("""{ "id": "l", "component": "App.List", "props": { "name": "Shopping" }, "children": [null, { "id": "milk", "component": "App.Row", "props": {}, "children": [] }] }""");
-        Assert.Empty(OuroScreen.EventProblems(Catalog, list, JsonNode.Parse("""{ "id": "l", "event": "reorder", "value": { "order": ["milk"], "id": "milk" } }"""), list));
-        Assert.Equal("/event", OuroScreen.EventProblems(Catalog, odd, JsonNode.Parse("""{ "id": "x", "event": "press" }"""), odd)[0].Path);
+        Assert.Empty(OuroScreenRules.EventProblems(Catalog, list, JsonNode.Parse("""{ "id": "l", "event": "reorder", "value": { "order": ["milk"], "id": "milk" } }"""), list));
+        Assert.Equal("/event", OuroScreenRules.EventProblems(Catalog, odd, JsonNode.Parse("""{ "id": "x", "event": "press" }"""), odd)[0].Path);
         var infinite = new JsonObject { ["id"] = "note", ["event"] = "change", ["value"] = new JsonObject { ["text"] = "", ["edit"] = double.PositiveInfinity } };
-        Assert.Equal("/value/edit", OuroScreen.EventProblems(Catalog, home, infinite, home)[0].Path);
+        Assert.Equal("/value/edit", OuroScreenRules.EventProblems(Catalog, home, infinite, home)[0].Path);
     }
 
     [Fact]
@@ -215,7 +216,63 @@ public class ScreenTests
     {
         var e = new OuroScreenEvent("list", "reorder", new JsonObject { ["order"] = new JsonArray("eggs", "milk"), ["id"] = "eggs" }, OuroPressOrigin.AssistiveTechnology);
         Assert.Equal("""{"id":"list","event":"reorder","value":{"order":["eggs","milk"],"id":"eggs"},"origin":"assistive-technology"}""", OuroJson.Write(e.ToJson()));
-        Assert.Empty(OuroScreen.EventProblems(Catalog, Screen("home"), e.ToJson(), Screen("home")));
+        Assert.Empty(OuroScreenRules.EventProblems(Catalog, Screen("home"), e.ToJson(), Screen("home")));
         Assert.Equal("""{"id":"send","event":"press"}""", OuroJson.Write(new OuroScreenEvent("send", "press").ToJson()));
+    }
+
+    // OuroScreen's turns (src/Ouro.UI.Windows/OuroScreenTurns.cs): what the gallery's screen page does on Windows, off it.
+    private static JsonObject Photos(int count, bool sent = false) => JsonNode.Parse($$"""
+        { "id": "photos", "component": "Card", "props": {}, "children": [
+          { "id": "title", "component": "Heading", "props": { "text": "Holiday photos" }, "children": [] },
+          { "id": "send", "component": "Screen.Button", "props": { "label": "{{(sent ? "Sent" : $"Send {count} photos")}}", "disabled": {{(sent ? "true" : "false")}} }, "children": [] },
+          { "id": "all", "component": "Screen.Button", "props": { "label": "Select all", "variant": "outline" }, "children": [] },
+          { "id": "delete", "component": "Screen.Button", "props": { "label": "Delete {{count}} photos", "tone": "destructive", "exact": true }, "children": [] }
+        ] }
+        """)!.AsObject();
+
+    private static (OuroScreenTurns Turns, List<OuroScreenEvent> Got, TaskCompletionSource Gate) Turns(JsonObject tree, Func<OuroScreenEvent, JsonObject?> answer)
+    {
+        var got = new List<OuroScreenEvent>();
+        var gate = new TaskCompletionSource();
+        var turns = new OuroScreenTurns { Catalog = OuroScreenRules.Catalog(), Tree = tree };
+        Assert.Empty(OuroScreenRules.TreeProblems(turns.Catalog, tree));
+        turns.Answer = async e =>
+        {
+            got.Add(e);
+            await gate.Task;
+            if (answer(e) is { } next) turns.Tree = next;
+        };
+        return (turns, got, gate);
+    }
+
+    [Fact]
+    public async Task A_second_tap_is_refused_once_the_app_has_disabled_the_button()
+    {
+        var (turns, got, gate) = Turns(Photos(3), e => Photos(3, sent: true));
+        var first = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer));
+        // The second tap lands while the app is still answering the first, on the button as it was.
+        Assert.True(turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer)).IsCompleted);
+        Assert.Single(got);
+        gate.SetResult();
+        await first;
+        Assert.Equal(OuroPressOrigin.Pointer, Assert.Single(got).Origin);
+        Assert.Equal((1, 1), (turns.Counted, turns.Refused));
+        Assert.Equal("/id \"send\" is disabled.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+    }
+
+    [Fact]
+    public async Task A_tap_on_Delete_3_photos_is_refused_once_it_has_become_5_and_counts_on_the_5()
+    {
+        var (turns, got, gate) = Turns(Photos(3), e => e.Id == "all" ? Photos(5) : null);
+        var first = turns.Act(new OuroScreenEvent("all", "press", null, OuroPressOrigin.Keyboard));
+        _ = turns.Act(new OuroScreenEvent("delete", "press", null, OuroPressOrigin.Pointer));
+        gate.SetResult();
+        await first;
+        Assert.Equal(new[] { "all" }, got.Select(e => e.Id));
+        Assert.Equal("/id \"delete\" changed after the person acted.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+        // The person sees five now, and their tap on it counts.
+        await turns.Act(new OuroScreenEvent("delete", "press", null, OuroPressOrigin.AssistiveTechnology));
+        Assert.Equal(new[] { "all", "delete" }, got.Select(e => e.Id));
+        Assert.Equal((2, 1), (turns.Counted, turns.Refused));
     }
 }
