@@ -36,8 +36,15 @@ public sealed partial class OuroPageHeader : ContentControl
     /// <summary>Core's metrics, in effective pixels: between the words, and between the picture, the words and the actions.</summary>
     public const double Gap = 8, BlockGap = 16;
 
-    /// <summary>Below this width its actions go under the title. Web's number, measured on the header instead of the window, so a header in a narrow pane stacks too.</summary>
-    public const double StackWidth = 640;
+    /// <summary>Below this width a large title is set smaller. Web's number, measured on the header instead of the window.</summary>
+    public const double NarrowWidth = 640;
+
+    /// <summary>The width below which the actions used to go under the title. They now go under it only where they don't fit beside it.</summary>
+    [Obsolete("The actions go under the title only where they don't fit beside it. For the large title's width, use NarrowWidth.")]
+    public const double StackWidth = NarrowWidth;
+
+    /// <summary>The least room the title keeps beside the actions, at most half the header's width: web's 11rem. Narrower, the actions go under it.</summary>
+    public const double TitleRoom = 176;
 
     // Web's 65 characters, in the description's 14 epx text.
     private const double DescriptionWidth = 490;
@@ -47,6 +54,7 @@ public sealed partial class OuroPageHeader : ContentControl
     private TextBlock? eyebrow, title, description;
     private FrameworkElement? media, content;
     private Grid? row;
+    private FrameworkElement? heading;
     private OuroWrapPanel? bar;
     private Rectangle? line;
 
@@ -88,8 +96,9 @@ public sealed partial class OuroPageHeader : ContentControl
     public object? Media { get => GetValue(MediaProperty); set => SetValue(MediaProperty, value); }
 
     /// <summary>
-    /// The page's actions, such as Edit and Share buttons, in Tab order: beside the title where they fit, and under it in a narrow
-    /// header, at large text sizes, or where they would split a word of the title. They wrap onto more rows when they need to.
+    /// The page's actions, such as Edit and Share buttons, in Tab order: level with the title's first line where they fit, and under
+    /// it at large text sizes or where they would split a word of the title or leave it too little room. They wrap onto more rows when
+    /// they need to.
     /// </summary>
     public IReadOnlyList<FrameworkElement> Actions
     {
@@ -120,6 +129,7 @@ public sealed partial class OuroPageHeader : ContentControl
         content = GetTemplateChild("BodyPresenter") as FrameworkElement;
         line = GetTemplateChild("Line") as Rectangle;
         row = GetTemplateChild("Row") as Grid;
+        heading = GetTemplateChild("Heading") as FrameworkElement;
         bar = new OuroWrapPanel { Spacing = Gap, Grows = false };
         row?.Children.Add(bar);
         Fill();
@@ -167,25 +177,28 @@ public sealed partial class OuroPageHeader : ContentControl
     private void Place(double width)
     {
         if (title is null || row is null || bar is null) return;
-        var narrow = width < StackWidth;
-        var (size, lineHeight) = Size == OuroPageHeaderSize.Large ? (narrow ? (40d, 54d) : (60d, 81d)) : Level == OuroHeadingLevel.H2 ? (24d, 32d) : (30d, 36d);
+        var (size, lineHeight) = Size == OuroPageHeaderSize.Large ? (width < NarrowWidth ? (40d, 54d) : (60d, 81d)) : Level == OuroHeadingLevel.H2 ? (24d, 32d) : (30d, 36d);
         title.FontSize = size;
         title.LineHeight = lineHeight;
         // Larger text needs more than the line height it has at 100%.
         title.LineStackingStrategy = OuroUI.TextScale > 1 ? LineStackingStrategy.MaxHeight : LineStackingStrategy.BlockLineHeight;
         var any = actions.Count > 0;
-        IsStacked = narrow || OuroUI.TextScale >= OuroUI.StackAtTextScale || any && Splits(width, size);
+        IsStacked = OuroUI.TextScale >= OuroUI.StackAtTextScale || any && Crowds(width, size);
         row.ColumnSpacing = any && !IsStacked ? BlockGap : 0;
         row.RowSpacing = any && IsStacked ? BlockGap : 0;
         Grid.SetRow(bar, IsStacked ? 1 : 0);
         Grid.SetColumn(bar, IsStacked ? 0 : 1);
         bar.HorizontalAlignment = IsStacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        bar.VerticalAlignment = VerticalAlignment.Bottom;
+        bar.VerticalAlignment = VerticalAlignment.Top;
         bar.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        // Beside the title, the actions and the title's first line share a middle: whichever is shorter moves down by half the difference.
+        var shift = IsStacked || !any ? 0 : (lineHeight * OuroUI.TextScale - (bar.DesiredSize.Height - bar.Margin.Top)) / 2;
+        bar.Margin = new Thickness(0, Math.Max(0, shift), 0, 0);
+        if (heading is not null) heading.Margin = new Thickness(0, Math.Max(0, -shift), 0, 0);
     }
 
-    /// <summary>Whether the actions, side by side, leave less than the title's longest word.</summary>
-    private bool Splits(double width, double size)
+    /// <summary>Whether the actions, side by side, leave the title less than its longest word, or less than its room.</summary>
+    private bool Crowds(double width, double size)
     {
         var everything = new FoundationSize(double.PositiveInfinity, double.PositiveInfinity);
         probe.FontFamily = title!.FontFamily;
@@ -194,7 +207,8 @@ public sealed partial class OuroPageHeader : ContentControl
         probe.Measure(everything);
         bar!.Visibility = Visibility.Visible;
         bar.Measure(everything);
-        return bar.DesiredSize.Width + BlockGap + probe.DesiredSize.Width > width;
+        var room = Math.Max(probe.DesiredSize.Width, Math.Min(width / 2, TitleRoom * OuroUI.TextScale));
+        return bar.DesiredSize.Width + BlockGap + room > width;
     }
 
     private void Refresh()
