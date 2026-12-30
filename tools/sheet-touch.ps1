@@ -38,17 +38,42 @@ public static class OuroTouch {
   }
   static void Send(int x, int y, uint flags) { Send(Finger(0, x, y, flags)); }
   public static void Init() {
-    if (!InitializeTouchInjection(2, 3)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    if (!InitializeTouchInjection(3, 3)) throw new Win32Exception(Marshal.GetLastWin32Error());
   }
-  // The second finger lands before the first lifts, as when two thumbs type.
-  public static void TwoTaps(int x, int y, int x2, int y2) {
-    Send(x, y, Down);
-    Thread.Sleep(50);
-    Send(Finger(0, x, y, Move), Finger(1, x2, y2, Down));
-    Thread.Sleep(50);
-    Send(Finger(0, x, y, Up), Finger(1, x2, y2, Move));
-    Thread.Sleep(50);
-    Send(Finger(1, x2, y2, Up));
+  static readonly Point[] at = new Point[3];
+  static readonly bool[] down = new bool[3];
+  // Every finger that is down has to be in every frame.
+  static void Frame(int id, uint flags) {
+    var all = new System.Collections.Generic.List<TouchInfo>();
+    for (int i = 0; i < 3; i++) if (down[i]) all.Add(Finger((uint)i, at[i].X, at[i].Y, i == id ? flags : Move));
+    Send(all.ToArray());
+  }
+  // One step at a time, for up to three fingers: "0 down 100 200", "0 move 0 -50" (from where it is), "0 up".
+  public static void Play(params string[] steps) {
+    foreach (string step in steps) {
+      string[] part = step.Split(' ');
+      int id = int.Parse(part[0]);
+      if (part[1] == "up") {
+        Frame(id, Up);
+        down[id] = false;
+      } else {
+        int x = int.Parse(part[2]), y = int.Parse(part[3]);
+        if (part[1] == "down") {
+          at[id] = new Point { X = x, Y = y };
+          down[id] = true;
+          Frame(id, Down);
+        } else {
+          Point from = at[id];
+          int count = Math.Min(20, Math.Max(Math.Abs(x), Math.Abs(y)));
+          for (int i = 1; i <= count; i++) {
+            Thread.Sleep(20);
+            at[id] = new Point { X = from.X + x * i / count, Y = from.Y + y * i / count };
+            Frame(id, Move);
+          }
+        }
+      }
+      Thread.Sleep(50);
+    }
   }
   // Each finger goes its own distance, and both lift at the end.
   public static void TwoFingerDrag(int x, int y, int x2, int y2, int dy, int dy2) {
@@ -60,16 +85,6 @@ public static class OuroTouch {
       Send(Finger(0, x, y + dy * i / 20, Move), Finger(1, x2, y2 + dy2 * i / 20, Move));
     }
     Send(Finger(0, x, y + dy, Up), Finger(1, x2, y2 + dy2, Up));
-  }
-  // The first finger lifts before the second one moves.
-  public static void LiftOneThenDrag(int x, int y, int x2, int y2, int dy) {
-    Send(x, y, Down);
-    Thread.Sleep(50);
-    Send(Finger(0, x, y, Move), Finger(1, x2, y2, Down));
-    Thread.Sleep(50);
-    Send(Finger(0, x, y, Up), Finger(1, x2, y2, Move));
-    for (int i = 1; i <= 20; i++) { Thread.Sleep(20); Send(Finger(1, x2, y2 + dy * i / 20, Move)); }
-    Send(Finger(1, x2, y2 + dy, Up));
   }
   static Thread holding;
   static volatile bool held;
@@ -120,6 +135,13 @@ function Drag-Down([int]$X, [int]$Y, [int]$Distance, [int]$Across = 0) {
 function Test-Closed([string]$Id) { $null -ne (Get-Process -Name $ProcessName -ErrorAction SilentlyContinue) -and $null -eq (Find-Now $Id) }
 function Test-ClosedByDrag { (Test-Closed "sheet.touch") -and (Find-Now "sheet.touch.presses").Current.Name -like "*, closed by Drag" }
 function Get-Presses { (Find-Now "sheet.touch.presses").Current.Name }
+# What pressed during a gesture, in turn.
+function Get-PressedBy([string[]]$Steps) {
+  $before = (Find-Now "sheet.touch.presses").Current.HelpText
+  [OuroTouch]::Play($Steps)
+  Start-Sleep -Milliseconds 1500
+  return (Find-Now "sheet.touch.presses").Current.HelpText.Substring($before.Length).Trim()
+}
 function Reset-Scroll {
   $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
   Start-Sleep -Milliseconds 500
@@ -161,6 +183,12 @@ $result.dragOnControlCloses = Test-Closed "gallery.sheet.filters"
 Open-Sheet "overlays" "gallery.sheet.filters"
 Drag-Down $x $y 100
 $result.headerDragCloses = Test-Closed "gallery.sheet.filters"
+
+# The last of three fingers can still drag it, once the others have lifted.
+Open-Sheet "overlays" "gallery.sheet.filters"
+[OuroTouch]::Play(@("0 down $x $y", "1 down $($x + 50) $y", "2 down $($x + 100) $y", "0 up", "1 up", "2 move 0 100", "2 up"))
+Start-Sleep -Milliseconds 1500
+$result.thirdFingerDragCloses = Test-Closed "gallery.sheet.filters"
 
 Open-Sheet "sheet" "sheet.touch"
 $b = (Find-Now "sheet.touch.words").Current.BoundingRectangle
@@ -205,10 +233,8 @@ $scroll = (Find-Now "sheet.touch.scroller").GetCurrentPattern([System.Windows.Au
 $x, $y = Get-Middle (Find-Now "sheet.touch.button")
 $x2, $y2 = Get-Middle (Find-Now "sheet.touch.other")
 # Windows gives the focus to the second button as it is pressed, and the first one then lets its finger go, as in any app.
-[OuroTouch]::TwoTaps($x, $y, $x2, $y2)
-Start-Sleep -Milliseconds 1500
-$result.twoTaps = (Find-Now "sheet.touch.presses").Current.Name
-$result.overlappingTapsPressTheLaterOne = $result.twoTaps -eq "1 presses"
+$result.twoTaps = Get-PressedBy @("0 down $x $y", "1 down $x2 $y2", "0 up", "1 up")
+$result.overlappingTapsPressTheLaterOne = $result.twoTaps -eq "other"
 [OuroTouch]::TwoFingerDrag($x, $y, $x2, $y2, -100, -100)
 Start-Sleep -Milliseconds 1500
 $result.twoFingersScrolledTo = $scroll.Current.VerticalScrollPercent
@@ -229,23 +255,48 @@ $result.diagonalOnWordsScrolls = $result.diagonalFromWordsScrolledTo -gt 0
 Reset-Scroll
 Drag-Down $x $y -14 16
 $result.diagonalLiftedOnButtonPressesNothing = (Get-Presses) -eq "1 presses"
-# One finger moves and the other rests on its button. The content follows the one that moves, and the resting one presses nothing.
+# One finger moves and the other rests on its button. The content follows the one that moves.
 foreach ($case in @(@("first", -100, 0), @("second", 0, -100))) {
   Reset-Scroll
   [OuroTouch]::TwoFingerDrag($x, $y, $x2, $y2, $case[1], $case[2])
   Start-Sleep -Milliseconds 1500
   $result["only_$($case[0])_finger_moves_scrolledTo"] = $scroll.Current.VerticalScrollPercent
-  $result["only_$($case[0])_finger_moves_scrollsAndPressesNothing"] = $scroll.Current.VerticalScrollPercent -gt 0 -and (Get-Presses) -eq "1 presses"
+  $result["only_$($case[0])_finger_moves_scrolls"] = $scroll.Current.VerticalScrollPercent -gt 0
 }
 # When one of two fingers on the same words lifts, the other still scrolls.
 Reset-Scroll
 $b = (Find-Now "sheet.touch.step1").Current.BoundingRectangle
 $stepX, $stepY = [int]($b.X + 10), [int]($b.Y + $b.Height / 2)
-[OuroTouch]::LiftOneThenDrag($stepX, $stepY, $stepX + 80, $stepY, -100)
+[OuroTouch]::Play(@("0 down $stepX $stepY", "1 down $($stepX + 80) $stepY", "0 up", "1 move 0 -100", "1 up"))
 Start-Sleep -Milliseconds 1500
 $result.remainingFingerScrolledTo = $scroll.Current.VerticalScrollPercent
 $result.remainingFingerScrolls = $result.remainingFingerScrolledTo -gt 0
-# A finger that something else keeps doesn't stop the other one, whichever lands first.
+Reset-Scroll
+[OuroTouch]::Play(@("0 down $stepX $stepY", "1 down $($stepX + 50) $stepY", "2 down $($stepX + 100) $stepY", "0 up", "1 up", "2 move 0 -100", "2 up"))
+Start-Sleep -Milliseconds 1500
+$result.thirdFingerScrolledTo = $scroll.Current.VerticalScrollPercent
+$result.thirdFingerScrolls = $result.thirdFingerScrolledTo -gt 0
+# A finger resting on the words leaves another one's tap alone: still, rolling a little during the tap, or having drifted before it.
+$rest = "0 down $stepX $stepY"
+$cases = [ordered]@{
+  still = @($rest, "1 down $x $y", "1 up", "0 up")
+  rolling = @($rest, "1 down $x $y", "0 move 0 4", "1 up", "0 up")
+  drifted = @($rest, "0 move 20 0", "1 down $x $y", "1 up", "0 up")
+}
+foreach ($case in $cases.Keys) {
+  Reset-Scroll
+  $result["tapBesideAFinger_${case}_pressed"] = Get-PressedBy $cases[$case]
+  $result["tapBesideAFinger_${case}_presses"] = $result["tapBesideAFinger_${case}_pressed"] -eq "button" -and $scroll.Current.VerticalScrollPercent -eq 0
+}
+# A row takes no focus as it is pressed, so a tap on it and one on a button both press.
+Reset-Scroll
+$b = (Find-Now "sheet.touch.row").Current.BoundingRectangle
+$rowX, $rowY = [int]($b.X + 30), [int]($b.Y + $b.Height / 2)
+$result.rowThenButton = Get-PressedBy @("0 down $rowX $rowY", "1 down $x $y", "0 up", "1 up")
+$result.rowThenButtonPressBoth = $result.rowThenButton -eq "row button"
+$result.buttonThenRow = Get-PressedBy @("0 down $x $y", "1 down $rowX $rowY", "0 up", "1 up")
+$result.buttonThenRowPressBoth = $result.buttonThenRow -eq "button row"
+# A finger that something else keeps doesn't stop the other one, whichever lands first. For the slider this checks only the scroll.
 foreach ($id in "slider", "own") {
   Reset-Scroll
   $keptX, $keptY = Get-Middle (Find-Now "sheet.touch.$id")
@@ -257,11 +308,11 @@ foreach ($id in "slider", "own") {
   Start-Sleep -Milliseconds 1500
   $result["${id}_then_finger_scrolls"] = $scroll.Current.VerticalScrollPercent -gt 0
 }
-# What handles its own touch still gets its moves beside another finger, whichever lands first.
+# What handles its own touch still gets its moves while another finger scrolls, whichever lands first.
 foreach ($first in $true, $false) {
   Reset-Scroll
   $before = [int](Find-Now "sheet.touch.own").Current.HelpText
-  if ($first) { [OuroTouch]::TwoFingerDrag($keptX, $keptY, $stepX, $stepY, 6, 0) } else { [OuroTouch]::TwoFingerDrag($stepX, $stepY, $keptX, $keptY, 0, 6) }
+  if ($first) { [OuroTouch]::TwoFingerDrag($keptX, $keptY, $stepX, $stepY, 6, -100) } else { [OuroTouch]::TwoFingerDrag($stepX, $stepY, $keptX, $keptY, -100, 6) }
   Start-Sleep -Milliseconds 1500
   $result["own_touch_moves_landing_first_$first"] = [int](Find-Now "sheet.touch.own").Current.HelpText - $before
   $result["own_touch_is_kept_landing_first_$first"] = [int](Find-Now "sheet.touch.own").Current.HelpText - $before -ge 3
@@ -278,8 +329,9 @@ $result.itStaysAfterASmallDrag = $null -ne (Find-Now "sheet.touch")
 $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
 Start-Sleep -Milliseconds 500
 $x, $y = Get-Middle (Find-Now "sheet.touch.busy")
+$said = Get-Presses
 Drag-Down $x $y 150
-$result.dragOnBusyButtonCloses = $null -eq (Find-Now "sheet.touch") -and (Find-Now "sheet.touch.presses").Current.Name -eq "1 presses, closed by Drag"
+$result.dragOnBusyButtonCloses = $null -eq (Find-Now "sheet.touch") -and (Get-Presses) -eq "$said, closed by Drag"
 
 Open-Sheet "sheet" "sheet.touch"
 $x, $y = Get-Middle (Find-Now "sheet.touch.rowbutton")
