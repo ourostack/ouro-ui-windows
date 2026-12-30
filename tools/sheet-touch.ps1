@@ -186,7 +186,7 @@ $result.headerDragCloses = Test-Closed "gallery.sheet.filters"
 
 # The last of three fingers can still drag it, once the others have lifted.
 Open-Sheet "overlays" "gallery.sheet.filters"
-[OuroTouch]::Play(@("0 down $x $y", "1 down $($x + 50) $y", "2 down $($x + 100) $y", "0 up", "1 up", "2 move 0 100", "2 up"))
+[OuroTouch]::Play([string[]]@("0 down $x $y", "1 down $($x + 50) $y", "2 down $($x + 100) $y", "0 up", "1 up", "2 move 0 100", "2 up"))
 Start-Sleep -Milliseconds 1500
 $result.thirdFingerDragCloses = Test-Closed "gallery.sheet.filters"
 
@@ -224,9 +224,14 @@ Drag-Down $x $y -100
 $result.dragOnButtonScrolls = $scroll.Current.VerticalScrollPercent -gt 0 -and (Find-Now "sheet.touch.presses").Current.Name -eq "1 presses"
 $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
 Start-Sleep -Milliseconds 500
+# The button takes the next touch after a drag that left the sheet open.
+Drag-Down $x $y 20
+$result.pressesAfterAShortDrag = Get-Presses
+Drag-Down $x $y 0
+$result.tapAfterAShortDragPresses = $result.pressesAfterAShortDrag -eq "1 presses" -and (Get-Presses) -eq "2 presses"
 Drag-Down $x $y 150
 $result.said = (Find-Now "sheet.touch.presses").Current.Name
-$result.dragOnButtonCloses = $null -eq (Find-Now "sheet.touch") -and $result.said -eq "1 presses, closed by Drag"
+$result.dragOnButtonCloses = $null -eq (Find-Now "sheet.touch") -and $result.said -eq "2 presses, closed by Drag"
 
 Open-Sheet "sheet" "sheet.touch"
 $scroll = (Find-Now "sheet.touch.scroller").GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
@@ -267,12 +272,12 @@ foreach ($case in @(@("first", -100, 0), @("second", 0, -100))) {
 Reset-Scroll
 $b = (Find-Now "sheet.touch.step1").Current.BoundingRectangle
 $stepX, $stepY = [int]($b.X + 10), [int]($b.Y + $b.Height / 2)
-[OuroTouch]::Play(@("0 down $stepX $stepY", "1 down $($stepX + 80) $stepY", "0 up", "1 move 0 -100", "1 up"))
+[OuroTouch]::Play([string[]]@("0 down $stepX $stepY", "1 down $($stepX + 80) $stepY", "0 up", "1 move 0 -100", "1 up"))
 Start-Sleep -Milliseconds 1500
 $result.remainingFingerScrolledTo = $scroll.Current.VerticalScrollPercent
 $result.remainingFingerScrolls = $result.remainingFingerScrolledTo -gt 0
 Reset-Scroll
-[OuroTouch]::Play(@("0 down $stepX $stepY", "1 down $($stepX + 50) $stepY", "2 down $($stepX + 100) $stepY", "0 up", "1 up", "2 move 0 -100", "2 up"))
+[OuroTouch]::Play([string[]]@("0 down $stepX $stepY", "1 down $($stepX + 50) $stepY", "2 down $($stepX + 100) $stepY", "0 up", "1 up", "2 move 0 -100", "2 up"))
 Start-Sleep -Milliseconds 1500
 $result.thirdFingerScrolledTo = $scroll.Current.VerticalScrollPercent
 $result.thirdFingerScrolls = $result.thirdFingerScrolledTo -gt 0
@@ -290,9 +295,9 @@ foreach ($case in $cases.Keys) {
   $result["tapBesideAFinger_${case}_pressed"] = Get-PressedBy $cases[$case]
   $result["tapBesideAFinger_${case}_presses"] = $result["tapBesideAFinger_${case}_pressed"] -eq "button" -and $scroll.Current.VerticalScrollPercent -eq 0 -and [Math]::Abs((Find-Now "sheet.touch").Current.BoundingRectangle.Y - $sheetY) -le 1
 }
-# Two fingers scroll in the middle of a drag too, and the one that rested on a button presses nothing. The content moves half as far as the finger does, so the button stays under the other one.
+# Two fingers scroll in the middle of a drag too, and the one that rested on a button presses nothing. The content moves half as far as the finger does, so the button stays under the other one. After the drag, the button is lower by as much as the sheet moved.
 $cases = [ordered]@{
-  scrollDuringADrag = @($rest, "0 move 0 30", "1 down $x $($y - 10)", "0 move 0 -50", "1 up", "0 up")
+  scrollDuringADrag = @($rest, "0 move 0 30", "1 down $x $($y + 20)", "0 move 0 -50", "1 up", "0 up")
   restingOnAButton = @($rest, "1 down $x $($y - 10)", "0 move 0 -50", "1 up", "0 up")
 }
 foreach ($case in $cases.Keys) {
