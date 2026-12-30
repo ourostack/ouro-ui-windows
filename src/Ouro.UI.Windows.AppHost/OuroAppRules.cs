@@ -160,7 +160,7 @@ public abstract record OuroAppInput
         public override long Now => At;
     }
 
-    /// <summary>Time passed. <paramref name="Ran"/> is how much of it the app was running, in milliseconds, since the last clock or since the message in flight was sent.</summary>
+    /// <summary>Time passed. <paramref name="Ran"/> is how many milliseconds the app has been running since the last clock, or since the message in flight was sent if that was later. Time asleep doesn't count.</summary>
     public sealed record Clock(long At, double Ran, JsonObject Start) : OuroAppInput
     {
         public override long Now => At;
@@ -319,14 +319,27 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
 
     private sealed class OpenJob(JsonObject job, int generation, bool holdsLock)
     {
-        public JsonObject Job { get; } = job;
-        public string Id => Text(Job["id"]);
-        public string Kind => Text(Job["kind"]);
+        private JobState state = JobState.Ended;
+
+        // What was asked, until it has ended: a finished save must not keep its file in memory.
+        public JsonObject? Job { get; private set; } = job;
+        public string Id { get; } = Text(job["id"]);
+        public string Kind { get; } = Text(job["kind"]);
+        public bool Finish { get; } = OuroAppMessages.IsBool(job["finish"], true);
         public bool IsSave => OuroAppMessages.IsStoreJob(Kind);
         public int Generation { get; } = generation;
 
         // Finishing: a save whose brain has gone. It runs to its end and nobody is told.
-        public JobState State { get; set; } = JobState.Ended;
+        public JobState State
+        {
+            get => state;
+            set
+            {
+                state = value;
+                if (value is not (JobState.Running or JobState.Finishing)) Job = null;
+            }
+        }
+
         public bool HoldsLock { get; } = holdsLock;
     }
 
@@ -356,6 +369,10 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
     private Item? activeCall;
     private double activeMilliseconds;
     private readonly List<OpenJob> jobs = [];
+
+    // The ids of this brain's jobs that are over. None can be used again.
+    private readonly HashSet<string> usedIds = new(StringComparer.Ordinal);
+    private int usedBy;
     private List<OuroAppInboxEntry> inbox = [];
     private readonly List<string> given = [];
     private List<string> counted = [];
@@ -897,7 +914,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
             foreach (var job in list)
             {
                 var id = job is JsonObject o && OuroAppMessages.IsString(o["id"], out var s) && !OuroAppMessages.IsBlank(s) ? s : null;
-                if (id is not null && (FindJob(id, Generation) is not null || newJobs.Any(j => Text(j["id"]) == id)))
+                if (id is not null && (usedIds.Contains(id) || FindJob(id, Generation) is not null || newJobs.Any(j => Text(j["id"]) == id)))
                 {
                     effects.Add(new OuroAppEffect.Report($"job {id} has had its answer promised already"));
                     jobLeftOut = true;
@@ -1020,7 +1037,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         {
             // Nobody is left to hear an answer.
             foreach (var item in jobs.ToList())
-                if (item.State == JobState.Running && !OuroAppMessages.IsBool(item.Job["finish"], true) && !item.IsSave) Cancel(item, effects, null);
+                if (item.State == JobState.Running && !item.Finish && !item.IsSave) Cancel(item, effects, null);
             RefuseWaitingEvents(effects);
             KeepWaitingCalls(effects);
             queue = [];
@@ -1184,9 +1201,18 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         }
         Settle(now, effects);
         SettleBack(effects);
-        // An old brain's jobs that have ended can't be named again.
-        jobs.RemoveAll(item => item.Generation != Generation && item.State is not (JobState.Running or JobState.Finishing));
+        ForgetJobs();
         return effects;
+    }
+
+    // A job that is over leaves its id behind, and an old brain's leaves nothing.
+    private void ForgetJobs()
+    {
+        if (usedBy != Generation) usedIds.Clear();
+        usedBy = Generation;
+        foreach (var item in jobs)
+            if (item.Generation == Generation && item.State == JobState.Ended) usedIds.Add(item.Id);
+        jobs.RemoveAll(item => item.State == JobState.Ended || (item.Generation != Generation && item.State is not (JobState.Running or JobState.Finishing)));
     }
 
     private void Hear(OuroAppInput.SystemMessage system, List<OuroAppEffect> effects)
@@ -1233,10 +1259,12 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         var result = Failure("timed-out");
         if (input is OuroAppInput.JobResult ended)
         {
-            var wrong = OuroAppMessages.MessageProblems(Message(now, "answer", ("id", id), ("result", ended.Answer.Copy())), item.Job);
+            var answer = OuroAppMessages.CopyIfJson(ended.Answer);
+            var wrong = answer is null ? [$"the answer to job {id} isn't JSON, or nests too deep"]
+                : OuroAppMessages.MessageProblems(Message(now, "answer", ("id", id), ("result", answer.Copy())), item.Job);
             // The brain is waiting and the save is over, whatever the kit made of it.
             if (wrong.Count > 0) effects.Add(new OuroAppEffect.Report(string.Join("; ", wrong)));
-            result = wrong.Count > 0 ? Failure("refused") : (JsonObject)ended.Answer.Copy();
+            result = wrong.Count > 0 ? Failure("refused") : answer!;
         }
         else effects.Add(new OuroAppEffect.CancelJob(id, generation));
         var told = item.State != JobState.Finishing;
