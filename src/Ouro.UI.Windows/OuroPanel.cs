@@ -32,6 +32,7 @@ public abstract partial class OuroPanel : UserControl
     private readonly StackPanel footerRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
     private readonly ContentPresenter footerContent = new();
     private OuroButton? close;
+    private UIElement? page;
 
     public static readonly DependencyProperty TitleProperty = Register(nameof(Title), typeof(string), "");
     public static readonly DependencyProperty DescriptionProperty = Register(nameof(Description), typeof(string), "");
@@ -78,11 +79,24 @@ public abstract partial class OuroPanel : UserControl
             };
             if (stop is not null) e.TrySetNewFocusedElement(stop);
         };
-        Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        // A control in the content can be turned on or off without changing any size, so where Tab stops is settled again as Tab is pressed.
+        KeyEventHandler tab = (_, e) => { if (e.Key == VirtualKey.Tab) Overflow(); };
+        Loaded += (_, _) =>
         {
-            Overflow();
-            if (TakesFocus) InitialFocus().Focus(FocusState.Programmatic);
-        });
+            if (page is not null) page.PreviewKeyDown -= tab;
+            page = XamlRoot?.Content;
+            if (page is not null) page.PreviewKeyDown += tab;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                Overflow();
+                if (TakesFocus) InitialFocus().Focus(FocusState.Programmatic);
+            });
+        };
+        Unloaded += (_, _) =>
+        {
+            if (page is not null) page.PreviewKeyDown -= tab;
+            page = null;
+        };
     }
 
     /// <summary>What the panel is about: its spoken name and, unless <see cref="HideTitle"/>, a level 2 heading.</summary>
@@ -240,11 +254,15 @@ public abstract partial class OuroPanel : UserControl
     private void Overflow()
     {
         if (!IsLoaded) return;
+        // Two controls' height at least, or all of it when it is shorter: where the title and the footer leave less than that, the panel is cut off at its end instead.
+        stack.RowDefinitions[1].MinHeight = scroller.Visibility == Visibility.Collapsed ? 0 : Math.Min(body.ActualHeight, 2 * OuroButton.MinTarget) + 16;
+        var focused = scroller.FocusState != FocusState.Unfocused;
         var over = scroller.ScrollableHeight > 1;
-        var stop = over && OuroFocus.First(body) is null;
+        var stop = over && (focused || OuroFocus.First(body) is null);
         scroller.IsTabStop = stop;
         AutomationProperties.SetName(scroller, stop ? Title : "");
         AutomationProperties.SetAccessibilityView(scroller, over ? AccessibilityView.Content : AccessibilityView.Raw);
+        if (focused && !stop) InitialFocus().Focus(FocusState.Programmatic);
     }
 
     /// <summary>Keeps the title clear of the close button in the corner over it, whatever size its words are.</summary>

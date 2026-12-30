@@ -36,11 +36,11 @@ public static class OuroTouch {
   public static void Init() {
     if (!InitializeTouchInjection(1, 3)) throw new Win32Exception(Marshal.GetLastWin32Error());
   }
-  public static void Drag(int x, int y, int dy) {
+  public static void Drag(int x, int y, int dx, int dy) {
     Send(x, y, 0x10006);
     Thread.Sleep(50);
-    for (int i = 1; i <= 20; i++) { Send(x, y + dy * i / 20, 0x20006); Thread.Sleep(20); }
-    Send(x, y + dy, 0x40000);
+    for (int i = 1; i <= 20; i++) { Send(x + dx * i / 20, y + dy * i / 20, 0x20006); Thread.Sleep(20); }
+    Send(x + dx, y + dy, 0x40000);
   }
 }
 "@
@@ -54,8 +54,8 @@ function Open-Sheet([string]$Page, [string]$Id) {
   Start-Sleep -Seconds 2
 }
 function Find-Now([string]$Id) { Find-ByAutomationId (Get-OuroWindow $ProcessName) $Id }
-function Drag-Down([int]$X, [int]$Y, [int]$Distance) {
-  [OuroTouch]::Drag($X, $Y, $Distance)
+function Drag-Down([int]$X, [int]$Y, [int]$Distance, [int]$Across = 0) {
+  [OuroTouch]::Drag($X, $Y, $Across, $Distance)
   Start-Sleep -Milliseconds 1500
 }
 function Get-Middle($Element) {
@@ -82,6 +82,13 @@ $result.shortDragOnControlPressesNothing = $null -ne (Find-Now "gallery.sheet.fi
 # A fingertip rolls a little in a tap.
 Drag-Down $boxX $boxY 6
 $result.tapOnControlPresses = $null -ne (Find-Now "gallery.sheet.filters") -and $ticked.Current.ToggleState -ne $before
+# Nothing in this sheet scrolls, so a finger that wanders and lifts on the control still presses it.
+$before = $ticked.Current.ToggleState
+Drag-Down $boxX $boxY 0 16
+$result.sidewaysOnControlPresses = $null -ne (Find-Now "gallery.sheet.filters") -and $ticked.Current.ToggleState -ne $before
+$before = $ticked.Current.ToggleState
+Drag-Down $boxX ($boxY + 6) -14
+$result.upwardOnControlPresses = $null -ne (Find-Now "gallery.sheet.filters") -and $ticked.Current.ToggleState -ne $before
 Drag-Down $boxX $boxY 100
 $result.dragOnControlCloses = $null -eq (Find-Now "gallery.sheet.filters")
 
@@ -124,7 +131,8 @@ $result.dragOnButtonScrolls = $scroll.Current.VerticalScrollPercent -gt 0 -and (
 $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
 Start-Sleep -Milliseconds 500
 Drag-Down $x $y 150
-$result.dragOnButtonCloses = $null -eq (Find-Now "sheet.touch")
+$result.said = (Find-Now "sheet.touch.presses").Current.Name
+$result.dragOnButtonCloses = $null -eq (Find-Now "sheet.touch") -and $result.said -eq "1 presses, closed by Drag"
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out

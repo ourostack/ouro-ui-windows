@@ -107,7 +107,7 @@ internal sealed class BehaviourCases
             {
                 void Show()
                 {
-                    var sheet = Id(Cookbooks.Sheet(Words("title"), Slot("content")!), "case.panel");
+                    var sheet = Id(Cookbooks.Sheet(Words("title"), Slot("content")!, () => Hear(new() { ["event"] = "press" })), "case.panel");
                     sheet.Closed += (_, reason) => Hear(new() { ["event"] = "close", ["reason"] = reason switch { OuroCloseReason.Drag => "drag", OuroCloseReason.Escape => "escape", OuroCloseReason.Button => "close-button", _ => "outside-press" } });
                     OuroOverlay.Show(host, sheet);
                 }

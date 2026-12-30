@@ -112,7 +112,7 @@ public sealed class MainWindow : Window
         }
         if (page == "sheet")
         {
-            Content = new Grid { Background = behind, Children = { ScrollingSheet() } };
+            Content = new Grid { Background = behind, Children = { ScrollingSheet(out var told), told } };
             return;
         }
         var root = page switch
@@ -395,22 +395,23 @@ public sealed class MainWindow : Window
         return Id(new OuroCard { Title = "Overlays", Description = "Dialog and Sheet", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = panels }, "card.overlays");
     }
 
-    /// <summary>A Sheet with plain words and a scrolling part that starts with a button, which tools/sheet-touch.ps1 drags.</summary>
-    private static OuroSheet ScrollingSheet()
+    /// <summary>A Sheet with plain words and a scrolling part that starts with a button, which tools/sheet-touch.ps1 drags, and words outside it that say what was pressed and why it closed.</summary>
+    private static OuroSheet ScrollingSheet(out TextBlock told)
     {
         var words = new TextBlock { Text = "Drag these words down to dismiss.", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(words, "sheet.touch.words");
         var add = new OuroButton { Label = "Add to plan" };
         AutomationProperties.SetAutomationId(add, "sheet.touch.button");
         var presses = 0;
-        var pressed = new TextBlock { Text = "0 presses" };
+        var pressed = told = new TextBlock { Text = "0 presses", VerticalAlignment = VerticalAlignment.Bottom };
         AutomationProperties.SetAutomationId(pressed, "sheet.touch.presses");
         add.Click += (_, _) => pressed.Text = $"{++presses} presses";
         var lines = Column(12, add);
         for (var i = 1; i <= 30; i++) lines.Children.Add(new TextBlock { Text = $"Step {i}: stir, and wait a minute." });
         var scroller = new ScrollViewer { Content = lines, Height = 200 };
         AutomationProperties.SetAutomationId(scroller, "sheet.touch.scroller");
-        var sheet = new OuroSheet { Title = "Method", Side = OuroSheetSide.Bottom, VerticalAlignment = VerticalAlignment.Top, PanelContent = Column(16, words, pressed, scroller) };
+        var sheet = new OuroSheet { Title = "Method", Side = OuroSheetSide.Bottom, VerticalAlignment = VerticalAlignment.Top, PanelContent = Column(16, words, scroller) };
+        sheet.Closed += (_, reason) => pressed.Text += $", closed by {reason}";
         AutomationProperties.SetAutomationId(sheet, "sheet.touch");
         return sheet;
     }
