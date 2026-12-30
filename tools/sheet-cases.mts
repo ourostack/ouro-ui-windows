@@ -6,7 +6,7 @@ interface SheetCase { props: { side?: string }; slots?: Record<string, string> }
 
 const under = (node: Node): Node[] => [node, ...node.children.flatMap(under)];
 
-export function sheetCaseProblems(c: SheetCase, panel: Panel | undefined): string[] {
+export function sheetCaseProblems(c: SheetCase, panel: Panel | undefined, defaultSide?: string): string[] {
   if (!panel) return ["the open sheet was not read"];
   const problems: string[] = [];
   const { sheet, host } = panel.bounds ?? {};
@@ -20,7 +20,8 @@ export function sheetCaseProblems(c: SheetCase, panel: Panel | undefined): strin
     const side = horizontal === vertical ? undefined : horizontal
       ? near(sheet.y, host.y) ? "top" : near(sheet.y + sheet.height, host.y + host.height) ? "bottom" : undefined
       : near(sheet.x, host.x) ? "left" : near(sheet.x + sheet.width, host.x + host.width) ? "right" : undefined;
-    if (side !== (c.props.side ?? "bottom")) problems.push(`side ${side ?? "not measurable"}, expected ${c.props.side ?? "bottom"}`);
+    const expected = c.props.side ?? defaultSide;
+    if (!expected || side !== expected) problems.push(`side ${side ?? "not measurable"}, expected ${expected ?? "not specified in the spec"}`);
   }
   const nodes = under(panel.tree);
   for (const [slot, words] of Object.entries(c.slots ?? {})) {

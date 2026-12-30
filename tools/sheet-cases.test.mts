@@ -59,4 +59,7 @@ test("unreadable and ambiguous bounds, and a missing slot, fail closed", () => {
   assert.ok(sheetCaseProblems(c, { ...panel, bounds: { host, sheet: host } }).length);
   panel.tree.children = panel.tree.children.filter((n: any) => n.automationId !== "slot.content");
   assert.ok(sheetCaseProblems(c, panel).some((p) => p.startsWith("content ")));
+  const beside = structuredClone(panels["sheet.beside-page"]);
+  assert.deepEqual(sheetCaseProblems({ props: {} }, beside, "right"), []);
+  assert.ok(sheetCaseProblems({ props: {} }, beside).length);
 });

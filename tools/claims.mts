@@ -451,7 +451,7 @@ const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap
     scope = `gallery.${spec.name}.${c.id}`;
     const results = (spec.claims as string[]).map((id) => checks[id]?.(spec.name) ?? { ok: false, detail: "no check" });
     if (spec.name === "sheet") results.push(all(SAME_TREE_SETTINGS.map((s) => {
-      const problems = sheetCaseProblems(c as any, readings[s]?.panels[`sheet.${c.id}`]);
+      const problems = sheetCaseProblems(c as any, readings[s]?.panels[`sheet.${c.id}`], spec.properties.find((p: any) => p.name === "side")?.default);
       return { ok: problems.length === 0, why: `${c.id} under ${s}: ${problems.join("; ")}` };
     }), `${c.id} edge and slot words from the open sheet`));
     if (spec.name === "update-surface") {
