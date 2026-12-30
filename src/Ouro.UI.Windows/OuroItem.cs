@@ -131,7 +131,8 @@ public sealed partial class OuroItem : Control
         down = false;
         ReleasePointerCapture(e.Pointer);
         Refresh();
-        if (over) Press();
+        // Handled when a Sheet took the finger for a drag or a scroll.
+        if (over && !e.Handled) Press();
     }
 
     protected override void OnPointerCaptureLost(PointerRoutedEventArgs e) { base.OnPointerCaptureLost(e); down = false; Refresh(); }

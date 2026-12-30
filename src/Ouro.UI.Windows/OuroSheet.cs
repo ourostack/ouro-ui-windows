@@ -171,8 +171,7 @@ public sealed partial class OuroSheet : OuroPanel
             if (finger.Wandered) finger.Start = before;
             // Only once it is a drag, so a tap still reaches what it lands on.
             dragging = true;
-            LetGo(finger);
-            if (!Frame.CapturePointer(e.Pointer)) { Forget(finger); return; }
+            if (!LetGo(finger) && !Frame.CapturePointer(e.Pointer)) { Forget(finger); return; }
         }
         finger.Last = point;
         var distance = OuroPanelRules.SheetDragDistance(dragSide, point.X - finger.Start.X, point.Y - finger.Start.Y);
@@ -195,16 +194,29 @@ public sealed partial class OuroSheet : OuroPanel
         if (Followed(e) is { } finger) Forget(finger);
     }
 
-    // A control loses its finger in every tap, and when another control is pressed and takes the focus. The finger is still down then, so only the sheet's own loss ends a drag.
+    // A control loses its finger in every tap, and when another control is pressed and takes the focus. The finger is still down then, so only the loss of what holds it for the drag ends one.
     private void CaptureLost(object sender, PointerRoutedEventArgs e)
     {
-        if (dragging && Followed(e) == fingers[0] && ReferenceEquals(e.OriginalSource, Frame)) DragCanceled(sender, e);
+        if (dragging && Followed(e) is { } finger && finger == fingers[0] && (ReferenceEquals(e.OriginalSource, Frame) || finger.Pressed.Count > 0 && ReferenceEquals(e.OriginalSource, finger.Source))) DragCanceled(sender, e);
     }
 
-    // Windows refuses a finger another element holds, and a control that has lost the finger isn't pressed when it lifts.
-    private static void LetGo(Finger finger)
+    // Takes a finger from the control it presses, for a drag or for the scroller. A control isn't told when it is made to let go: it would stay pressed, and take no touch after that. So what is under the finger inside the control holds it instead, and its loss reaches the control on the way up. A release before then, which the control would take for a tap, stops here.
+    private static bool LetGo(Finger finger)
     {
+        // Windows refuses a finger another element holds.
         foreach (var control in finger.Pressed) control.ReleasePointerCapture(finger.Pointer);
+        if (finger.Pressed.Count == 0 || finger.Source is not { } held || !held.CapturePointer(finger.Pointer)) return false;
+        var id = finger.Pointer.PointerId;
+        void Lifted(object sender, PointerRoutedEventArgs e) => e.Handled |= e.Pointer.PointerId == id;
+        void Lost(object sender, PointerRoutedEventArgs e)
+        {
+            if (e.Pointer.PointerId != id) return;
+            held.PointerReleased -= Lifted;
+            held.PointerCaptureLost -= Lost;
+        }
+        held.PointerReleased += Lifted;
+        held.PointerCaptureLost += Lost;
+        return true;
     }
 
     // A finger that leaves before it is a drag isn't captured, so its release never arrives here.
