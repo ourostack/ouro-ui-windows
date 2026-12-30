@@ -125,6 +125,14 @@ internal static class Program
         var panel = Wait.For(() => Shop.ById(shop.Window, $"case.{id}"), 5000) ?? throw new InvalidOperationException($"{id} didn't open");
         Thread.Sleep(600);
         var tree = Shop.Read(panel);
+        object? bounds = null;
+        if (id.StartsWith("sheet.", StringComparison.Ordinal))
+        {
+            var sheet = panel.Current.BoundingRectangle;
+            var host = shop.Need("cases.viewport").Current.BoundingRectangle;
+            if (!sheet.IsEmpty && !host.IsEmpty)
+                bounds = new { sheet = new { sheet.X, sheet.Y, sheet.Width, sheet.Height }, host = new { host.X, host.Y, host.Width, host.Height } };
+        }
         var first = Shop.Describe(Shop.Focused()!);
         var inside = first.Case == $"case.{id}";
         List<Stop> Round(bool back)
@@ -144,6 +152,6 @@ internal static class Program
             Hands.Press("Enter");
         }
         if (Wait.For(() => Shop.ById(shop.Window, $"case.{id}") is null ? "" : null, 5000) is null) throw new InvalidOperationException($"{id} didn't close");
-        return new { tree, focusOnOpening = first, forward, back };
+        return new { tree, bounds, focusOnOpening = first, forward, back };
     }
 }
