@@ -6,8 +6,8 @@
 //   node ouro-a2ui-catalog.mts catalog [<actions.mts>] <catalog.json> [--id <catalogId>]   write the catalog
 //   node ouro-a2ui-catalog.mts check [<actions.mts>] <catalog.json> [--id <catalogId>]     fail when it drifted
 //   node ouro-a2ui-catalog.mts validate <catalog.json> <messages.json>   fail, in A2UI's error format, on a bad stream
-import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ACTIONS_VERSION, driftOf, refusal, type Action, type ActionSet } from "./ouro-actions.mts";
 import { A2UI_VERSION, ACTION_BUTTON, COMPONENTS, EXTENSION, HX_CATALOG_ID, localComponentProblems, pressOf, validateMessages, type CatalogAction, type ComponentSpec, type Json, type Obj, type Prop, type Refusal } from "./ouro-a2ui.mts";
@@ -184,6 +184,7 @@ export async function main(argv: readonly string[], io: { out(s: string): void; 
     const target = rest[rest.length - 1]!;
     const text = renderCatalog(set, { ...(catalogId ? { catalogId } : {}), ...(loaded ? { components: loaded.components } : {}) });
     if (cmd === "catalog") {
+      await mkdir(dirname(resolve(target)), { recursive: true });
       await writeFile(target, text);
       io.out(`ouro-a2ui-catalog: wrote the catalog to ${target}.\n`);
       return 0;
