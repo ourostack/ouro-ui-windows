@@ -53,8 +53,22 @@ public class ComposedTests
     [Fact]
     public void Every_valid_conformance_tree_decodes_validates_and_round_trips()
     {
-        var trees = Trees().ToArray();
+        var trees = Trees().Where(t => !CoreRelease.NameCases.Contains(t.Name)).ToArray();
         Assert.True(trees.Select(t => t.Name).Distinct().Count() >= 6, $"only {trees.Length} trees");
+        Checks(trees);
+    }
+
+    /// <summary>The same for a tree about names, which waits while the name rule here is at another core release.</summary>
+    [SameReleaseFact(CoreRelease.NamesFile, A2UITests.NameCase)]
+    public void A_valid_conformance_tree_about_names_does_too_at_the_name_rules_release()
+    {
+        var trees = Trees().Where(t => CoreRelease.NameCases.Contains(t.Name)).ToArray();
+        Assert.NotEmpty(trees);
+        Checks(trees);
+    }
+
+    private static void Checks((string Name, string Surface, JsonObject Tree, OuroComposedCatalog Catalog)[] trees)
+    {
         foreach (var (name, surface, tree, catalog) in trees)
         {
             Assert.True(OuroComposed.ValidateTree(catalog, tree).Count == 0, $"{name} {surface}: {string.Join("; ", OuroComposed.ValidateTree(catalog, tree))}");
