@@ -28,14 +28,17 @@ public sealed partial class OuroSheet : OuroPanel
         public Pointer Pointer { get; } = pointer;
         public UIElement? Source { get; } = source;
         public Point Start { get; set; } = at;
-        // Where it last was before it was a drag, and whether it went another way first.
         public Point Last { get; set; } = at;
+        // Where it was when the newest finger landed.
+        public Point Beside { get; set; } = at;
+        // Whether it went another way before it was a drag.
         public bool Wandered { get; set; }
         public List<ScrollViewer> Scrollers { get; } = [];
         public List<UIElement> Pressed { get; } = [];
         public double Slop => OuroPanelRules.SheetDragSlop(Pressed.Count > 0);
         public bool CanScroll => Scrollers.Any(s => s.ScrollableWidth > 0.5 || s.ScrollableHeight > 0.5 || s.ZoomMode == ZoomMode.Enabled);
-        public bool Moved(Point to, double slop) => Math.Max(Math.Abs(to.X - Start.X), Math.Abs(to.Y - Start.Y)) >= slop;
+        public bool Moved(Point to) => Far(Start, to, Slop);
+        public static bool Far(Point from, Point to, double slop) => Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) >= slop;
     }
 
     public OuroSheet()
@@ -81,10 +84,8 @@ public sealed partial class OuroSheet : OuroPanel
         // A scroller takes a finger before its first move arrives here, and at the press it has nothing to cancel yet, so the touch is kept from it until its direction is known.
         if (finger.Scrollers.Count > 0) finger.Source!.ManipulationMode = ManipulationModes.None;
         if (fingers.Count == 0) dragSide = Side;
-        // A finger that drifted while it rested isn't scrolling because another one lands.
-        if (!dragging) foreach (var resting in fingers) resting.Start = resting.Last;
+        foreach (var resting in fingers) resting.Beside = resting.Last;
         fingers.Add(finger);
-        if (dragging && fingers[0].CanScroll && finger.CanScroll) HandOver([.. fingers.Where(f => f.CanScroll)]);
     }
 
     /// <summary>The finger that landed, or nothing when what it is on keeps it.</summary>
@@ -138,17 +139,17 @@ public sealed partial class OuroSheet : OuroPanel
         if (Followed(e) is not { } finger) return;
         if (Side != dragSide) { ResetDrag(); return; }
         var point = e.GetCurrentPoint(this).Position;
-        Finger[] scrolling = !dragging && finger.CanScroll ? [.. fingers.Where(f => f.CanScroll)] : [];
+        Finger[] scrolling = finger.CanScroll && (!dragging || fingers[0].CanScroll) ? [.. fingers.Where(f => f.CanScroll)] : [];
         if (scrolling.Length > 1)
         {
-            // Together they are the scroller's, to scroll or zoom, but a finger can rest while another taps, and two taps can overlap. So none is taken from its control until one moves further than a tap on any of them could.
+            // Together they are the scroller's, to scroll or zoom, but a finger can rest while another taps, and two taps can overlap. So none is taken from its control, and the sheet waits where it is, until one moves further than a tap on any of them could.
             finger.Last = point;
-            if (finger.Moved(point, scrolling.Max(f => f.Slop))) HandOver(scrolling);
+            if (Finger.Far(finger.Beside, point, scrolling.Max(f => f.Slop))) HandOver(scrolling);
             return;
         }
         if (finger != fingers[0])
         {
-            if (dragging || !finger.Moved(point, finger.Slop)) { finger.Last = point; return; }
+            if (dragging || !finger.Moved(point)) { finger.Last = point; return; }
             // The first one is resting, so this one moves the sheet.
             fingers.Remove(finger);
             fingers.Insert(0, finger);
@@ -158,7 +159,7 @@ public sealed partial class OuroSheet : OuroPanel
             var (x, y) = (point.X - finger.Start.X, point.Y - finger.Start.Y);
             var before = finger.Last;
             finger.Last = point;
-            if (!finger.Moved(point, finger.Slop)) return;
+            if (!finger.Moved(point)) return;
             if (finger.Scrollers.Count + finger.Pressed.Count > 0 && !OuroPanelRules.SheetDragLeads(dragSide, x, y))
             {
                 // With nothing to scroll that way, a finger that wanders is still pressing the control it is on, and may yet drag the sheet.
@@ -173,6 +174,7 @@ public sealed partial class OuroSheet : OuroPanel
             LetGo(finger);
             if (!Frame.CapturePointer(e.Pointer)) { Forget(finger); return; }
         }
+        finger.Last = point;
         var distance = OuroPanelRules.SheetDragDistance(dragSide, point.X - finger.Start.X, point.Y - finger.Start.Y);
         drag.X = dragSide == OuroSheetSide.Left ? -distance : dragSide == OuroSheetSide.Right ? distance : 0;
         drag.Y = dragSide == OuroSheetSide.Top ? -distance : dragSide == OuroSheetSide.Bottom ? distance : 0;
