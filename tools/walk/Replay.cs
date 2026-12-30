@@ -83,7 +83,7 @@ internal static class Replay
         }
     }
 
-    // A finger on what the panel's slot scrolls in, as core's behaviour.md gives it: from its top scroll limit, down the middle, in ten equal moves 20 ms apart, with no
+    // A finger on what the panel's slot scrolls in, as core's behaviour.md gives it: from its top scroll limit, down the middle, in ten equal moves about 20 ms apart, with no
     // hold before it lifts. What it can't do exactly so, it refuses: another gesture would be another case.
     private static void Drag(Shop shop, JsonNode drag)
     {
