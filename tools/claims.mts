@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { nameProblems } from "../vendor/core/ouro-accessible-name.mts";
 import { SAME_TREE_SETTINGS, sameTreeProblems, type TreeNode } from "../vendor/core/ouro-same-tree.mts";
 import { wordsAsReported } from "./pixels.mts";
+import { sheetCaseProblems } from "./sheet-cases.mts";
 
 const [dir] = process.argv.slice(2);
 if (!dir) {
@@ -258,7 +259,7 @@ const STACKS = ["card", "page-header", "item", "description-list", "dialog", "sh
 // stops Tab and Shift+Tab made, in every theme and mode; and what the keys of tools/walk/keys.json did.
 interface Node { id: string; automationId: string; role: string; name: string; states: string[]; actions: string[]; focusable: boolean; children: Node[] }
 interface Stop { id: string; role: string; name: string; case: string | null; slot: string | null }
-interface Panel { tree: Node; focusOnOpening: Stop; forward: Stop[]; back: Stop[] }
+interface Panel { tree: Node; bounds?: { sheet: { x: number; y: number; width: number; height: number }; host: { x: number; y: number; width: number; height: number } } | null; focusOnOpening: Stop; forward: Stop[]; back: Stop[] }
 interface Reading { trees: Record<string, Node>; forward: Stop[]; back: Stop[]; panels: Record<string, Panel>; faults: Record<string, string> }
 const readings = Object.fromEntries(await Promise.all(SAME_TREE_SETTINGS.map(async (s) => [s, await json(join(dir, `tree-${s}.json`))]))) as Record<string, Reading | null>;
 const BASE = SAME_TREE_SETTINGS[0];
@@ -275,9 +276,10 @@ const reading = (setting: string, component: string, id: string): { tree: Node; 
   const panel = all?.panels[`${component}.${id}`];
   if (panel) {
     // A panel keeps focus inside, so its order is a ring: read it from the control that takes focus when it opens, or, when the panel itself does, from the first.
-    const from = panel.forward.findIndex((s) => same(s, panel.focusOnOpening));
-    const stops = from > 0 ? [...panel.forward.slice(from), ...panel.forward.slice(0, from)] : panel.forward;
-    const round = [...panel.back].reverse();
+    const forward = panel.forward.filter((s) => s.case === at || !s.id);
+    const from = forward.findIndex((s) => same(s, panel.focusOnOpening));
+    const stops = from > 0 ? [...forward.slice(from), ...forward.slice(0, from)] : forward;
+    const round = panel.back.filter((s) => s.case === at || !s.id).reverse();
     const turn = round.findIndex((s) => stops[0] && same(s, stops[0]));
     return { tree: panel.tree, stops, back: turn > 0 ? [...round.slice(turn), ...round.slice(0, turn)] : round };
   }
@@ -449,6 +451,10 @@ const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap
   (spec.cases as PanelCase[]).map((c) => {
     scope = `gallery.${spec.name}.${c.id}`;
     const results = (spec.claims as string[]).map((id) => checks[id]?.(spec.name) ?? { ok: false, detail: "no check" });
+    if (spec.name === "sheet") results.push(all(SAME_TREE_SETTINGS.map((s) => {
+      const problems = sheetCaseProblems(c as any, readings[s]?.panels[`sheet.${c.id}`], spec.properties.find((p: any) => p.name === "side")?.default);
+      return { ok: problems.length === 0, why: `${c.id} under ${s}: ${problems.join("; ")}` };
+    }), `${c.id} edge and slot words from the open sheet`));
     if (spec.name === "update-surface") {
       const id = scope;
       results.push(all(settings.map((s) => {

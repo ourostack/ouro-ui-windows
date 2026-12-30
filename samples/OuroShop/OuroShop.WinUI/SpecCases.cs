@@ -40,7 +40,7 @@ internal sealed class SpecCases
     {
         var cases = new SpecCases();
         cases.host.Background = background;
-        cases.host.Children.Add(new ScrollViewer { Content = cases.page, IsTabStop = false });
+        cases.host.Children.Add(Id(new ScrollViewer { Content = cases.page, IsTabStop = false }, "cases.viewport"));
         return cases.host;
     }
 
