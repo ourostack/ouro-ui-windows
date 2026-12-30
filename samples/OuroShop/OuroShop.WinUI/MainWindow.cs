@@ -406,13 +406,19 @@ public sealed class MainWindow : Window
         var presses = 0;
         var pressed = told = new TextBlock { Text = "0 presses", VerticalAlignment = VerticalAlignment.Bottom };
         AutomationProperties.SetAutomationId(pressed, "sheet.touch.presses");
-        add.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        // The help text names each one in turn, for telling which of two overlapping taps pressed.
+        void Tell(string what)
+        {
+            pressed.Text = $"{++presses} presses";
+            AutomationProperties.SetHelpText(pressed, $"{AutomationProperties.GetHelpText(pressed)} {what}");
+        }
+        add.Click += (_, _) => Tell("button");
         var other = new OuroButton { Label = "Add to list" };
         AutomationProperties.SetAutomationId(other, "sheet.touch.other");
-        other.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        other.Click += (_, _) => Tell("other");
         var busy = new OuroButton { Label = "Saving", IsBusy = true };
         AutomationProperties.SetAutomationId(busy, "sheet.touch.busy");
-        busy.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        busy.Click += (_, _) => Tell("busy");
         var amount = new Slider { Width = 120, Maximum = 10 };
         AutomationProperties.SetName(amount, "Servings");
         AutomationProperties.SetAutomationId(amount, "sheet.touch.slider");
@@ -421,13 +427,15 @@ public sealed class MainWindow : Window
         var own = new TextBlock { Text = "Draw here", ManipulationMode = ManipulationModes.None, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(own, "sheet.touch.own");
         AutomationProperties.SetHelpText(own, "0");
+        own.PointerPressed += (_, e) => e.Handled = true;
         own.PointerMoved += (_, _) => AutomationProperties.SetHelpText(own, $"{++moves}");
         var lines = Column(12, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { add, other, busy, amount, own } });
         var inRow = new OuroButton { Label = "Save" };
         AutomationProperties.SetAutomationId(inRow, "sheet.touch.rowbutton");
-        inRow.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        inRow.Click += (_, _) => Tell("rowbutton");
         var row = new OuroItem { Title = "Lemon orzo", Actions = inRow };
-        row.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        AutomationProperties.SetAutomationId(row, "sheet.touch.row");
+        row.Click += (_, _) => Tell("row");
         lines.Children.Add(row);
         for (var i = 1; i <= 30; i++)
         {
