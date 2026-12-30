@@ -1,7 +1,7 @@
-// What an app host does next, with no clock, files, lock, process or screen: core's reference host (src/app-host-reference.mts, whose rules are in
-// vendor/core/app-host.md's words at core's tag) in C#. A preview. Each input changes the state, and then Settle alone decides what is sent next,
-// when a new brain starts, and when the lock goes. It passes every case in vendor/core/app-host.cases.json, for a browser and for a phone; a
-// Windows app runs its brain inside its own process as a phone does, so OuroApp gives it OuroAppPlatform.Phone.
+// What an app host does next, with no clock, files, lock, process or screen: core's reference host (src/app-host-reference.mts) in C#, a
+// preview. Its rules in words are core's standard/hx/app-host.md. Each input changes the state, and then Settle alone decides what is sent
+// next, when a new brain starts, and when the lock goes. It passes every case in vendor/core/app-host.cases.json, for a browser and for a
+// phone. A Windows app runs its brain inside its own process, as a phone does, so its host follows the phone's cases.
 
 using System.Text.Json.Nodes;
 using Ouro.Actions;
@@ -49,17 +49,17 @@ public sealed class OuroAppInboxEntry(string id, JsonNode? value, int? tries = n
     /// <summary>How many brains have stopped after they were given it. Null when none has been counted.</summary>
     public int? Tries { get; internal set; } = tries;
 
-    public OuroAppInboxEntry Copy() => new(Id, Value?.DeepClone(), Tries);
+    public OuroAppInboxEntry Copy() => new(Id, Value?.Copy(), Tries);
 
     public JsonObject ToJson()
     {
-        var json = new JsonObject { ["id"] = Id, ["value"] = Value?.DeepClone() };
+        var json = new JsonObject { ["id"] = Id, ["value"] = Value?.Copy() };
         if (Tries is { } tries) json["tries"] = tries;
         return json;
     }
 
     public static OuroAppInboxEntry FromJson(JsonObject json) =>
-        new(json["id"]!.GetValue<string>(), json["value"]?.DeepClone(), json["tries"]?.GetValue<int>());
+        new(json["id"]!.GetValue<string>(), json["value"]?.Copy(), json["tries"]?.GetValue<int>());
 }
 
 /// <summary>What a host reads beside the brain's files each time it gets the lock: another process may have changed all of it.</summary>
@@ -94,10 +94,16 @@ public abstract record OuroAppInput
         public override long Now => At;
     }
 
-    /// <summary>Something the system said: a <c>life</c> or <c>device</c> message. A link or a push has <paramref name="KeepAs"/>.</summary>
+    /// <summary>Something the system said: a <c>life</c> or <c>device</c> message. A link or a push has <paramref name="KeepAs"/>. Going back is <see cref="Back"/>.</summary>
     public sealed record SystemMessage(JsonObject Message, string? KeepAs = null) : OuroAppInput
     {
         public override long Now => OuroAppMessages.Time(Message["now"]);
+    }
+
+    /// <summary>A person went back, with the platform's own back. The host decides who gets it.</summary>
+    public sealed record Back(long At) : OuroAppInput
+    {
+        public override long Now => At;
     }
 
     /// <summary>Something a person did, with the tree that was on the screen when they did it.</summary>
@@ -136,7 +142,7 @@ public abstract record OuroAppInput
         public override long Now => At;
     }
 
-    /// <summary>Another process asks to carry on there.</summary>
+    /// <summary>Another process asks to carry on there. Give the host a <see cref="Clock"/> <see cref="OuroAppRules.TakeoverTimeoutMs"/> later, when it lets go at the latest.</summary>
     public sealed record TakeoverAsked(long At) : OuroAppInput
     {
         public override long Now => At;
@@ -184,13 +190,13 @@ public abstract record OuroAppEffect
     /// <summary>Give brain <paramref name="Generation"/> this message.</summary>
     public sealed record Send(JsonObject Message, int Generation) : OuroAppEffect
     {
-        public override JsonObject ToJson() => new() { ["type"] = "send", ["message"] = Message.DeepClone() };
+        public override JsonObject ToJson() => new() { ["type"] = "send", ["message"] = Message.Copy() };
     }
 
     /// <summary>Show this screen.</summary>
     public sealed record Draw(JsonNode Tree) : OuroAppEffect
     {
-        public override JsonObject ToJson() => new() { ["type"] = "draw", ["tree"] = Tree.DeepClone() };
+        public override JsonObject ToJson() => new() { ["type"] = "draw", ["tree"] = Tree.Copy() };
     }
 
     /// <summary>Move focus to this part.</summary>
@@ -214,7 +220,7 @@ public abstract record OuroAppEffect
     /// <summary>Begin this job for brain <paramref name="Generation"/>.</summary>
     public sealed record StartJob(JsonObject Job, int Generation) : OuroAppEffect
     {
-        public override JsonObject ToJson() => new() { ["type"] = "start-job", ["job"] = Job.DeepClone() };
+        public override JsonObject ToJson() => new() { ["type"] = "start-job", ["job"] = Job.Copy() };
     }
 
     /// <summary>Stop this job. A save that is stopped must never change the store afterwards.</summary>
@@ -251,6 +257,18 @@ public abstract record OuroAppEffect
         public override JsonObject ToJson() => new() { ["type"] = "ask-takeover" };
     }
 
+    /// <summary>Who has back from now on: the brain, or the platform, which has it until it's told otherwise.</summary>
+    public sealed record BackGoesTo(bool Brain) : OuroAppEffect
+    {
+        public override JsonObject ToJson() => new() { ["type"] = "back-goes-to", ["to"] = Brain ? "brain" : "platform" };
+    }
+
+    /// <summary>Do what the platform does when a person goes back and the app has nothing to go back from.</summary>
+    public sealed record PlatformBack : OuroAppEffect
+    {
+        public override JsonObject ToJson() => new() { ["type"] = "platform-back" };
+    }
+
     /// <summary>Let go of brain <paramref name="Generation"/>, and end it where the platform can.</summary>
     public sealed record DropBrain(int Generation) : OuroAppEffect
     {
@@ -278,6 +296,9 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
 {
     /// <summary>A brain that has held a message this long, in milliseconds of running time, has stopped.</summary>
     public const int BrainReplyTimeoutMs = 10_000;
+
+    /// <summary>A host that is asked for the lock lets it go this long afterwards at the latest, in milliseconds.</summary>
+    public const int TakeoverTimeoutMs = 2_000;
 
     /// <summary>A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well.</summary>
     public const long GoodStartMs = 60_000;
@@ -339,11 +360,14 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
     private readonly List<string> given = [];
     private List<string> counted = [];
     private Takeover takeover;
+    private long? takeoverAskedAt;
+    private bool canBack;
+    private bool brainHasBack;
     private bool lockBusy;
     private bool inUsePage;
     private string? keptInFlight;
     private readonly List<Leaving> leaving = [];
-    private Dictionary<string, string> lastWords = [];
+    private Dictionary<string, string> lastWords = new();
 
     public OuroAppPlatform Platform { get; private set; } = OuroAppPlatform.Web;
     public OuroAppPhase Phase { get; private set; } = OuroAppPhase.New;
@@ -380,6 +404,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
     private string ActiveId => Text(active?["id"]);
 
     private static bool IsCall(JsonObject message) => TypeOf(message) == "device" && Text(message["change"]) is "link" or "push";
+    private static bool IsBack(JsonObject message) => TypeOf(message) == "device" && Text(message["change"]) == "back";
     private static Int128 Since(long now, long then) => (Int128)now - then;
     private static bool Holds(JsonNode? node, string id) =>
         node is JsonObject o && (Text(o["id"]) == id || (o["children"] is JsonArray children && children.Any(child => Holds(child, id))));
@@ -396,19 +421,24 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
     private OpenJob? FindJob(string id, int generation) => jobs.Find(item => item.Id == id && item.Generation == generation);
 
     /// <summary>Problems in what the kit itself hands the host. A reply is checked part by part, and a job's result where it's used.</summary>
-    public static IReadOnlyList<string> InputProblems(OuroAppInput input) => input switch
+    public static IReadOnlyList<string> InputProblems(OuroAppInput input)
     {
-        OuroAppInput.Open open => [.. OuroAppMessages.MessageProblems(open.Start),
-            .. open.Start["link"] is not null && (open.Store is not null ? string.IsNullOrEmpty(open.KeepAs) : open.Errand is null) ? ["open: a link needs an id for the inbox"] : Array.Empty<string>()],
-        OuroAppInput.LockAcquired acquired => OuroAppMessages.MessageProblems(acquired.Start),
-        OuroAppInput.BrainFault fault => OuroAppMessages.MessageProblems(fault.Start),
-        OuroAppInput.Clock clock => OuroAppMessages.MessageProblems(clock.Start),
-        OuroAppInput.SystemMessage system => [.. OuroAppMessages.MessageProblems(system.Message),
-            .. TypeOf(system.Message) is not ("life" or "device") ? ["message: the system says only life or device"] : Array.Empty<string>(),
-            .. IsCall(system.Message) && string.IsNullOrEmpty(system.KeepAs) ? ["keepAs: a link or a push needs an id for the inbox"] : Array.Empty<string>()],
-        OuroAppInput.Event ev => OuroAppMessages.MessageProblems(ev.Message),
-        _ => [],
-    };
+        IEnumerable<string> If(bool wrong, string problem) => wrong ? [problem] : [];
+        return input switch
+        {
+            OuroAppInput.Open open => [.. OuroAppMessages.MessageProblems(open.Start),
+                .. If(open.Start["link"] is not null && (open.Store is not null ? string.IsNullOrEmpty(open.KeepAs) : open.Errand is null), "open: a link needs an id for the inbox")],
+            OuroAppInput.LockAcquired acquired => OuroAppMessages.MessageProblems(acquired.Start),
+            OuroAppInput.BrainFault fault => OuroAppMessages.MessageProblems(fault.Start),
+            OuroAppInput.Clock clock => OuroAppMessages.MessageProblems(clock.Start),
+            OuroAppInput.SystemMessage system => [.. OuroAppMessages.MessageProblems(system.Message),
+                .. If(TypeOf(system.Message) is not ("life" or "device"), "message: the system says only life or device"),
+                .. If(IsBack(system.Message), "message: back is an input of its own"),
+                .. If(IsCall(system.Message) && string.IsNullOrEmpty(system.KeepAs), "keepAs: a link or a push needs an id for the inbox")],
+            OuroAppInput.Event ev => OuroAppMessages.MessageProblems(ev.Message),
+            _ => [],
+        };
+    }
 
     // ---------------------------------------------------------------------------------------------------------------
     // Small steps
@@ -471,6 +501,9 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         if (LoadedRevision is not null && ActiveType != "start") ClearStarts(effects);
     }
 
+    // A time before it was asked means the device's clock was set back, and then nobody knows how long it has been.
+    private static bool TakeoverIsDue(long now, long askedAt) => Since(now, askedAt) >= TakeoverTimeoutMs || Since(now, askedAt) < 0;
+
     private bool LastedAMinute(long now) => startedAt is { } at && Since(now, at) >= GoodStartMs;
 
     private void AskForLock(List<OuroAppEffect> effects)
@@ -494,24 +527,35 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         effects.Add(new OuroAppEffect.Inbox("count", entry.Copy()));
     }
 
+    // Like a press, a waiting back goes with its screen: done later, it could take a person somewhere they never asked to go.
+    private void ForgetBacks() => queue.RemoveAll(i => i.Kind == Kind.Message && IsBack(i.Message));
+
     private void ShowInUse(List<OuroAppEffect> effects)
     {
+        ForgetBacks();
         inUsePage = true;
         effects.Add(new OuroAppEffect.Fallback(OuroAppFallback.StoreInUse));
         effects.Add(new OuroAppEffect.OfferTakeover());
     }
 
-    private bool BusyWith(string id) => ActiveType == "errand" && ActiveId == id;
+    private bool BusyWith(string id) => (ActiveType == "errand" && ActiveId == id) || keptInFlight == id;
+
+    // A brain that hasn't stopped did no harm with what it isn't still busy with.
+    private void TakeBackTries(List<OuroAppEffect> effects)
+    {
+        if (Lock != OuroAppLock.Held) return;
+        foreach (var entry in inbox)
+            if (counted.Contains(entry.Id) && !BusyWith(entry.Id)) Count(entry, -1, effects);
+    }
 
     private void LetGo(List<OuroAppEffect> effects)
     {
+        ForgetBacks();
+        takeoverAskedAt = null;
         backWork = false;
         lockBusy = false;
-        // It ended in good order, so what it was given did no harm, except perhaps what it's still busy with.
-        if (Lock == OuroAppLock.Held)
-            foreach (var entry in inbox)
-                if (counted.Contains(entry.Id) && !BusyWith(entry.Id)) Count(entry, -1, effects);
-        // The errand it's still busy with keeps its count until the brain answers, so one brain never counts twice.
+        TakeBackTries(effects);
+        // What it's still busy with keeps its count until the brain answers, so one brain never counts twice.
         counted = counted.Where(BusyWith).ToList();
         if (Lock != OuroAppLock.Released) effects.Add(new OuroAppEffect.Lock("release"));
         Lock = OuroAppLock.Released;
@@ -519,6 +563,8 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         {
             takeover = Takeover.Given;
             ShowInUse(effects);
+            // A person who came back to this one gets it when the other closes. It asks nobody to let go.
+            if (InForeground) AskForLock(effects);
         }
     }
 
@@ -528,6 +574,8 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         lockBusy = false;
         Revision = store.Revision;
         inbox = store.Inbox.Select(e => e.Copy()).ToList();
+        // A phone's waiting links and pushes are in the inbox, where another process may have dealt with them meanwhile.
+        if (Platform == OuroAppPlatform.Phone) queue.RemoveAll(i => i.Kind == Kind.Call && !inbox.Any(e => e.Id == i.KeepAs && MayGive(e)));
         // In a browser the host outlives its brain, so it counts for itself: a page reloaded in a hurry isn't a bad start.
         if (Platform == OuroAppPlatform.Phone) UnprovedStarts = store.UnprovedStarts;
         // Another process has changed what this brain read, so it's out of date.
@@ -549,18 +597,26 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         queue.RemoveAll(i => i.Kind == Kind.Event);
     }
 
-    // No brain here can take these, so they go in the inbox for the next one. That needs no lock.
+    // No brain here can take these, so they go in the inbox for the next one. That needs no lock. A phone's are there already.
     private void KeepWaitingCalls(List<OuroAppEffect> effects)
     {
-        if (openedWith is not null) effects.Add(Keep("link", JsonValue.Create(openedWith.Link), openedWith.KeepAs, openedWith.Tries));
+        if (Platform == OuroAppPlatform.Web)
+        {
+            if (openedWith is not null) effects.Add(Keep("link", JsonValue.Create(openedWith.Link), openedWith.KeepAs, openedWith.Tries));
+            foreach (var item in queue.Where(i => i.Kind == Kind.Call)) effects.Add(Keep(item.Message, item.KeepAs!));
+        }
         openedWith = null;
-        foreach (var item in queue.Where(i => i.Kind == Kind.Call)) effects.Add(Keep(item.Message, item.KeepAs!));
         queue.RemoveAll(i => i.Kind == Kind.Call);
     }
 
     // The app may be ended in its sleep, so what the brain hasn't answered yet goes in the inbox too, and out again if it does answer.
     private void KeepCallInFlight(List<OuroAppEffect> effects)
     {
+        if (Platform == OuroAppPlatform.Phone)
+        {
+            activeCall = null;
+            return;
+        }
         var id = activeCall?.KeepAs ?? openedWith?.KeepAs;
         if (active is null || id is null) return;
         if (activeCall is not null) effects.Add(Keep(activeCall.Message, id));
@@ -572,12 +628,19 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
     private static OuroAppEffect.Inbox Keep(JsonObject call, string id, int tries = 0) => Keep(Text(call["change"]), call["value"], id, tries);
 
     private static OuroAppEffect.Inbox Keep(string change, JsonNode? value, string id, int tries = 0) =>
-        new("append", new OuroAppInboxEntry(id, new JsonObject { [change] = value?.DeepClone() }, tries > 0 ? tries : null));
+        new("append", new OuroAppInboxEntry(id, new JsonObject { [change] = value?.Copy() }, tries > 0 ? tries : null));
+
+    // A phone writes a link or a push down the moment it comes, so a crash can't lose it.
+    private void KeepOnArrival(OuroAppEffect.Inbox kept, List<OuroAppEffect> effects)
+    {
+        effects.Add(kept);
+        inbox.Add(kept.Entry.Copy());
+    }
 
     private bool EventCounts(Item item)
     {
         if (Tree is null) return false;
-        var ev = new JsonObject(item.Message.Where(p => p.Key is not ("v" or "now" or "type")).Select(p => KeyValuePair.Create(p.Key, p.Value?.DeepClone())));
+        var ev = new JsonObject(item.Message.Where(p => p.Key is not ("v" or "now" or "type")).Select(p => KeyValuePair.Create(p.Key, p.Value?.Copy())));
         var id = Text(ev["id"]);
         var words = Text(ev["event"]) == "change" && ev["value"] is JsonObject value && IsPlainNumber(value["edit"]) ? OuroAppMessages.Write(value) : null;
         var here = Holds(Tree, id);
@@ -595,6 +658,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
     private void ForgetBrain(List<OuroAppEffect> effects, bool stopped = false)
     {
         if (LoadedRevision is null) return;
+        ForgetBacks();
         effects.Add(new OuroAppEffect.DropBrain(Generation));
         if (ActiveType == "event") effects.Add(Refuse(active!));
         foreach (var item in jobs)
@@ -604,9 +668,11 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
             else if (item.State != JobState.Finishing) item.State = JobState.Ended;
         }
         queue.RemoveAll(i => i.Type is not ("queued-event" or "queued-call" or "device" or "life"));
+        if (!stopped) TakeBackTries(effects);
         if (stopped)
         {
-            if (activeCall is not null)
+            // A phone's is in the inbox already, its try counted.
+            if (activeCall is not null && Platform == OuroAppPlatform.Web)
             {
                 // It may be what stopped it, so it waits its turn among the errands.
                 var effect = Keep(activeCall.Message, activeCall.KeepAs!, 1);
@@ -624,17 +690,20 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         activeCall = null;
         keptInFlight = null;
         LoadedRevision = null;
+        canBack = false;
         startedAt = null;
         WakeAt = null;
         given.Clear();
         counted = [];
         // It answered these, but what it learned from them went with it.
         leaving.RemoveAll(l => l.Answered);
-        lastWords = [];
+        lastWords = new();
     }
 
     private void ShowFallback(OuroAppFallback reason, List<OuroAppEffect> effects)
     {
+        // A brain that says it can't run has answered, so it isn't busy with the link that opened the app.
+        if (reason == OuroAppFallback.Version) keptInFlight = null;
         ForgetBrain(effects);
         RefuseWaitingEvents(effects);
         KeepWaitingCalls(effects);
@@ -685,10 +754,22 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
     private OuroAppInboxEntry? NextErrand() =>
         LoadedRevision is null || UnprovedStarts > 1 ? null : inbox.Find(entry => !given.Contains(entry.Id) && MayGive(entry));
 
+    private bool BackIsTheBrains => canBack && !Ended && !inUsePage && !IsClosing;
+
+    // The platform hears who has back as soon as that changes, before anybody goes back.
+    private void SettleBack(List<OuroAppEffect> effects)
+    {
+        if (BackIsTheBrains == brainHasBack) return;
+        brainHasBack = BackIsTheBrains;
+        effects.Add(new OuroAppEffect.BackGoesTo(brainHasBack));
+    }
+
+    private OuroAppPhase PhaseOfLock => Lock switch { OuroAppLock.Held => OuroAppPhase.Running, OuroAppLock.Waiting => OuroAppPhase.Waiting, _ => OuroAppPhase.Background };
+
     // Send the next message, start a new brain, let the lock go or stop, whichever is due. Nothing else decides those.
     private void Settle(long now, List<OuroAppEffect> effects)
     {
-        if (!Ended) Phase = Lock switch { OuroAppLock.Held => OuroAppPhase.Running, OuroAppLock.Waiting => OuroAppPhase.Waiting, _ => OuroAppPhase.Background };
+        if (!Ended) Phase = PhaseOfLock;
         var running = jobs.Where(item => item.State is JobState.Running or JobState.Finishing).ToList();
         if (Phase == OuroAppPhase.Fallback)
         {
@@ -710,7 +791,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         {
             // The app is back here, so its screen is too.
             inUsePage = false;
-            if (Tree is not null) effects.Add(new OuroAppEffect.Draw(Tree.DeepClone()));
+            if (Tree is not null) effects.Add(new OuroAppEffect.Draw(Tree.Copy()));
         }
         if (Lock != OuroAppLock.Held || active is not null) return;
 
@@ -718,7 +799,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         {
             // A new brain reads what was saved, so the old one's saves end first.
             if (nextStart is null || running.Any(item => item.State == JobState.Finishing)) return;
-            var start = (JsonObject)nextStart.DeepClone();
+            var start = (JsonObject)nextStart.Copy();
             start["now"] = now;
             start["link"] = openedWith?.Link;
             Generation++;
@@ -746,7 +827,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
                         counted.Add(errand.Id);
                         Count(errand, 1, effects);
                     }
-                    queue.Add(new(Kind.Message, Message(now, "errand", ("id", errand.Id), ("value", errand.Value?.DeepClone()))));
+                    queue.Add(new(Kind.Message, Message(now, "errand", ("id", errand.Id), ("value", errand.Value?.Copy()))));
                 }
                 else
                 {
@@ -755,8 +836,8 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
                     StartedWell(effects);
                     // Errands that waited for this start to prove good can go now.
                     if (NextErrand() is not null) continue;
-                    Phase = OuroAppPhase.Background;
                     LetGo(effects);
+                    Phase = PhaseOfLock;
                     return;
                 }
             }
@@ -770,10 +851,19 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
             }
             active = next.Message;
             activeCall = next.Kind == Kind.Call ? next : null;
+            var call = next.Kind == Kind.Call ? next.KeepAs : next.Type == "start" ? openedWith?.KeepAs : null;
+            if (Platform == OuroAppPlatform.Phone && inbox.Find(e => e.Id == call) is { } entry)
+            {
+                // Its try is counted before it's given, as an errand's is.
+                keptInFlight = entry.Id;
+                given.Add(entry.Id);
+                counted.Add(entry.Id);
+                Count(entry, 1, effects);
+            }
             if (next.Type == "answer" && FindJob(Text(next.Message["id"]), Generation) is { } answered) answered.State = JobState.AnswerDelivered;
             if (!InForeground && next.Type is "wake" or "errand" or "queued-call") backWork = true;
             activeMilliseconds = 0;
-            effects.Add(new OuroAppEffect.Send((JsonObject)active.DeepClone(), Generation));
+            effects.Add(new OuroAppEffect.Send((JsonObject)active.Copy(), Generation));
             return;
         }
     }
@@ -800,22 +890,22 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
             if (key == "v") continue;
             if (key != "jobs" || value is not JsonArray list)
             {
-                if (Check(key, value?.DeepClone())) sound[key] = value?.DeepClone();
+                if (Check(key, value?.Copy())) sound[key] = value?.Copy();
                 else if (key == "jobs") jobLeftOut = true;
                 continue;
             }
             foreach (var job in list)
             {
-                var id = job is JsonObject o && OuroAppMessages.IsString(o["id"], out var s) && s.Trim().Length > 0 ? s : null;
+                var id = job is JsonObject o && OuroAppMessages.IsString(o["id"], out var s) && !OuroAppMessages.IsBlank(s) ? s : null;
                 if (id is not null && (FindJob(id, Generation) is not null || newJobs.Any(j => Text(j["id"]) == id)))
                 {
                     effects.Add(new OuroAppEffect.Report($"job {id} has had its answer promised already"));
                     jobLeftOut = true;
                     continue;
                 }
-                if (Check("jobs", new JsonArray(job?.DeepClone())))
+                if (Check("jobs", new JsonArray(job?.Copy())))
                 {
-                    newJobs.Add((JsonObject)job!.DeepClone());
+                    newJobs.Add((JsonObject)job!.Copy());
                     continue;
                 }
                 jobLeftOut = true;
@@ -870,14 +960,15 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         }
         else
         {
+            if (sound.ContainsKey("canBack")) canBack = OuroAppMessages.IsBool(sound["canBack"], true);
             if (sound["tree"] is { } tree)
             {
                 // A field that comes back numbers its edits from the start again.
                 var before = Tree;
                 lastWords = lastWords.Where(w => !Holds(tree, w.Key) || (before is not null && Holds(before, w.Key))).ToDictionary(w => w.Key, w => w.Value);
-                Tree = tree.DeepClone();
+                Tree = tree.Copy();
                 // While the page for `store-in-use` is up, the screen waits for the lock.
-                if (!inUsePage) effects.Add(new OuroAppEffect.Draw(tree.DeepClone()));
+                if (!inUsePage) effects.Add(new OuroAppEffect.Draw(tree.Copy()));
             }
             if (sound.ContainsKey("focus"))
             {
@@ -890,7 +981,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
 
         foreach (var job in newJobs)
         {
-            var item = new OpenJob((JsonObject)job.DeepClone(), Generation, OuroAppMessages.IsStoreJob(Text(job["kind"])) || backWork);
+            var item = new OpenJob((JsonObject)job.Copy(), Generation, OuroAppMessages.IsStoreJob(Text(job["kind"])) || backWork);
             jobs.Add(item);
             var kind = item.Kind;
             var refusal =
@@ -904,7 +995,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
                 continue;
             }
             item.State = JobState.Running;
-            effects.Add(new OuroAppEffect.StartJob((JsonObject)job.DeepClone(), Generation));
+            effects.Add(new OuroAppEffect.StartJob((JsonObject)job.Copy(), Generation));
         }
         if (sound["cancel"] is JsonArray cancels)
             foreach (var id in cancels.Select(Text))
@@ -936,6 +1027,19 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         }
     }
 
+    // Stop what holds the lock and let go at once: iOS ends an app that sleeps with a lock.
+    private void StopAndLetGo(long now, List<OuroAppEffect> effects)
+    {
+        foreach (var item in jobs.ToList())
+            if ((item.State == JobState.Running && (item.HoldsLock || Ended)) || item.State == JobState.Finishing) Cancel(item, effects, now);
+        if (IsClosing) Leave(effects);
+        if (Ended) return;
+        KeepCallInFlight(effects);
+        KeepWaitingCalls(effects);
+        StartedWell(effects);
+        LetGo(effects);
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // One step
     // ---------------------------------------------------------------------------------------------------------------
@@ -959,7 +1063,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
             OuroAppInput.Clock c => c.Start,
             _ => null,
         };
-        if (start is not null) nextStart = (JsonObject)start.DeepClone();
+        if (start is not null) nextStart = (JsonObject)start.Copy();
 
         switch (input)
         {
@@ -979,7 +1083,12 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
                 }
                 effects.Add(new OuroAppEffect.Lock("acquire"));
                 if (OuroAppMessages.IsString(open.Start["link"], out var link)) openedWith = new(link, open.KeepAs!);
-                GotLock(open.Store, effects);
+                if (openedWith is not null && Platform == OuroAppPlatform.Phone)
+                {
+                    KeepOnArrival(Keep("link", JsonValue.Create(openedWith.Link), openedWith.KeepAs), effects);
+                    GotLock(open.Store with { Inbox = [.. open.Store.Inbox, .. inbox] }, effects);
+                }
+                else GotLock(open.Store, effects);
                 break;
             case OuroAppInput.LockBusy:
                 if (Ended || Lock != OuroAppLock.Waiting) break;
@@ -1003,9 +1112,13 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
             case OuroAppInput.SystemMessage system:
                 Hear(system, effects);
                 break;
+            case OuroAppInput.Back:
+                if (BackIsTheBrains) queue.Add(new(Kind.Message, Message(now, "device", ("change", "back"))));
+                else effects.Add(new OuroAppEffect.PlatformBack());
+                break;
             case OuroAppInput.Event ev:
                 if (Ended) effects.Add(Refuse(ev.Message));
-                else queue.Add(new(Kind.Event, (JsonObject)ev.Message.DeepClone(), ev.Drawn.DeepClone()));
+                else queue.Add(new(Kind.Event, (JsonObject)ev.Message.Copy(), ev.Drawn.Copy()));
                 break;
             case OuroAppInput.Reply reply:
                 if (reply.Generation != Generation || LoadedRevision is null) break;
@@ -1024,7 +1137,16 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
                 BrainStopped(now, effects);
                 break;
             case OuroAppInput.TakeoverAsked:
-                if (Ended || Lock != OuroAppLock.Held || takeover == Takeover.Asked) break;
+                // Locks are given in order, so one that was already waiting goes behind the app where somebody tapped.
+                if (Lock == OuroAppLock.Waiting)
+                {
+                    effects.Add(new OuroAppEffect.Lock("release"));
+                    effects.Add(new OuroAppEffect.Lock("acquire"));
+                }
+                if (Lock != OuroAppLock.Held || takeoverAskedAt is not null) break;
+                takeoverAskedAt = now;
+                // One that is closing or shows its fallback lets go by itself, and has no brain to tell. The limit still counts.
+                if (Ended) break;
                 takeover = Takeover.Asked;
                 InForeground = false;
                 queue.Add(new(Kind.Message, Message(now, "life", ("state", "background"))));
@@ -1038,26 +1160,20 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
                 effects.Add(new OuroAppEffect.AskTakeover());
                 break;
             case OuroAppInput.TimeUp:
-                // iOS ends an app that sleeps with a lock.
-                if (InForeground || Lock == OuroAppLock.Released) break;
-                foreach (var item in jobs.ToList())
-                    if ((item.State == JobState.Running && (item.HoldsLock || Ended)) || item.State == JobState.Finishing) Cancel(item, effects, now);
-                if (IsClosing) Leave(effects);
-                if (Ended) break;
-                KeepCallInFlight(effects);
-                KeepWaitingCalls(effects);
-                StartedWell(effects);
-                LetGo(effects);
+                if (!InForeground && Lock != OuroAppLock.Released) StopAndLetGo(now, effects);
                 break;
             case OuroAppInput.Clock clock:
-                if (active is not null)
+                if (active is not null) activeMilliseconds += clock.Ran;
+                if (takeoverAskedAt is { } askedAt && TakeoverIsDue(now, askedAt))
                 {
-                    activeMilliseconds += clock.Ran;
-                    if (activeMilliseconds >= BrainReplyTimeoutMs)
-                    {
-                        BrainStopped(now, effects);
-                        break;
-                    }
+                    // Somebody is waiting in the other app, so this one lets go even if it has come to the front again.
+                    StopAndLetGo(now, effects);
+                    break;
+                }
+                if (active is not null && activeMilliseconds >= BrainReplyTimeoutMs)
+                {
+                    BrainStopped(now, effects);
+                    break;
                 }
                 if (LastedAMinute(now)) StartedWell(effects);
                 if (WakeAt is not { } wakeAt || Since(now, wakeAt) < 0) break;
@@ -1067,6 +1183,7 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
                 break;
         }
         Settle(now, effects);
+        SettleBack(effects);
         // An old brain's jobs that have ended can't be named again.
         jobs.RemoveAll(item => item.Generation != Generation && item.State is not (JobState.Running or JobState.Finishing));
         return effects;
@@ -1077,23 +1194,24 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         var message = system.Message;
         var state = Text(message["state"]);
         if (TypeOf(message) == "life") InForeground = state == "foreground";
+        if (IsCall(message) && Platform == OuroAppPlatform.Phone) KeepOnArrival(Keep(message, system.KeepAs!), effects);
         if (Ended)
         {
-            if (IsCall(message)) effects.Add(Keep(message, system.KeepAs!));
+            if (IsCall(message) && Platform == OuroAppPlatform.Web) effects.Add(Keep(message, system.KeepAs!));
             return;
         }
         if (IsCall(message) && IsClosing && Lock != OuroAppLock.Held)
         {
-            effects.Add(Keep(message, system.KeepAs!));
+            if (Platform == OuroAppPlatform.Web) effects.Add(Keep(message, system.KeepAs!));
             return;
         }
         if (IsCall(message))
         {
-            queue.Add(new(Kind.Call, (JsonObject)message.DeepClone(), KeepAs: system.KeepAs));
+            queue.Add(new(Kind.Call, (JsonObject)message.Copy(), KeepAs: system.KeepAs));
             WakeForWork(effects);
             return;
         }
-        queue.Add(new(Kind.Message, (JsonObject)message.DeepClone()));
+        queue.Add(new(Kind.Message, (JsonObject)message.Copy()));
         if (TypeOf(message) != "life") return;
         if (InForeground) backWork = false;
         if (state == "closing" && Lock != OuroAppLock.Held) KeepWaitingCalls(effects);
@@ -1115,10 +1233,10 @@ public sealed class OuroAppRules(OuroScreenCatalog? catalog = null)
         var result = Failure("timed-out");
         if (input is OuroAppInput.JobResult ended)
         {
-            var wrong = OuroAppMessages.MessageProblems(Message(now, "answer", ("id", id), ("result", ended.Answer.DeepClone())), item.Job);
+            var wrong = OuroAppMessages.MessageProblems(Message(now, "answer", ("id", id), ("result", ended.Answer.Copy())), item.Job);
             // The brain is waiting and the save is over, whatever the kit made of it.
             if (wrong.Count > 0) effects.Add(new OuroAppEffect.Report(string.Join("; ", wrong)));
-            result = wrong.Count > 0 ? Failure("refused") : (JsonObject)ended.Answer.DeepClone();
+            result = wrong.Count > 0 ? Failure("refused") : (JsonObject)ended.Answer.Copy();
         }
         else effects.Add(new OuroAppEffect.CancelJob(id, generation));
         var told = item.State != JobState.Finishing;

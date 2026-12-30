@@ -1,6 +1,34 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "cases": [
+    {
+      "why": "A touch drag closes the sheet and fires exactly one drag close.",
+      "steps": [
+        {"input": {"origin": "pointer", "drag": {"target": {"slot": "content"}, "direction": "down", "distance": 0.8, "durationMs": 200, "scroll": "top"}}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "drag"}], "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": false}, "fires": [{"event": "close", "reason": "drag"}], "focus": null, "announce": []}
+      ],
+      "differences": []
+    },
+    {
+      "why": "An unreplayed touch drag is missing, never a pass.",
+      "steps": [
+        {"input": {"origin": "pointer", "drag": {"target": {"slot": "content"}, "direction": "down", "distance": 0.8, "durationMs": 200, "scroll": "top"}}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "drag"}], "announce": []}}
+      ],
+      "observed": [],
+      "differences": [{"step": 1, "field": "step"}]
+    },
+    {
+      "why": "Two close events do not satisfy the one close a touch drag requires.",
+      "steps": [
+        {"input": {"origin": "pointer", "drag": {"target": {"slot": "content"}, "direction": "down", "distance": 0.8, "durationMs": 200, "scroll": "top"}}, "then": {"state": {"open": false}, "fires": [{"event": "close", "reason": "drag"}], "announce": []}}
+      ],
+      "observed": [
+        {"state": {"open": false}, "fires": [{"event": "close", "reason": "drag"}, {"event": "close", "reason": "drag"}], "focus": null, "announce": []}
+      ],
+      "differences": [{"step": 1, "field": "fires"}]
+    },
     {
       "why": "What the kit observed is what the case says, so there is nothing to report.",
       "steps": [

@@ -960,7 +960,7 @@
       "type": "OuroUpdateSurface (not yet built)"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroUpdateSurface (not yet built)"
+      "type": "Ouro.UI.Windows.OuroUpdateSurface"
     },
     "android": {
       "type": "bot.ouro.ui.hx.OuroUpdateSurface, in Jetpack Compose (ourostack/ouro-ui-android)",
