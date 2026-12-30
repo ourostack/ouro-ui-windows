@@ -9,17 +9,25 @@ namespace Ouro.UI.Windows;
 
 internal static class OuroErrors
 {
-    /// <summary>Throws this again from a timer's tick, where <see cref="Application.UnhandledException"/> hears it. Call it on the window's thread.</summary>
-    public static void Raise(Exception error)
+    /// <summary>
+    /// Writes this to stderr, then throws it again from a timer's tick, where <see cref="Application.UnhandledException"/> hears it. Call it on the window's
+    /// thread. The task ends once the app has handled it; when the app doesn't, Windows ends the app first.
+    /// </summary>
+    public static Task Raise(Exception error)
     {
+        // First, because Windows says nothing of the message when the app has no handler, and no timer ticks once the last window has closed.
+        Console.Error.WriteLine(error);
         var thrown = ExceptionDispatchInfo.Capture(error);
+        var handled = new TaskCompletionSource();
         var timer = new DispatcherTimer();
         timer.Tick += (_, _) =>
         {
             timer.Stop();
+            DispatcherQueue.GetForCurrentThread().TryEnqueue(() => handled.SetResult());
             thrown.Throw();
         };
         timer.Start();
+        return handled.Task;
     }
 
     /// <summary>Queues work, whose exception reaches the app as an event's would. False when the queue is shutting down.</summary>
@@ -29,13 +37,13 @@ internal static class OuroErrors
     public static bool Later(this DispatcherQueue queue, DispatcherQueuePriority priority, Action work) => queue.TryEnqueue(priority, () =>
     {
         try { work(); }
-        catch (Exception error) { Raise(error); }
+        catch (Exception error) { _ = Raise(error); }
     });
 
     /// <summary>Awaits an app's answer to an event; what it throws reaches the app as a Click handler's would.</summary>
     public static async void Run(Func<Task> answer)
     {
         try { await answer(); }
-        catch (Exception error) { Raise(error); }
+        catch (Exception error) { _ = Raise(error); }
     }
 }

@@ -29,8 +29,8 @@ internal sealed class OuroScreenTurns
     /// <summary>Why the latest refused event didn't count.</summary>
     public OuroTreeProblem? Refusal { get; private set; }
 
-    /// <summary>Hears what an answer threw, so the next event has its turn. Without it, the exception ends the turns.</summary>
-    public Action<Exception>? Failed { get; set; }
+    /// <summary>Hears what an answer threw; the next event has its turn once this ends. Without it, the exception ends the turns.</summary>
+    public Func<Exception, Task>? Failed { get; set; }
 
     /// <summary>An event counted or was refused.</summary>
     public event Action? Changed;
@@ -67,8 +67,8 @@ internal sealed class OuroScreenTurns
                 Changed?.Invoke();
                 if (Answer is not { } answer) continue;
                 try { await answer(Read(next.Event)); }
-                // What waited behind it still has its turn now, rather than late, behind some other press.
-                catch (Exception error) when (Failed is not null) { Failed(error); }
+                // What waited behind it has its turn as soon as the app has handled this, and never starts in an app this ends.
+                catch (Exception error) when (Failed is not null) { await Failed(error); }
             }
         }
         finally

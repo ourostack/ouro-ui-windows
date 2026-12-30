@@ -670,7 +670,7 @@ public sealed class MainWindow : Window
 
         // A name for a control's own button, set after an await, as an app does when its rows arrive. Refreshed again when the theme changes.
         var rows = new OuroReorderable { Label = "Rows" };
-        page.Children.Add(Runs("Load a row with a two-line name", "errors.rows", () => rows.Rows = [new OuroReorderableRow("a", "Two\nlines")]));
+        page.Children.Add(Runs("Load a row with a two-line name", "errors.rows", () => rows.Rows = new[] { new OuroReorderableRow("a", "Two\nlines") }));
         page.Children.Add(rows);
         page.Children.Add(Runs("Change the theme", "errors.theme", () => OuroUI.Theme = OuroUI.Theme));
 
@@ -681,11 +681,24 @@ public sealed class MainWindow : Window
             OuroOverlay.Show((Grid)Content, sheet);
         }));
 
-        var screen = new OuroScreen { OnEvent = async _ => { await Task.Yield(); throw new InvalidOperationException("OnEvent failed."); } };
+        page.Children.Add(Runs("Close the window, then fail", "errors.close", () => { Close(); throw new InvalidOperationException("Closing failed."); }));
+
+        // Slow to fail, so another press can wait behind it.
+        var screen = new OuroScreen
+        {
+            OnEvent = async e =>
+            {
+                if (e.Id == "next") { Console.Error.WriteLine("The next press was answered."); return; }
+                await Task.Delay(5000);
+                throw new InvalidOperationException("OnEvent failed.");
+            },
+        };
         screen.Show(OuroScreenRules.Catalog(), new JsonObject
         {
             ["id"] = "card", ["component"] = "Card", ["props"] = new JsonObject(),
-            ["children"] = new JsonArray(new JsonObject { ["id"] = "fail", ["component"] = "Screen.Button", ["props"] = new JsonObject { ["label"] = "Fail on the screen" }, ["children"] = new JsonArray() }),
+            ["children"] = new JsonArray(
+                new JsonObject { ["id"] = "fail", ["component"] = "Screen.Button", ["props"] = new JsonObject { ["label"] = "Fail on the screen" }, ["children"] = new JsonArray() },
+                new JsonObject { ["id"] = "next", ["component"] = "Screen.Button", ["props"] = new JsonObject { ["label"] = "Wait behind it" }, ["children"] = new JsonArray() }),
         });
         page.Children.Add(screen);
 

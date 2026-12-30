@@ -1,5 +1,6 @@
 // Core's accessible-name rule (name.well-formed) where a control is built: every control needs a name a person can hear and say, and WinUI's XAML
 // can't make a property required, so the kit checks the name when the control is on screen, in the app its developer runs.
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -35,14 +36,11 @@ internal static class OuroNames
         AutomationProperties.SetName(part, name);
     }
 
-    // Raised, not thrown here: the caller may be a method of the app's that has awaited, whose exceptions Windows loses. Written to stderr too, because Windows
-    // says nothing of the message when the app has no handler for it.
+    // Raised, not thrown here: the caller may be a method of the app's that has awaited, whose exceptions Windows loses. Its stack says who set the name.
     private static void Refuse(FrameworkElement e, string name, string? shown)
     {
         if (OuroAccessibleName.Fault(name, shown) is not { } fault) return;
-        var message = $"The name of this {e.GetType().Name}, \"{name}\", {fault}";
-        Console.Error.WriteLine($"Ouro: {message}");
-        OuroErrors.Raise(new ArgumentException(message));
+        _ = OuroErrors.Raise(ExceptionDispatchInfo.SetCurrentStackTrace(new ArgumentException($"The name of this {e.GetType().Name}, \"{name}\", {fault}")));
     }
 
     // The words the control shows, which its name has to hold even when the app gives it another.
