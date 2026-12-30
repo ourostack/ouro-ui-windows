@@ -56,6 +56,7 @@ internal sealed class SpecCases
         Lists();
         Chat();
         Tables();
+        UpdateSurfaces();
         Panels();
         // Under everything, so the last case has a stop after it as well as before it.
         page.Children.Add(Id(new OuroButton { Label = "End" }, "end"));
@@ -94,6 +95,8 @@ internal sealed class SpecCases
         Case("button", "action-write", Button("action-write", new() { Action = OuroActions.Catalog.Find("add_shopping_list_item"), Tone = OuroTone.Primary }));
         Case("button", "action-person-only", Button("action-person-only", new() { Action = OuroActions.Catalog.Find("place_grocery_order"), Tone = OuroTone.Secondary, Variant = OuroVariant.Soft }));
         Case("button", "destructive-outline", Button("destructive-outline", new() { Label = "Delete list", Tone = OuroTone.Destructive, Variant = OuroVariant.Outline }));
+        // Its action is running: a screen reader can still put focus on it, hears it is unavailable, and can't press it.
+        Extra("button", "busy", Button("busy", new() { Label = "Save changes", IsBusy = true }));
     }
 
     private void Words()
@@ -289,6 +292,10 @@ internal sealed class SpecCases
             Label = "Work", SelectedId = "2",
             Rows = new[] { new OuroConversationRow("1", "Mia", "Tue", "The oven is fixed"), new OuroConversationRow("2", "Noor", "Tue", "See you there"), new OuroConversationRow("3", "Theo", "Mon", "Two crates of lemons"), OuroConversationRow.Section("old", "Older"), new OuroConversationRow("4", "Ines", "May", "Thanks") },
         }));
+        // An app that gives no menu.
+        var plain = new OuroConversationList { Label = "Suppliers", Rows = new[] { new OuroConversationRow("1", "Rosa", "Tue", "Lemons on Friday", unread: true), new OuroConversationRow("2", "Otto", "Mon", "Invoice sent") } };
+        plain.Selected += (_, row) => Hear("conversation-list.no-menu", $"select {row}");
+        Extra("conversation-list", "no-menu", plain);
         // Long enough that the first row is out of reach while the last one shows.
         Extra("conversation-list", "long", Chats("long", new()
         {
@@ -410,6 +417,228 @@ internal sealed class SpecCases
         Table("row-links", new() { RowHref = true, Rows = rows });
         Table("empty", new());
         Table("empty-custom", new() { Empty = "No recipes match." });
+    }
+
+    private void UpdateSurfaces()
+    {
+        OuroUpdateSurface Surface(string id, OuroUpdateState state)
+        {
+            var surface = new OuroUpdateSurface { State = state, AppName = "Tandem" };
+            AutomationProperties.SetAutomationId(surface, $"gallery.update-surface.{id}");
+            return surface;
+        }
+        void Check(OuroUpdateSurface surface, string id) => surface.CheckPressed += (_, _) => Hear($"update-surface.{id}", "check");
+        void Download(OuroUpdateSurface surface, string id) => surface.DownloadPressed += (_, _) => Hear($"update-surface.{id}", "download");
+        void Relaunch(OuroUpdateSurface surface, string id) => surface.RelaunchPressed += (_, _) => Hear($"update-surface.{id}", "relaunch");
+
+        var notChecked = Surface("not-checked", OuroUpdateState.NotChecked);
+        notChecked.Current = "1.3";
+        Check(notChecked, "not-checked");
+        Case("update-surface", "not-checked", notChecked);
+
+        var checking = Surface("checking", OuroUpdateState.Checking);
+        checking.Current = "1.3";
+        Check(checking, "checking");
+        Case("update-surface", "checking", checking);
+
+        var current = Surface("current", OuroUpdateState.Current);
+        current.Current = "1.4";
+        current.Channel = "Beta";
+        current.CheckedAt = "Checked 9:41 AM";
+        Check(current, "current");
+        Case("update-surface", "current", current);
+
+        var available = Surface("available", OuroUpdateState.UpdateAvailable);
+        available.Current = "1.3";
+        available.Version = "1.4";
+        available.WhatsNew = "Search finds a chat by what was said in it.";
+        available.WhatsNewVersion = "1.4";
+        Download(available, "available");
+        Case("update-surface", "available", available);
+
+        var installing = Surface("installing", OuroUpdateState.Installing);
+        installing.Current = "1.3";
+        installing.Version = "1.4";
+        installing.Progress = 0.4;
+        Case("update-surface", "installing", installing);
+
+        var installingUnknown = Surface("installing-unknown", OuroUpdateState.Installing);
+        installingUnknown.Message = "Downloading from the update server";
+        Case("update-surface", "installing-unknown", installingUnknown);
+
+        var ready = Surface("ready", OuroUpdateState.ReadyToRelaunch);
+        ready.Current = "1.3";
+        ready.Version = "1.4";
+        Relaunch(ready, "ready");
+        Case("update-surface", "ready", ready);
+
+        var installed = Surface("installed", OuroUpdateState.Installed);
+        installed.Current = "1.4";
+        installed.Version = "1.4";
+        installed.WhatsNew = "Search finds a chat by what was said in it.";
+        installed.WhatsNewVersion = "1.4";
+        Check(installed, "installed");
+        Case("update-surface", "installed", installed);
+
+        var unavailable = Surface("unavailable", OuroUpdateState.Unavailable);
+        unavailable.Message = "This copy came from the App Store, which updates it.";
+        Case("update-surface", "unavailable", unavailable);
+
+        var failedCheck = Surface("failed-check", OuroUpdateState.Failed);
+        failedCheck.Before = OuroUpdateBefore.Checking;
+        failedCheck.Message = "You're offline.";
+        Check(failedCheck, "failed-check");
+        Case("update-surface", "failed-check", failedCheck);
+
+        var failedInstall = Surface("failed-install", OuroUpdateState.Failed);
+        failedInstall.Before = OuroUpdateBefore.Installing;
+        failedInstall.Version = "1.4";
+        Check(failedInstall, "failed-install");
+        Case("update-surface", "failed-install", failedInstall);
+
+        var failedUnknown = Surface("failed-unknown", OuroUpdateState.Failed);
+        Check(failedUnknown, "failed-unknown");
+        Case("update-surface", "failed-unknown", failedUnknown);
+
+        var goBack = Surface("go-back", OuroUpdateState.Current);
+        goBack.Current = "1.4";
+        goBack.BackVersion = "1.3";
+        Check(goBack, "go-back");
+        goBack.GoBackPressed += (_, _) => Hear("update-surface.go-back", "goBack");
+        goBack.OpenReleasePressed += (_, _) => Hear("update-surface.go-back", "openRelease");
+        Case("update-surface", "go-back", goBack);
+
+        var prominentAvailable = Surface("prominent-available", OuroUpdateState.UpdateAvailable);
+        prominentAvailable.Current = "1.3";
+        prominentAvailable.Version = "1.4";
+        prominentAvailable.WhatsNew = "Search finds a chat by what was said in it.";
+        prominentAvailable.WhatsNewVersion = "1.4";
+        prominentAvailable.Presentation = OuroUpdatePresentation.Prominent;
+        Download(prominentAvailable, "prominent-available");
+        Case("update-surface", "prominent-available", prominentAvailable);
+
+        var prominentInstalling = Surface("prominent-installing", OuroUpdateState.Installing);
+        prominentInstalling.Current = "1.3";
+        prominentInstalling.Version = "1.4";
+        prominentInstalling.Progress = 0.4;
+        prominentInstalling.Presentation = OuroUpdatePresentation.Prominent;
+        Case("update-surface", "prominent-installing", prominentInstalling);
+
+        var prominentFailed = Surface("prominent-failed", OuroUpdateState.Failed);
+        prominentFailed.Before = OuroUpdateBefore.Checking;
+        prominentFailed.Message = "You're offline.";
+        prominentFailed.Presentation = OuroUpdatePresentation.Prominent;
+        Check(prominentFailed, "prominent-failed");
+        Case("update-surface", "prominent-failed", prominentFailed);
+
+        var toChecking = new OuroUpdateSurface { AppName = "Tandem" };
+        AutomationProperties.SetAutomationId(toChecking, "gallery.update-surface.focus-while-checking");
+        toChecking.CheckPressed += (_, _) =>
+        {
+            Hear("update-surface.focus-while-checking", "check");
+            toChecking.State = OuroUpdateState.Checking;
+        };
+        Extra("update-surface", "focus-while-checking", toChecking);
+
+        // The check ends while its button has focus: the button stays, says what it now does, and keeps focus.
+        var checkEnds = new OuroUpdateSurface { AppName = "Tandem" };
+        AutomationProperties.SetAutomationId(checkEnds, "gallery.update-surface.focus-after-checking");
+        checkEnds.CheckPressed += async (_, _) =>
+        {
+            checkEnds.State = OuroUpdateState.Checking;
+            await Task.Delay(500);
+            checkEnds.Version = "1.4";
+            checkEnds.State = OuroUpdateState.UpdateAvailable;
+            Hear("update-surface.focus-after-checking", "found");
+        };
+        checkEnds.DownloadPressed += (_, _) => Hear("update-surface.focus-after-checking", "download");
+        Extra("update-surface", "focus-after-checking", checkEnds);
+
+        var confirmation = new OuroButton { Label = "Show update confirmation" };
+        confirmation.Click += async (_, _) =>
+        {
+            if (await OuroUpdateConfirmation.AnnounceUpdatedAsync(host, "Tandem", "1.4"))
+                Hear("update-surface.confirmation", "shown");
+        };
+        Extra("update-surface", "confirmation", confirmation);
+
+        var toButton = new OuroUpdateSurface
+        {
+            State = OuroUpdateState.UpdateAvailable,
+            AppName = "Tandem",
+            Current = "1.3",
+            Version = "1.4",
+        };
+        AutomationProperties.SetAutomationId(toButton, "gallery.update-surface.focus-to-button");
+        toButton.DownloadPressed += (_, _) =>
+        {
+            Hear("update-surface.focus-to-button", "download");
+            toButton.State = OuroUpdateState.ReadyToRelaunch;
+        };
+        toButton.RelaunchPressed += (_, _) => Hear("update-surface.focus-to-button", "relaunch");
+        Extra("update-surface", "focus-to-button", toButton);
+
+        // The button goes because its version does, with no change of state.
+        var wentBack = new OuroUpdateSurface { State = OuroUpdateState.Current, AppName = "Tandem", Current = "1.4", BackVersion = "1.3" };
+        AutomationProperties.SetAutomationId(wentBack, "gallery.update-surface.focus-after-going-back");
+        wentBack.CheckPressed += (_, _) => Hear("update-surface.focus-after-going-back", "check");
+        wentBack.GoBackPressed += (_, _) =>
+        {
+            wentBack.BackVersion = "";
+            Hear("update-surface.focus-after-going-back", "goBack");
+        };
+        Extra("update-surface", "focus-after-going-back", wentBack);
+
+        // The app swaps the focused button's handler for another: the button never goes, so focus stays on it.
+        var swapped = new OuroUpdateSurface { State = OuroUpdateState.Current, AppName = "Tandem", Current = "1.4", BackVersion = "1.3" };
+        AutomationProperties.SetAutomationId(swapped, "gallery.update-surface.focus-after-swapping");
+        swapped.GoBackPressed += (_, _) => { };
+        void Swap(object? sender, EventArgs e)
+        {
+            swapped.CheckPressed -= Swap;
+            swapped.CheckPressed += Swap;
+            Hear("update-surface.focus-after-swapping", "swapped");
+        }
+        swapped.CheckPressed += Swap;
+        Extra("update-surface", "focus-after-swapping", swapped);
+
+        var toSurface = new OuroUpdateSurface
+        {
+            State = OuroUpdateState.ReadyToRelaunch,
+            AppName = "Tandem",
+            Current = "1.3",
+            Version = "1.4",
+        };
+        AutomationProperties.SetAutomationId(toSurface, "gallery.update-surface.focus-to-surface");
+        toSurface.RelaunchPressed += (_, _) =>
+        {
+            Hear("update-surface.focus-to-surface", "relaunch");
+            toSurface.State = OuroUpdateState.Installing;
+        };
+        Extra("update-surface", "focus-to-surface", toSurface);
+
+        var noFocusSurface = new OuroUpdateSurface
+        {
+            State = OuroUpdateState.NotChecked,
+            AppName = "Tandem",
+            Current = "1.3",
+        };
+        AutomationProperties.SetAutomationId(noFocusSurface, "gallery.update-surface.no-focus-steal");
+        noFocusSurface.DownloadPressed += (_, _) => Hear("update-surface.no-focus-steal", "download");
+
+        var noFocusTrigger = Id(new OuroButton { Label = "Change update state" }, "gallery.update-surface.no-focus-steal-trigger");
+        noFocusTrigger.Click += (_, _) =>
+        {
+            // The state first and its version after it: what is announced still names the version.
+            noFocusSurface.State = noFocusSurface.State == OuroUpdateState.NotChecked ? OuroUpdateState.UpdateAvailable : OuroUpdateState.Installed;
+            noFocusSurface.Version = "1.4";
+            Hear("update-surface.no-focus-steal", "changed");
+        };
+        Extra("update-surface", "no-focus-steal", new StackPanel
+        {
+            Spacing = 12,
+            Children = { noFocusSurface, noFocusTrigger },
+        });
     }
 
     /// <summary>A button that opens a panel over the page, as an app does.</summary>

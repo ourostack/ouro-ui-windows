@@ -400,44 +400,46 @@
                         <Border x:Name="MediaFrame">
                             <ContentPresenter Content="{TemplateBinding Media}" />
                         </Border>
-                        <Grid x:Name="Row">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <StackPanel Spacing="8">
-                                <TextBlock
-                                    x:Name="EyebrowText"
-                                    Text="{TemplateBinding Eyebrow}"
-                                    FontSize="14"
-                                    FontWeight="Medium"
-                                    TextWrapping="Wrap"
-                                    TextTrimming="CharacterEllipsis" />
-                                <TextBlock
-                                    x:Name="TitleText"
-                                    Text="{TemplateBinding Title}"
-                                    FontWeight="SemiBold"
-                                    TextWrapping="Wrap"
-                                    TextTrimming="CharacterEllipsis" />
-                                <TextBlock
-                                    x:Name="DescriptionText"
-                                    Text="{TemplateBinding Description}"
-                                    FontSize="14"
-                                    HorizontalAlignment="Left"
-                                    TextWrapping="Wrap"
-                                    TextTrimming="CharacterEllipsis" />
-                                <ContentPresenter
-                                    x:Name="BodyPresenter"
-                                    Margin="0,4,0,0"
-                                    Content="{TemplateBinding Content}"
-                                    ContentTemplate="{TemplateBinding ContentTemplate}"
-                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
-                            </StackPanel>
-                        </Grid>
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                x:Name="EyebrowText"
+                                Text="{TemplateBinding Eyebrow}"
+                                FontSize="14"
+                                FontWeight="Medium"
+                                TextWrapping="Wrap"
+                                TextTrimming="CharacterEllipsis" />
+                            <Grid x:Name="Row">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel x:Name="Heading" Spacing="8">
+                                    <TextBlock
+                                        x:Name="TitleText"
+                                        Text="{TemplateBinding Title}"
+                                        FontWeight="SemiBold"
+                                        TextWrapping="Wrap"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        x:Name="DescriptionText"
+                                        Text="{TemplateBinding Description}"
+                                        FontSize="14"
+                                        HorizontalAlignment="Left"
+                                        TextWrapping="Wrap"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <ContentPresenter
+                                        x:Name="BodyPresenter"
+                                        Margin="0,4,0,0"
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
                         <Rectangle x:Name="Line" Height="1" Margin="0,8,0,0" />
                     </StackPanel>
                 </ControlTemplate>

@@ -20,7 +20,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "updates", "updates-2", "updates-3", "updates-4", "updates-5", "updates-6", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "confirmation", the notice after an update restarts the app; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -126,6 +126,13 @@ public sealed class MainWindow : Window
             "forms" => Column(16, Forms(), status),
             "chat" => Column(16, Chat(), status),
             "tables" => Column(16, Tables(), status),
+            "updates" or "updates-1" => Column(16, Updates(1), status),
+            "updates-2" => Column(16, Updates(2), status),
+            "updates-3" => Column(16, Updates(3), status),
+            "updates-4" => Column(16, Updates(4), status),
+            "updates-5" => Column(16, Updates(5), status),
+            "updates-6" => Column(16, Updates(6), status),
+            "confirmation" => Column(16, AfterRestart()),
             "composed" => Column(16, Composed(), status, data),
             "a2ui" => Column(16, A2UI(), status, data),
             "ring" => Column(16, Ring(), status),
@@ -134,14 +141,16 @@ public sealed class MainWindow : Window
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
-        var card = page is "composed" or "a2ui" or "tables" or "nav";
+        var card = page is "composed" or "a2ui" or "tables" or "nav" || page.StartsWith("updates", StringComparison.Ordinal);
         root.MaxWidth = card ? double.PositiveInfinity : 900;
         root.HorizontalAlignment = card ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        Content = new Grid
+        var window = new Grid
         {
             Background = behind,
             Children = { new ScrollViewer { Content = root } },
         };
+        if (page == "confirmation") window.Loaded += async (_, _) => await OuroUpdateConfirmation.AnnounceUpdatedAsync(window, "Tandem", "1.4");
+        Content = window;
     }
 
     /// <summary>An App Action's launch: the door decodes it, the runtime runs it, the status line says what happened.</summary>
@@ -356,6 +365,7 @@ public sealed class MainWindow : Window
             {
                 Label = "Conversations", SelectedId = "b",
                 Rows = new[] { new OuroConversationRow("a", "Ari", "9:41", "Lunch at noon?", unread: true), new OuroConversationRow("b", "Sam", "Mon", "Notes from Monday") },
+                RowMenu = _ => new MenuFlyout { Items = { new MenuFlyoutItem { Text = "Mute" } } },
             }, "gallery.conversation-list.unread-and-selected"),
             Id(new OuroConversationList { Label = "Conversations", Empty = "No conversations yet" }, "gallery.conversation-list.empty-list"));
         var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition(), new ColumnDefinition() } };
@@ -483,6 +493,74 @@ public sealed class MainWindow : Window
             tables.Children.Add(Id(ids[i].table, "gallery.table." + ids[i].id));
         }
         return Id(new OuroCard { Title = "Tables", Description = "Table", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = tables }, "card.tables");
+    }
+
+    /// <summary>What an updated app opens with: its page, and the notice over it.</summary>
+    private static OuroCard AfterRestart()
+    {
+        var card = new OuroCard { Title = "After the restart", Description = "The app says once that it was updated", Variant = OuroFrame.Plain };
+        AutomationProperties.SetAutomationId(card, "card.confirmation");
+        return card;
+    }
+
+    /// <summary>The gallery's update page: UpdateSurface states and presentations, in core's spec cases.</summary>
+    private static OuroCard Updates(int page)
+    {
+        T Id<T>(T e, string id) where T : FrameworkElement
+        {
+            AutomationProperties.SetAutomationId(e, id);
+            return e;
+        }
+        OuroUpdateSurface Surface(string id, OuroUpdateState state, Action<OuroUpdateSurface> set)
+        {
+            var surface = new OuroUpdateSurface { State = state, AppName = "Tandem" };
+            set(surface);
+            return Id(surface, "gallery.update-surface." + id);
+        }
+        var cases = new (OuroUpdateSurface Surface, string Id)[]
+        {
+            (Surface("not-checked", OuroUpdateState.NotChecked, s => { s.Current = "1.3"; s.CheckPressed += (_, _) => { }; }), "not-checked"),
+            (Surface("checking", OuroUpdateState.Checking, s => { s.Current = "1.3"; s.CheckPressed += (_, _) => { }; }), "checking"),
+            (Surface("current", OuroUpdateState.Current, s => { s.Current = "1.4"; s.Channel = "Beta"; s.CheckedAt = "Checked 9:41 AM"; s.CheckPressed += (_, _) => { }; }), "current"),
+            // Not a spec case: a banner with both a button and a bar.
+            (Surface("prominent-checking", OuroUpdateState.Checking, s => { s.Presentation = OuroUpdatePresentation.Prominent; s.CheckPressed += (_, _) => { }; }), "prominent-checking"),
+            (Surface("installing", OuroUpdateState.Installing, s => { s.Current = "1.3"; s.Version = "1.4"; s.Progress = 0.4; }), "installing"),
+            (Surface("installing-unknown", OuroUpdateState.Installing, s => s.Message = "Downloading from the update server"), "installing-unknown"),
+            (Surface("ready", OuroUpdateState.ReadyToRelaunch, s => { s.Current = "1.3"; s.Version = "1.4"; s.RelaunchPressed += (_, _) => { }; }), "ready"),
+            (Surface("installed", OuroUpdateState.Installed, s => { s.Current = "1.4"; s.Version = "1.4"; s.WhatsNew = "Search finds a chat by what was said in it."; s.WhatsNewVersion = "1.4"; s.CheckPressed += (_, _) => { }; }), "installed"),
+            (Surface("unavailable", OuroUpdateState.Unavailable, s => s.Message = "This copy came from the App Store, which updates it."), "unavailable"),
+            (Surface("failed-check", OuroUpdateState.Failed, s => { s.Before = OuroUpdateBefore.Checking; s.Message = "You're offline."; s.CheckPressed += (_, _) => { }; }), "failed-check"),
+            (Surface("failed-install", OuroUpdateState.Failed, s => { s.Before = OuroUpdateBefore.Installing; s.Version = "1.4"; s.CheckPressed += (_, _) => { }; }), "failed-install"),
+            (Surface("failed-unknown", OuroUpdateState.Failed, s => s.CheckPressed += (_, _) => { }), "failed-unknown"),
+            (Surface("go-back", OuroUpdateState.Current, s => { s.Current = "1.4"; s.BackVersion = "1.3"; s.CheckPressed += (_, _) => { }; s.GoBackPressed += (_, _) => { }; s.OpenReleasePressed += (_, _) => { }; }), "go-back"),
+            (Surface("prominent-available", OuroUpdateState.UpdateAvailable, s => { s.Current = "1.3"; s.Version = "1.4"; s.WhatsNew = "Search finds a chat by what was said in it."; s.WhatsNewVersion = "1.4"; s.Presentation = OuroUpdatePresentation.Prominent; s.DownloadPressed += (_, _) => { }; }), "prominent-available"),
+            (Surface("prominent-installing", OuroUpdateState.Installing, s => { s.Current = "1.3"; s.Version = "1.4"; s.Progress = 0.4; s.Presentation = OuroUpdatePresentation.Prominent; }), "prominent-installing"),
+            (Surface("prominent-failed", OuroUpdateState.Failed, s => { s.Before = OuroUpdateBefore.Checking; s.Message = "You're offline."; s.Presentation = OuroUpdatePresentation.Prominent; s.CheckPressed += (_, _) => { }; }), "prominent-failed"),
+            // Not a spec case: a window's surface in a host wider than it grows.
+            (Surface("window", OuroUpdateState.Current, s => { s.Current = "1.4"; s.BackVersion = "1.3"; s.Presentation = OuroUpdatePresentation.Window; s.CheckPressed += (_, _) => { }; s.GoBackPressed += (_, _) => { }; s.OpenReleasePressed += (_, _) => { }; }), "window"),
+            (Surface("available", OuroUpdateState.UpdateAvailable, s => { s.Current = "1.3"; s.Version = "1.4"; s.WhatsNew = "Search finds a chat by what was said in it."; s.WhatsNewVersion = "1.4"; s.DownloadPressed += (_, _) => { }; }), "available"),
+        };
+        // As many to a page as fit the window at large text; the window's surface has the whole width.
+        string[] ids = page switch
+        {
+            1 => ["not-checked", "checking", "current", "prominent-checking"],
+            2 => ["installing", "installing-unknown", "ready"],
+            3 => ["unavailable", "failed-check", "failed-install", "failed-unknown"],
+            4 => ["go-back", "prominent-available", "prominent-installing", "prominent-failed"],
+            5 => ["window"],
+            _ => ["available", "installed"],
+        };
+        var shown = ids.Select(id => cases.Single(c => c.Id == id)).ToArray();
+        var grid = new Grid { ColumnSpacing = 24, RowSpacing = 24, MinWidth = 800, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() }, RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } } };
+        for (var i = 0; i < shown.Length; i++)
+        {
+            Grid.SetColumn(shown[i].Surface, i % 2);
+            Grid.SetColumnSpan(shown[i].Surface, page == 5 ? 2 : 1);
+            Grid.SetRow(shown[i].Surface, i / 2);
+            shown[i].Surface.VerticalAlignment = VerticalAlignment.Top;
+            grid.Children.Add(shown[i].Surface);
+        }
+        return Id(new OuroCard { Title = $"Updates {page}", Description = "Update status, progress and presentations", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = grid }, $"card.updates-{page}");
     }
 
     /// <summary>The gallery's sixth page: Field, Select and Switch, in core's spec cases.</summary>
