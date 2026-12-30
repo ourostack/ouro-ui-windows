@@ -1,0 +1,26 @@
+<Project>
+  <!-- dotnet build -t:OuroActions, for an app that installed Ouro.Actions or Ouro.UI.Windows: copies core's generator into the app's
+       ouro folder, where its actions file imports defineAction from, and writes the generated files. -->
+  <Target Name="OuroActions">
+    <PropertyGroup>
+      <OuroActionsOutput Condition="'$(OuroActionsOutput)' == ''">Generated</OuroActionsOutput>
+    </PropertyGroup>
+    <ItemGroup>
+      <_OuroActionsFile Remove="@(_OuroActionsFile)" />
+      <_OuroActionsFile Include="$(OuroActionsFile)" Condition="'$(OuroActionsFile)' != ''" />
+      <_OuroActionsFile Include="$(MSBuildProjectDirectory)/*.actions.mts" Condition="'$(OuroActionsFile)' == ''" />
+      <_OuroGenerator Include="$(MSBuildThisFileDirectory)../generator/*.mts" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_OuroActionsFiles>@(_OuroActionsFile->Count())</_OuroActionsFiles>
+    </PropertyGroup>
+    <Error Condition="'$(_OuroActionsFiles)' == '0'" Text="OuroActions found no actions file in $(MSBuildProjectDirectory). Fix: write one beside the project, such as my.actions.mts (https://github.com/ourostack/ouro-ui-windows#declare-your-actions)." />
+    <Error Condition="'$(_OuroActionsFiles)' != '1'" Text="OuroActions found $(_OuroActionsFiles) actions files. Fix: name the one to use with -p:OuroActionsFile=my.actions.mts." />
+    <Copy SourceFiles="@(_OuroGenerator)" DestinationFolder="$(MSBuildProjectDirectory)/ouro" SkipUnchangedFiles="true" />
+    <Exec Command="node -e &quot;process.exit(process.features.typescript ? 0 : 1)&quot;" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_OuroNode" />
+    </Exec>
+    <Error Condition="'$(_OuroNode)' != '0'" Text="OuroActions needs Node.js 22.18 or later. Fix: install it from https://nodejs.org, open a new terminal and run this again." />
+    <Exec Command="node ouro/ouro-actions-windows.mts generate &quot;@(_OuroActionsFile)&quot; &quot;$(OuroActionsOutput)&quot;" WorkingDirectory="$(MSBuildProjectDirectory)" StandardOutputImportance="high" />
+  </Target>
+</Project>

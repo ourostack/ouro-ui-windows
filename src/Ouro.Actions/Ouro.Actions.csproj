@@ -9,5 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <!-- Core's generators and the target that runs them, so an app that installed the package can generate its actions. -->
+    <None Include="buildTransitive\Ouro.Actions.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="..\..\vendor\core\ouro-actions.mts;..\..\vendor\core\ouro-actions-windows.mts;..\..\vendor\core\ouro-a2ui-catalog.mts;..\..\vendor\core\ouro-a2ui.mts;..\..\vendor\core\ouro-composed.mts;..\..\vendor\core\ouro-mcp-app.mts" Pack="true" PackagePath="generator\" />
   </ItemGroup>
 </Project>
