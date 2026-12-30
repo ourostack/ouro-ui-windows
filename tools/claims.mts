@@ -3,6 +3,7 @@
 // The checks read UI Automation trees of the real window under the Windows settings each claim names (light, dark, a
 // contrast theme, animations off, text size 225%), the controls' self-reports, and pixels sampled from screenshots.
 // Usage: node tools/claims.mts <evidence dir>. Exit 1 when any claim fails or can't run.
+import { panelProblems, type PanelCase } from "./panel-case.mts";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { nameProblems } from "../vendor/core/ouro-accessible-name.mts";
@@ -445,9 +446,9 @@ const rows = specs.flatMap((spec: any) =>
   }),
 );
 /** One line per spec case, in the shape of the xUnit lines the cross-kit grid already reads: a case passes when every check that applies to it holds and at least one ran. */
-const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "sheet", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface"];
+const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "sheet", "update-surface"];
 const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap((spec: any) =>
-  (spec.cases as { id: string }[]).map((c) => {
+  (spec.cases as PanelCase[]).map((c) => {
     scope = `gallery.${spec.name}.${c.id}`;
     const results = (spec.claims as string[]).map((id) => checks[id]?.(spec.name) ?? { ok: false, detail: "no check" });
     if (spec.name === "sheet") results.push(all(SAME_TREE_SETTINGS.map((s) => {
@@ -462,6 +463,8 @@ const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap
       }), `${id} has one self-report in every setting`));
     }
     scope = undefined;
+    // The gallery draws no sheet for a case, so the checks that read the gallery find none; the case's own pane is judged here.
+    if (spec.name === "sheet") { const wrong = panelProblems(c, reading(BASE, spec.name, c.id)?.tree); results.push({ ok: wrong.length === 0, detail: wrong.join("; ") }); }
     const ok = results.every((r) => r.ok !== false) && results.some((r) => r.ok === true);
     return { ok, line: `${ok ? "Passed" : "Failed"} Ouro.Claims.Each_spec_case_holds(name: "${spec.name}/${c.id}")`, why: results.filter((r) => r.ok === false).map((r) => r.detail).join("; ") };
   }),

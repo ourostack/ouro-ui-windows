@@ -19,7 +19,7 @@ const panels = Object.fromEntries(spec.cases.map((c: any) => {
   const at = `case.sheet.${c.id}`;
   const slots = Object.entries(c.slots ?? {}).map(([slot, words]) => node(`slot.${slot}`, "Button", words as string));
   const close = node("close", "Button", "Close");
-  const tree = { ...node(at, "Pane", c.props.title), children: [node("title", "Text", c.props.title), ...slots, close] };
+  const tree = { ...node(at, "Pane", c.props.title), focusable: c.agent.focusable, children: [{ ...node("title", "Text", c.props.title), states: ["heading Level2"] }, ...slots, close] };
   const forward = [...slots, close].map((n) => ({ ...n, case: at, slot: n.id.startsWith("slot.") ? n.id.slice(5) : null }));
   return [`sheet.${c.id}`, { tree, bounds: { host, sheet: boxes[c.id] }, focusOnOpening: forward[0], forward, back: [...forward].reverse() }];
 }));
@@ -50,6 +50,9 @@ test("the existing case lines isolate each Sheet fault", async () => {
   const words = structuredClone(panels);
   words["sheet.save-to-cookbook"].tree.children.find((n: any) => n.automationId === "slot.footer").name = "Delete";
   assert.deepEqual(await lines(words), { ...good, "save-to-cookbook": "fail" });
+  const name = structuredClone(panels);
+  name["sheet.beside-page"].tree.name = "";
+  assert.deepEqual(await lines(name), { ...good, "beside-page": "fail" });
 });
 
 test("unreadable and ambiguous bounds, and a missing slot, fail closed", () => {
