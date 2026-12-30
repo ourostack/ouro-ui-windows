@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.Actions;
 using Ouro.UI.Windows;
@@ -412,14 +413,28 @@ public sealed class MainWindow : Window
         var busy = new OuroButton { Label = "Saving", IsBusy = true };
         AutomationProperties.SetAutomationId(busy, "sheet.touch.busy");
         busy.Click += (_, _) => pressed.Text = $"{++presses} presses";
-        var lines = Column(12, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { add, other, busy } });
+        var amount = new Slider { Width = 120, Maximum = 10 };
+        AutomationProperties.SetName(amount, "Servings");
+        AutomationProperties.SetAutomationId(amount, "sheet.touch.slider");
+        // Handles its own touch, and tells how often a finger moved on it.
+        var moves = 0;
+        var own = new TextBlock { Text = "Draw here", ManipulationMode = ManipulationModes.None, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(own, "sheet.touch.own");
+        AutomationProperties.SetHelpText(own, "0");
+        own.PointerMoved += (_, _) => AutomationProperties.SetHelpText(own, $"{++moves}");
+        var lines = Column(12, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { add, other, busy, amount, own } });
         var inRow = new OuroButton { Label = "Save" };
         AutomationProperties.SetAutomationId(inRow, "sheet.touch.rowbutton");
         inRow.Click += (_, _) => pressed.Text = $"{++presses} presses";
         var row = new OuroItem { Title = "Lemon orzo", Actions = inRow };
         row.Click += (_, _) => pressed.Text = $"{++presses} presses";
         lines.Children.Add(row);
-        for (var i = 1; i <= 30; i++) lines.Children.Add(new TextBlock { Text = $"Step {i}: stir, and wait a minute." });
+        for (var i = 1; i <= 30; i++)
+        {
+            var step = new TextBlock { Text = $"Step {i}: stir, and wait a minute." };
+            AutomationProperties.SetAutomationId(step, $"sheet.touch.step{i}");
+            lines.Children.Add(step);
+        }
         var scroller = new ScrollViewer { Content = lines, Height = 200 };
         AutomationProperties.SetAutomationId(scroller, "sheet.touch.scroller");
         var sheet = new OuroSheet { Title = "Method", Side = OuroSheetSide.Bottom, VerticalAlignment = VerticalAlignment.Top, PanelContent = Column(16, words, scroller) };
