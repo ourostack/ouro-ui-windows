@@ -112,7 +112,7 @@ public sealed class MainWindow : Window
         }
         if (page == "sheet")
         {
-            Content = new Grid { Background = behind, Children = { ScrollingSheet(out var told), told } };
+            Content = new Grid { Background = behind, Children = { ScrollingSheet(out var told, out var content), told, content } };
             return;
         }
         var root = page switch
@@ -395,8 +395,8 @@ public sealed class MainWindow : Window
         return Id(new OuroCard { Title = "Overlays", Description = "Dialog and Sheet", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = panels }, "card.overlays");
     }
 
-    /// <summary>A Sheet with plain words and a scrolling part that starts with a button, which tools/sheet-touch.ps1 drags, and words outside it that say what was pressed and why it closed.</summary>
-    private static OuroSheet ScrollingSheet(out TextBlock told)
+    /// <summary>A Sheet with plain words and a scrolling part that starts with buttons, which tools/sheet-touch.ps1 drags. Outside it are words that say what was pressed and why it closed, and a button that gives it other content.</summary>
+    private static OuroSheet ScrollingSheet(out TextBlock told, out OuroButton content)
     {
         var words = new TextBlock { Text = "Drag these words down to dismiss.", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(words, "sheet.touch.words");
@@ -406,13 +406,31 @@ public sealed class MainWindow : Window
         var pressed = told = new TextBlock { Text = "0 presses", VerticalAlignment = VerticalAlignment.Bottom };
         AutomationProperties.SetAutomationId(pressed, "sheet.touch.presses");
         add.Click += (_, _) => pressed.Text = $"{++presses} presses";
-        var lines = Column(12, add);
+        var other = new OuroButton { Label = "Add to list" };
+        AutomationProperties.SetAutomationId(other, "sheet.touch.other");
+        other.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        var busy = new OuroButton { Label = "Saving", IsBusy = true };
+        AutomationProperties.SetAutomationId(busy, "sheet.touch.busy");
+        busy.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        var lines = Column(12, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { add, other, busy } });
+        var inRow = new OuroButton { Label = "Save" };
+        AutomationProperties.SetAutomationId(inRow, "sheet.touch.rowbutton");
+        inRow.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        var row = new OuroItem { Title = "Lemon orzo", Actions = inRow };
+        row.Click += (_, _) => pressed.Text = $"{++presses} presses";
+        lines.Children.Add(row);
         for (var i = 1; i <= 30; i++) lines.Children.Add(new TextBlock { Text = $"Step {i}: stir, and wait a minute." });
         var scroller = new ScrollViewer { Content = lines, Height = 200 };
         AutomationProperties.SetAutomationId(scroller, "sheet.touch.scroller");
         var sheet = new OuroSheet { Title = "Method", Side = OuroSheetSide.Bottom, VerticalAlignment = VerticalAlignment.Top, PanelContent = Column(16, words, scroller) };
         sheet.Closed += (_, reason) => pressed.Text += $", closed by {reason}";
         AutomationProperties.SetAutomationId(sheet, "sheet.touch");
+        var all = sheet.PanelContent;
+        object?[] contents = [new TextBlock { Text = "One line." }, null, new TextBlock { Text = "One line." }, all, null];
+        var shown = 0;
+        content = new OuroButton { Label = "Change content", HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+        AutomationProperties.SetAutomationId(content, "sheet.touch.content");
+        content.Click += (_, _) => sheet.PanelContent = contents[shown++ % contents.Length];
         return sheet;
     }
 

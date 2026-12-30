@@ -59,6 +59,8 @@ public abstract partial class OuroPanel : UserControl
         SizeChangedEventHandler overflow = (_, _) => DispatcherQueue.TryEnqueue(Overflow);
         scroller.SizeChanged += overflow;
         body.SizeChanged += overflow;
+        // Content that gets shorter in a row held at its minimum changes no size, so this looks after every layout.
+        scroller.LayoutUpdated += (_, _) => KeepRoom();
         layers.Children.Add(stack);
         frame.Child = layers;
         base.Content = frame;
@@ -111,7 +113,7 @@ public abstract partial class OuroPanel : UserControl
     /// <summary>The close button's spoken name.</summary>
     public string CloseLabel { get => (string)GetValue(CloseLabelProperty); set => SetValue(CloseLabelProperty, value); }
 
-    /// <summary>The panel's content slot. It scrolls when it is taller than the room the panel has, with the title and the footer still in view.</summary>
+    /// <summary>The panel's content slot. It scrolls when it is taller than the room the title and the footer leave it. Where they leave almost none, as in a short window at a large text size, the panel is cut off at its end.</summary>
     public object? PanelContent { get => GetValue(PanelContentProperty); set => SetValue(PanelContentProperty, value); }
 
     /// <summary>The panel's footer slot, such as a Save button.</summary>
@@ -254,8 +256,6 @@ public abstract partial class OuroPanel : UserControl
     private void Overflow()
     {
         if (!IsLoaded) return;
-        // Two controls' height at least, or all of it when it is shorter: where the title and the footer leave less than that, the panel is cut off at its end instead.
-        stack.RowDefinitions[1].MinHeight = scroller.Visibility == Visibility.Collapsed ? 0 : Math.Min(body.ActualHeight, 2 * OuroButton.MinTarget) + 16;
         var focused = scroller.FocusState != FocusState.Unfocused;
         var over = scroller.ScrollableHeight > 1;
         var stop = over && (focused || OuroFocus.First(body) is null);
@@ -263,6 +263,16 @@ public abstract partial class OuroPanel : UserControl
         AutomationProperties.SetName(scroller, stop ? Title : "");
         AutomationProperties.SetAccessibilityView(scroller, over ? AccessibilityView.Content : AccessibilityView.Raw);
         if (focused && !stop) InitialFocus().Focus(FocusState.Programmatic);
+    }
+
+    // The content keeps two controls' height at least, or all of its own when that is less: where the title and the footer leave less room than that, the panel is cut
+    // off at its end instead. What the content asks for, not what it was given: a scroller stretches content shorter than itself.
+    private void KeepRoom()
+    {
+        var margins = body.Margin.Top + body.Margin.Bottom;
+        var room = scroller.Visibility == Visibility.Collapsed ? 0 : Math.Min(body.DesiredSize.Height, 2 * OuroButton.MinTarget + margins) + scroller.Margin.Top + scroller.Margin.Bottom;
+        var row = stack.RowDefinitions[1];
+        if (Math.Abs(row.MinHeight - room) > 0.5) row.MinHeight = room;
     }
 
     /// <summary>Keeps the title clear of the close button in the corner over it, whatever size its words are.</summary>
