@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { entryFor, ownTagProblems, releaseProblems, tagOf } from "./provenance-release.mjs";
+import { entryFor, fixFor, keptFiles, keptProblems, ownTagProblems, releaseProblems, tagOf } from "./provenance-release.mjs";
 
 const root = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const file = join(root, "core-provenance.json");
@@ -122,14 +122,31 @@ const listed = (tree, dir) => [...tree.keys()].filter((path) => dirname(path) ==
 /** The hash git gives a file with these bytes. */
 const gitSha = (bytes) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 
+/** The files of a release's dist-manifest.json, with their hashes. */
+const manifest = async (t) => {
+  const url = `https://github.com/${REPO}/releases/download/${t}/dist-manifest.json`;
+  const response = await get(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}. ${fix(response, `is ${t} released?`)}`);
+  return (await response.json()).files;
+};
+
 if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "") && known) {
-  const old = JSON.parse(readFileSync(file, "utf8")).files;
+  const recorded = JSON.parse(readFileSync(file, "utf8"));
+  const old = recorded.files;
+  const kept = keepCases ? keptFiles(recorded) : [];
+  if (keepCases) {
+    // Before anything is written: a new record must never bless a case file that was edited here.
+    const hashOf = (here) => (existsSync(join(root, here)) ? sha(readFileSync(join(root, here))) : undefined);
+    const problems = await keptProblems(recorded, MAP, hashOf, manifest);
+    for (const p of problems) console.error(`provenance: ${p}`);
+    if (problems.length) process.exit(1);
+  }
   const dir = mkdtempSync(join(tmpdir(), "ouro-core-"));
   execFileSync("gh", ["release", "download", tag, "-R", "ourostack/ouro-ui-core", "-p", `ouro-ui-core-${tag}-dist.zip`, "-D", dir], { stdio: "inherit" });
   execFileSync("unzip", ["-q", join(dir, `ouro-ui-core-${tag}-dist.zip`), "-d", join(dir, "dist")], { stdio: "inherit" });
   const files = {};
   for (const [here, from] of Object.entries(MAP)) {
-    if (keepCases && old[here]?.coreTag) { files[here] = old[here]; continue; }
+    if (kept.includes(here)) { files[here] = old[here]; continue; }
     mkdirSync(dirname(join(root, here)), { recursive: true });
     copyFileSync(join(dir, from), join(root, here));
     files[here] = entryFor(old[here], from, tag, sha(readFileSync(join(root, here))));
@@ -147,7 +164,8 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "") && known) {
     files[here] = { from, source: "tag", sha256: sha(readFileSync(join(root, here))) };
   }
   writeFileSync(file, `${JSON.stringify({ coreTag: tag, files }, null, 2)}\n`);
-  console.log(`provenance: vendored ${Object.keys(files).length} files from ouro-ui-core ${tag}. Run the generators (README) and commit.`);
+  for (const here of kept) console.log(`provenance: kept ${here} at ${old[here].coreTag}; move it once the C# passes its cases.`);
+  console.log(`provenance: vendored ${Object.keys(files).length - kept.length} files from ouro-ui-core ${tag}. Run the generators (README) and commit.`);
 } else if (cmd === "check") {
   const recorded = JSON.parse(readFileSync(file, "utf8"));
   const problems = [];
@@ -162,23 +180,18 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "") && known) {
   }
   for (const [here, want] of Object.entries(expected)) {
     const got = recorded.files[here];
-    if (!got) problems.push(`${here}: not recorded. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
-    else if (got.from !== want.from || got.source !== want.source) problems.push(`${here}: recorded as ${got.source ?? "dist"} ${got.from}, and comes from ${want.source ?? "dist"} ${want.from}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
+    if (!got) problems.push(`${here}: not recorded. ${fixFor(recorded, MAP, here)}`);
+    else if (got.from !== want.from || got.source !== want.source) problems.push(`${here}: recorded as ${got.source ?? "dist"} ${got.from}, and comes from ${want.source ?? "dist"} ${want.from}. ${fixFor(recorded, MAP, here)}`);
   }
-  for (const here of Object.keys(recorded.files)) if (!expected[here]) problems.push(`${here}: recorded, and nothing here comes from it. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
+  for (const here of Object.keys(recorded.files)) if (!expected[here]) problems.push(`${here}: recorded, and nothing here comes from it. ${fixFor(recorded, MAP, here)}`);
   for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) {
     let bytes;
-    try { bytes = readFileSync(join(root, here)); } catch { problems.push(`${here}: missing. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`); continue; }
+    try { bytes = readFileSync(join(root, here)); } catch { problems.push(`${here}: missing. ${fixFor(recorded, MAP, here)}`); continue; }
     if (sha(bytes) !== sha256) problems.push(`${here}: differs from ${tagOf(recorded, here)}'s ${from}. Vendored files are never edited. Fix: change core, release it, then update.`);
     // The file matches its record, so git's hash of it shows whether the record matches the tag.
-    else if (source === "tag" && gitSha(bytes) !== core.get(from)) problems.push(`${here}: recorded hash isn't ${from} at ${recorded.coreTag}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
+    else if (source === "tag" && gitSha(bytes) !== core.get(from)) problems.push(`${here}: recorded hash isn't ${from} at ${recorded.coreTag}. ${fixFor(recorded, MAP, here)}`);
   }
-  if (!problems.length) problems.push(...await releaseProblems(recorded, async (t) => {
-    const url = `https://github.com/${REPO}/releases/download/${t}/dist-manifest.json`;
-    const response = await get(url);
-    if (!response.ok) throw new Error(`${url}: ${response.status}. ${fix(response, `is ${t} released?`)}`);
-    return (await response.json()).files;
-  }));
+  if (!problems.length) problems.push(...await releaseProblems(recorded, manifest, MAP));
   for (const p of problems) console.error(`provenance: ${p}`);
   if (problems.length) process.exit(1);
   const held = Object.keys(recorded.files).filter((here) => tagOf(recorded, here) !== recorded.coreTag);

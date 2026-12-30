@@ -17,6 +17,11 @@ internal static class CoreRelease
     internal static string? Apart(JsonNode record, string one, string other) =>
         (Of(record, one), Of(record, other)) is (string a, string b) && a != b ? $"{one} is at core {a} and {other} at {b}" : null;
 
+    internal const string NamesFile = "vendor/core/accessible-names.cases.json";
+
+    /// <summary>The composed tree's cases whose expected problems come from the accessible-name rule, so they wait with <see cref="NamesFile"/>.</summary>
+    internal static readonly string[] NameCases = ["confirm-names.json", "invalid-bound-names.json", "invalid-names.json", "invalid-update-unnamed-field.json"];
+
     internal static JsonNode Record([CallerFilePath] string here = "") =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "core-provenance.json")))!;
 }
@@ -26,6 +31,13 @@ internal static class CoreRelease
 internal sealed class SameReleaseFactAttribute : FactAttribute
 {
     public SameReleaseFactAttribute(string one, string other) => Skip = CoreRelease.Apart(CoreRelease.Record(), one, other);
+}
+
+/// <summary>A theory that runs only while two vendored files are at the same core release.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class SameReleaseTheoryAttribute : TheoryAttribute
+{
+    public SameReleaseTheoryAttribute(string one, string other) => Skip = CoreRelease.Apart(CoreRelease.Record(), one, other);
 }
 
 public class CoreReleaseTests
@@ -44,5 +56,16 @@ public class CoreReleaseTests
     {
         Assert.NotNull(CoreRelease.Of(CoreRelease.Record(), ScreenTests.CasesFile));
         Assert.NotNull(CoreRelease.Of(CoreRelease.Record(), ScreenTests.ButtonFile));
+    }
+
+    [Fact]
+    public void Every_name_case_is_recorded_so_a_renamed_one_cannot_stop_waiting_unseen()
+    {
+        var record = CoreRelease.Record();
+        Assert.NotNull(CoreRelease.Of(record, CoreRelease.NamesFile));
+        var recorded = record["files"]!.AsObject().Select(f => f.Key).ToArray();
+        Assert.All(CoreRelease.NameCases, name => Assert.Contains(recorded, path => path.EndsWith("/" + name, StringComparison.Ordinal)));
+        Assert.Contains(A2UITests.NameCase, recorded);
+        Assert.Contains(ComposedUpdateTests.NameCase, recorded);
     }
 }
