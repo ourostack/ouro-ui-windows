@@ -317,7 +317,7 @@
 
     { "component": "sheet", "says": ["A modal sheet keeps focus inside"], "walk": true },
     { "component": "sheet", "says": ["and Escape closes it", "When it closes, focus goes back to what opened it"], "events": ["close"], "closes": ["Escape", "button", "outside"],
-      "cases": { "save-to-cookbook": { "first": "#slot.content" } },
+      "cases": { "save-to-cookbook": { "first": "#slot.content" }, "scrolling-cookbooks": { "first": "#slot.content" } },
       "do": ["focus #open.{case}", "keys Enter", "at {first}", "keys Escape", "hears close Escape", "gone #case.{case}", "at #open.{case}", "keys Enter", "at {first}", "keys Shift+Tab", "at Button|Close", "keys Enter", "hears close Button", "at #open.{case}", "keys Space", "at {first}", "click outside", "hears close OutsidePress", "at #open.{case}"] },
     { "component": "sheet", "says": ["a non-modal one leaves focus where it was", "When it closes, focus goes back to what opened it"], "events": ["close"], "closes": ["Escape", "button"],
       "cases": { "beside-page": {} },

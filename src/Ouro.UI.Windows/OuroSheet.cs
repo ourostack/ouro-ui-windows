@@ -21,6 +21,7 @@ public sealed partial class OuroSheet : OuroPanel
     private Point start;
     private OuroSheetSide dragSide;
     private readonly List<ScrollViewer> scrollers = [];
+    private readonly List<UIElement> pressed = [];
     private UIElement? held;
     private bool dragging;
 
@@ -32,7 +33,7 @@ public sealed partial class OuroSheet : OuroPanel
         Frame.PointerExited += DragLeft;
         Frame.AddHandler(PointerReleasedEvent, new PointerEventHandler(DragEnded), true);
         Frame.AddHandler(PointerCanceledEvent, new PointerEventHandler(DragCanceled), true);
-        Frame.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(DragCanceled), true);
+        Frame.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(CaptureLost), true);
         Unloaded += (_, _) => ResetDrag();
         Closed += (_, _) => ResetDrag();
     }
@@ -64,18 +65,22 @@ public sealed partial class OuroSheet : OuroPanel
         if (pointer is { } first)
         {
             var scroll = held is not null;
+            if (scroll) LetGo(first);
             ResetDrag();
             // Two fingers are the scroller's, to zoom, so it gets the first one back.
             if (scroll) TryStartDirectManipulation(first);
             return;
         }
-        if (e.Handled) return;
         scrollers.Clear();
+        pressed.Clear();
         for (var node = e.OriginalSource as DependencyObject; node is not null && node != Frame; node = VisualTreeHelper.GetParent(node))
         {
             if (node is ScrollViewer scroller) scrollers.Add(scroller);
+            else if (OnlyTaps(node)) pressed.Add((UIElement)node);
             else if (KeepsTouch(node)) return;
         }
+        // A control that only takes taps handles the press and may still give the finger up; anything else that handled it keeps it.
+        if (e.Handled && pressed.Count == 0) return;
         dragSide = Side;
         if (scrollers.Count > 0)
         {
@@ -89,7 +94,11 @@ public sealed partial class OuroSheet : OuroPanel
         start = e.GetCurrentPoint(this).Position;
     }
 
-    // Content that does something of its own with a touch: a control, text a person can select or follow, or anything they can drag.
+    // A control a finger can only tap, so a drag that starts on it is the sheet's or the scroller's, as it is on the words around it.
+    private static bool OnlyTaps(DependencyObject node) =>
+        node is ButtonBase and not RepeatButton and not OuroReorderHandle or OuroItem && node is UIElement { CanDrag: false, ManipulationMode: ManipulationModes.System };
+
+    // Content that does something of its own with a touch: a control that is dragged or typed in, text a person can select or follow, or anything they can drag.
     private static bool KeepsTouch(DependencyObject node) => node switch
     {
         ButtonBase or RangeBase or Thumb or SwipeControl or ScrollView or OuroSwipeActions or RichTextBlock => true,
@@ -109,16 +118,20 @@ public sealed partial class OuroSheet : OuroPanel
         if (!dragging)
         {
             var (x, y) = (point.X - start.X, point.Y - start.Y);
-            if (Math.Max(Math.Abs(x), Math.Abs(y)) < 3) return;
-            if (scrollers.Count > 0 && !OuroPanelRules.SheetDragLeads(dragSide, x, y))
+            if (Math.Max(Math.Abs(x), Math.Abs(y)) < OuroPanelRules.SheetDragSlop(pressed.Count > 0)) return;
+            if (scrollers.Count + pressed.Count > 0 && !OuroPanelRules.SheetDragLeads(dragSide, x, y))
             {
+                var scroll = scrollers.Count > 0;
+                // With nothing to scroll, a finger that wanders on a control is still pressing it.
+                if (scroll) LetGo(e.Pointer);
                 ResetDrag();
-                TryStartDirectManipulation(e.Pointer);
+                if (scroll) TryStartDirectManipulation(e.Pointer);
                 return;
             }
             // Only once it is a drag, so a tap still reaches what it lands on.
-            if (!Frame.CapturePointer(e.Pointer)) { ResetDrag(); return; }
             dragging = true;
+            LetGo(e.Pointer);
+            if (!Frame.CapturePointer(e.Pointer)) { ResetDrag(); return; }
         }
         var distance = OuroPanelRules.SheetDragDistance(dragSide, point.X - start.X, point.Y - start.Y);
         drag.X = dragSide == OuroSheetSide.Left ? -distance : dragSide == OuroSheetSide.Right ? distance : 0;
@@ -140,6 +153,18 @@ public sealed partial class OuroSheet : OuroPanel
         if (pointer?.PointerId == e.Pointer.PointerId) ResetDrag();
     }
 
+    // Once it is a drag, the control it started on losing the finger is the sheet's own doing.
+    private void CaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (!dragging || ReferenceEquals(e.OriginalSource, Frame)) DragCanceled(sender, e);
+    }
+
+    // Windows refuses a finger another element holds, and a control that has lost the finger isn't pressed when it lifts.
+    private void LetGo(Pointer finger)
+    {
+        foreach (var control in pressed) control.ReleasePointerCapture(finger);
+    }
+
     // A finger that leaves before it is a drag isn't captured, so its release never arrives here.
     private void DragLeft(object sender, PointerRoutedEventArgs e)
     {
@@ -155,6 +180,7 @@ public sealed partial class OuroSheet : OuroPanel
         held = null;
         dragging = false;
         scrollers.Clear();
+        pressed.Clear();
         Frame.ReleasePointerCaptures();
         drag.X = 0;
         drag.Y = 0;

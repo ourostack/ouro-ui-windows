@@ -74,8 +74,18 @@ Drag-Down $x $y 10
 $result.shortDragStays = $null -ne (Find-Now "gallery.sheet.filters")
 $box = (Find-Now "gallery.sheet.filters").FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::CheckBox)))
 $b = $box.Current.BoundingRectangle
-Drag-Down ([int]($b.X + 12)) ([int]($b.Y + $b.Height / 2)) 100
-$result.dragOnControlStays = $null -ne (Find-Now "gallery.sheet.filters")
+$boxX, $boxY = [int]($b.X + 12), [int]($b.Y + $b.Height / 2)
+$ticked = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+$before = $ticked.Current.ToggleState
+Drag-Down $boxX $boxY 20
+$result.shortDragOnControlPressesNothing = $null -ne (Find-Now "gallery.sheet.filters") -and $ticked.Current.ToggleState -eq $before
+# A fingertip rolls a little in a tap.
+Drag-Down $boxX $boxY 6
+$result.tapOnControlPresses = $null -ne (Find-Now "gallery.sheet.filters") -and $ticked.Current.ToggleState -ne $before
+Drag-Down $boxX $boxY 100
+$result.dragOnControlCloses = $null -eq (Find-Now "gallery.sheet.filters")
+
+Open-Sheet "overlays" "gallery.sheet.filters"
 Drag-Down $x $y 100
 $result.headerDragCloses = $null -eq (Find-Now "gallery.sheet.filters")
 
@@ -102,6 +112,19 @@ $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
 Start-Sleep -Milliseconds 500
 Drag-Down $x $y 150
 $result.scrollerAtTopCloses = $null -eq (Find-Now "sheet.touch")
+
+Open-Sheet "sheet" "sheet.touch"
+$scroll = (Find-Now "sheet.touch.scroller").GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+$x, $y = Get-Middle (Find-Now "sheet.touch.button")
+Drag-Down $x $y 0
+$result.presses = (Find-Now "sheet.touch.presses").Current.Name
+$result.tapOnButtonPressesOnce = $result.presses -eq "1 presses"
+Drag-Down $x $y -100
+$result.dragOnButtonScrolls = $scroll.Current.VerticalScrollPercent -gt 0 -and (Find-Now "sheet.touch.presses").Current.Name -eq "1 presses"
+$scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+Start-Sleep -Milliseconds 500
+Drag-Down $x $y 150
+$result.dragOnButtonCloses = $null -eq (Find-Now "sheet.touch")
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out

@@ -665,6 +665,7 @@ internal sealed class SpecCases
         Open("dialog.edit-recipe", "Open the edit dialog", () => new OuroDialog { Title = "Edit recipe", Description = "Change the name or steps.", CloseLabel = "Close", PanelContent = Slot("content", "Name field"), Footer = Slot("footer", "Save") });
         Open("dialog.hidden-title", "Open the filters dialog", () => new OuroDialog { Title = "Filters", HideTitle = true });
         Open("sheet.save-to-cookbook", "Open the cookbook sheet", () => new OuroSheet { Title = "Save to cookbook", Side = OuroSheetSide.Bottom, PanelContent = Slot("content", "Cookbook list"), Footer = Slot("footer", "Save") });
+        Open("sheet.scrolling-cookbooks", "Open the long cookbook sheet", () => Cookbooks.Sheet("Choose a cookbook", "Apple, Apricot, Berry, Bread, Cake, Citrus, Dinner, Lunch, Pasta, Salad, Soup, Supper"));
         Open("sheet.beside-page", "Open the preview sheet", () => new OuroSheet { Title = "Preview", Side = OuroSheetSide.Right, Modal = false });
         Open("sheet.leaves", "Open the sheet that closes when left", () => new OuroSheet { Title = "Notes", Side = OuroSheetSide.Right, Modal = false, CloseOnOutsidePress = true });
         Open("confirm-dialog.delete-recipe", "Delete the recipe", () => new OuroConfirmDialog { Title = "Delete recipe?", Description = "This can't be undone.", ConfirmLabel = "Delete", Tone = OuroTone.Destructive });

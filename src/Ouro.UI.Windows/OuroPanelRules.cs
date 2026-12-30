@@ -87,6 +87,12 @@ public static class OuroPanelRules
         return extent > 0 && SheetDragDistance(side, x, y) >= Math.Min(80, extent / 4) && SheetDragLeads(side, x, y);
     }
 
+    /// <summary>
+    /// How far a finger goes, in effective pixels, before it is a drag and no longer a tap: 3 where a tap does nothing, and 10 on a control, where a drag taken too soon
+    /// would lose the person's press. 10 is about 2.6 mm; chosen by the kit on 2026-12-30 from what a fingertip rolls in a tap, not measured with people.
+    /// </summary>
+    public static double SheetDragSlop(bool onControl) => onControl ? 10 : 3;
+
     /// <summary>Whether a drag goes more toward the sheet's edge than across it.</summary>
     public static bool SheetDragLeads(OuroSheetSide side, double x, double y) =>
         SheetDragDistance(side, x, y) > (side is OuroSheetSide.Top or OuroSheetSide.Bottom ? Math.Abs(x) : Math.Abs(y));
