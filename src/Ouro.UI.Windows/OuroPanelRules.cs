@@ -106,6 +106,10 @@ public static class OuroPanelRules
         _ => left <= 0.5,
     };
 
+    /// <summary>Whether scrolling content can follow a finger that moved this far along one axis: it went far enough to be no tap, and there is content left that way.</summary>
+    public static bool SheetScrollTakes(double moved, double offset, double scrollable, double slop) =>
+        moved >= slop ? offset > 0.5 : moved <= -slop && offset < scrollable - 0.5;
+
     /// <summary>The question a confirm dialog asks: the action's confirm text when it has one, else what the caller wrote.</summary>
     public static string Question(string? confirmText, string description) => string.IsNullOrEmpty(confirmText) ? description : confirmText;
 }
