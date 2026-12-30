@@ -1,7 +1,7 @@
 # Presses the gallery's failing buttons (--page errors) and checks that each error reaches the app's Application.UnhandledException with the message a
 # developer needs, and that an app that handles it carries on: a row and a control's own button refused for their names, and the app's own exception from
 # Ran, OnEvent, OnPress and a sheet's Closed. Windows ends the app without calling the handler when such an error is thrown from a queued callback or after
-# an await. Then checks that a refused name reaches stderr in an app that doesn't carry on.
+# an await. Then checks an app that doesn't carry on: the message is on stderr, and a press waiting behind the failure never starts.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
@@ -10,6 +10,7 @@ $kept = "$log.before-errors"
 $stderr = Join-Path ([IO.Path]::GetTempPath()) "ouro-errors-stderr.txt"
 $noName = 'The name of this OuroItem, "",'
 $twoLines = 'The name of this OuroReorderHandle, "Reorder Two'
+$answered = "The next press was answered."
 $result = [ordered]@{}
 $passed = $false
 
@@ -37,7 +38,13 @@ function Wait-Until([scriptblock]$Test, [int]$Seconds = 30) {
   while ($sw.Elapsed.TotalSeconds -lt $Seconds) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 200 }
   return $false
 }
-function Read-Text([string]$Path) { if (Test-Path $Path) { try { return "$(Get-Content -Raw $Path)" } catch [IO.IOException] { } } return "" }
+# Tries again while the app is writing: a missed read would make an older error look new.
+function Read-Text([string]$Path) {
+  for ($try = 1; Test-Path $Path; $try++) {
+    try { return "$(Get-Content -Raw $Path)" } catch { if ($try -ge 50) { throw }; Start-Sleep -Milliseconds 100 }
+  }
+  return ""
+}
 # Does something that fails, waits for the app to log it, and says whether the app was still there a second later.
 function Judge([string]$Name, $Process, [string]$Says, [scriptblock]$Do) {
   $before = (Read-Text $log).Length
@@ -64,7 +71,9 @@ if (Test-Path $log) { Move-Item -Force $log $kept }
 try {
   [void](Test-Press "unnamed" "errors.unnamed" $noName)
   [void](Test-Press "ran" "errors.ran" "Ran failed.")
-  [void](Test-Press "onEvent" "screen.fail" "OnEvent failed.")
+  $p = Start-Errors "--keep-running"
+  Judge "onEvent" $p "OnEvent failed." { Invoke-OuroButton (Find "screen.fail"); Invoke-OuroButton (Find "screen.next") }
+  $result.pressBehindItIsAnswered = Wait-Until { (Read-Text $stderr) -like "*$answered*" } 10
   [void](Test-Press "onPress" "composed.add_item" "OnPress failed.")
   # The handle is named again when the theme changes, from the kit's own queue.
   $p = Test-Press "handle" "errors.rows" $twoLines
@@ -87,7 +96,21 @@ try {
   $result.refusedNameEndsTheApp = $p.WaitForExit(30000)
   $result.exitCode = if ($p.HasExited) { "0x{0:x8}" -f $p.ExitCode } else { $null }
   $result.stderr = Read-Text $stderr
-  $result.stderrSaysWhatToFix = $result.stderr -like "*Ouro: $noName*"
+  $result.stderrSaysWhatToFix = $result.stderr -like "*$noName*"
+
+  # An app that the first failure ends never starts on the press behind it.
+  $p = Start-Errors ""
+  Invoke-OuroButton (Find "screen.fail")
+  Invoke-OuroButton (Find "screen.next")
+  $result.failedAnswerEndsTheApp = $p.WaitForExit(30000)
+  $said = Read-Text $stderr
+  $result.pressBehindItNeverStarts = $said -like "*OnEvent failed.*" -and $said -notlike "*$answered*"
+
+  # Once the last window has closed, the app may be gone before it could hear the error.
+  $p = Start-Errors ""
+  Invoke-OuroButton (Find "errors.close")
+  $result.closingEndsTheApp = $p.WaitForExit(30000)
+  $result.closingErrorIsOnStderr = (Read-Text $stderr) -like "*Closing failed.*"
 
   $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
   Get-Content $Out

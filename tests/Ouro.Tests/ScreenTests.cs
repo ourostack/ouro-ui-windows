@@ -247,14 +247,19 @@ public class ScreenTests
     }
 
     [Fact]
-    public async Task A_press_behind_a_failed_answer_has_its_turn_at_once_and_never_later()
+    public async Task A_press_behind_a_failed_answer_has_its_turn_once_the_app_has_handled_the_failure()
     {
         var (turns, got, gate) = Turns(Photos(3), e => throw new InvalidOperationException($"{e.Id} failed."));
         var failed = new List<string>();
-        turns.Failed = error => failed.Add(error.Message);
+        var handled = new TaskCompletionSource();
+        turns.Failed = error => { failed.Add(error.Message); return handled.Task; };
         var first = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer));
         await turns.Act(new OuroScreenEvent("all", "press", null, OuroPressOrigin.Pointer));
         gate.SetResult();
+        await Task.Delay(50);
+        Assert.Equal(["send failed."], failed);
+        Assert.Equal(["send"], got.Select(e => e.Id));
+        handled.SetResult();
         await first;
         Assert.Equal(["send", "all"], got.Select(e => e.Id));
         Assert.Equal(["send failed.", "all failed."], failed);
