@@ -1,6 +1,6 @@
 // Ouro Shop's start: one action runtime for the app, a window, and an App Action launch when there is one.
 // Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
-// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
+// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), --page errors (buttons whose handlers fail) with --keep-running (log an unhandled exception and carry on), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Ouro.Actions;
@@ -18,15 +18,19 @@ public partial class App : Application
     /// <summary>Where the app writes an exception it could not handle, so CI (and a person) can read why it stopped.</summary>
     public static string CrashLog { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OuroShop", "crash.txt");
 
-    private static void Crashed(object? error)
+    private static void Crashed(string heardBy, object? error)
     {
-        try { Directory.CreateDirectory(Path.GetDirectoryName(CrashLog)!); File.AppendAllText(CrashLog, $"[{DateTimeOffset.Now:O}] {error}\n\n"); } catch (IOException) { }
+        try { Directory.CreateDirectory(Path.GetDirectoryName(CrashLog)!); File.AppendAllText(CrashLog, $"[{DateTimeOffset.Now:O}] {heardBy}: {error}\n\n"); } catch (IOException) { }
     }
 
     public App()
     {
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Crashed(e.ExceptionObject);
-        UnhandledException += (_, e) => Crashed(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Crashed("AppDomain.UnhandledException", e.ExceptionObject);
+        UnhandledException += (_, e) =>
+        {
+            Crashed("Application.UnhandledException", e.Exception);
+            e.Handled = Args.Contains("--keep-running");
+        };
         var theme = Arg("--theme");
         if (theme == "dark") RequestedTheme = ApplicationTheme.Dark;
         else if (theme == "light") RequestedTheme = ApplicationTheme.Light;
@@ -44,7 +48,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        try { Launch(); } catch (Exception e) { Crashed(e); throw; }
+        try { Launch(); } catch (Exception e) { Crashed("OnLaunched", e); throw; }
     }
 
     private void Launch()

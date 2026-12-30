@@ -152,10 +152,7 @@ public sealed partial class OuroScreen : UserControl
         return problems;
     }
 
-    internal void Act(OuroScreenEvent e) => Answer(turns.Act(e));
-
-    // The app's answer runs on, and anything it throws reaches the app as a Click handler's would.
-    private static async void Answer(Task turn) => await turn;
+    internal void Act(OuroScreenEvent e) => OuroErrors.Run(() => turns.Act(e));
 
     // An App. part with no control to draw it.
     private void Unmade(JsonNode node, string at, List<OuroTreeProblem> problems)

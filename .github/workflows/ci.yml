@@ -298,6 +298,11 @@ jobs:
         run: |
           & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: An error an app's handler or the name check throws reaches the app and says what to fix
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/errors.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\errors.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

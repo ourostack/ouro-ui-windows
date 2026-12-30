@@ -138,6 +138,7 @@ public sealed class MainWindow : Window
             "ring" => Column(16, Ring(), status),
             "ring-tab" => RingTab(status),
             "screen" => Column(16, Screen(), status),
+            "errors" => Column(16, Errors(), status),
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
@@ -651,6 +652,34 @@ public sealed class MainWindow : Window
         var why = new TextBlock { Text = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(why, "gallery.screen.agent-refused");
         return Column(16, screen, said, agent, why);
+    }
+
+    /// <summary>Buttons whose handlers fail, one for each way the kit calls an app back after an await, for tools/errors.ps1.</summary>
+    private static StackPanel Errors()
+    {
+        var page = Column(16);
+        OuroButton Runs(string label, string id, Action then)
+        {
+            var b = new OuroButton { Label = label, Action = OuroActions.Catalog.Find("add_shopping_list_item"), Runtime = App.Runtime, Input = () => new JsonObject { ["name"] = "oat milk" } };
+            AutomationProperties.SetAutomationId(b, id);
+            b.Ran += (_, _) => then();
+            return b;
+        }
+        page.Children.Add(Runs("Add a row with no name", "errors.unnamed", () => page.Children.Add(new OuroItem { Title = "" })));
+        page.Children.Add(Runs("Fail once the action ran", "errors.ran", () => throw new InvalidOperationException("Ran failed.")));
+
+        var screen = new OuroScreen { OnEvent = async _ => { await Task.Yield(); throw new InvalidOperationException("OnEvent failed."); } };
+        screen.Show(OuroScreenRules.Catalog(), new JsonObject
+        {
+            ["id"] = "card", ["component"] = "Card", ["props"] = new JsonObject(),
+            ["children"] = new JsonArray(new JsonObject { ["id"] = "fail", ["component"] = "Screen.Button", ["props"] = new JsonObject { ["label"] = "Fail on the screen" }, ["children"] = new JsonArray() }),
+        });
+        page.Children.Add(screen);
+
+        var card = new OuroComposedSurface { OnPress = async (_, _) => { await Task.Yield(); throw new InvalidOperationException("OnPress failed."); } };
+        card.Show(OuroComposedCatalog.Load(Embedded("catalog.json")), OuroComposedResult.From(Embedded("card.json"))!);
+        page.Children.Add(card);
+        return page;
     }
 
     private OuroItem Item(string title, string description, string glyph, UIElement badge, bool pressable)

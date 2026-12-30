@@ -486,7 +486,7 @@ public sealed partial class OuroComposedSurface : UserControl
         };
         var press = n.Text("press");
         AutomationProperties.SetHelpText(button, press == "handoff" ? n.Text("handoff") : press == "confirm" ? OuroComposed.AsText(n.Props["confirm"]?["description"]) : "");
-        button.Click += async (_, _) => await Pressed(n, button);
+        button.Click += (_, _) => OuroErrors.Run(() => Pressed(n, button));
         return button;
     }
 

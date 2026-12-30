@@ -32,7 +32,7 @@ public static class OuroUI
 
     /// <summary>
     /// When true, a control whose name a person couldn't hear or say (none, two lines, only symbols, a machine id, or without the words it shows)
-    /// throws <see cref="ArgumentException"/> saying what to fix. On in a debug build of the app; off for the people who use it, unless the app sets it.
+    /// throws <see cref="ArgumentException"/> saying what to fix, to <see cref="Application.UnhandledException"/> and to stderr. On in a debug build of the app; off for the people who use it, unless the app sets it.
     /// </summary>
     public static bool ChecksNames { get; set; } = global::System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(global::System.Diagnostics.DebuggableAttribute), false).OfType<global::System.Diagnostics.DebuggableAttribute>().Any(d => d.IsJITOptimizerDisabled) == true;
 

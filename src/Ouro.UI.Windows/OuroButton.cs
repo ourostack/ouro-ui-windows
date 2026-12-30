@@ -147,10 +147,15 @@ public sealed partial class OuroButton : Button
         finally { arriving = null; }
     }
 
-    private async void OnClick(object sender, RoutedEventArgs e)
+    private void OnClick(object sender, RoutedEventArgs e)
     {
         PressOrigin = arriving ?? OuroPressOrigin.AssistiveTechnology;
         if (Action is not { } action || Runtime is not { } runtime || IsBusy) return;
+        OuroErrors.Run(() => Invoke(action, runtime));
+    }
+
+    private async Task Invoke(OuroActionInfo action, OuroActionRuntime runtime)
+    {
         IsBusy = true;
         try
         {
