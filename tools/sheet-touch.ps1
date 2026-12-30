@@ -281,12 +281,25 @@ $rest = "0 down $stepX $stepY"
 $cases = [ordered]@{
   still = @($rest, "1 down $x $y", "1 up", "0 up")
   rolling = @($rest, "1 down $x $y", "0 move 0 4", "1 up", "0 up")
-  drifted = @($rest, "0 move 20 0", "1 down $x $y", "1 up", "0 up")
+  drifted = @($rest, "0 move 20 0", "1 down $x $y", "0 move 1 0", "1 up", "0 up")
+  towardTheEdge = @($rest, "0 move 0 6", "1 down $x $y", "0 move 0 2", "1 up", "0 up")
 }
+$sheetY = (Find-Now "sheet.touch").Current.BoundingRectangle.Y
 foreach ($case in $cases.Keys) {
   Reset-Scroll
   $result["tapBesideAFinger_${case}_pressed"] = Get-PressedBy $cases[$case]
-  $result["tapBesideAFinger_${case}_presses"] = $result["tapBesideAFinger_${case}_pressed"] -eq "button" -and $scroll.Current.VerticalScrollPercent -eq 0
+  $result["tapBesideAFinger_${case}_presses"] = $result["tapBesideAFinger_${case}_pressed"] -eq "button" -and $scroll.Current.VerticalScrollPercent -eq 0 -and [Math]::Abs((Find-Now "sheet.touch").Current.BoundingRectangle.Y - $sheetY) -le 1
+}
+# Two fingers scroll in the middle of a drag too, and the one that rested on a button presses nothing. The content moves half as far as the finger does, so the button stays under the other one.
+$cases = [ordered]@{
+  scrollDuringADrag = @($rest, "0 move 0 30", "1 down $x $($y - 10)", "0 move 0 -50", "1 up", "0 up")
+  restingOnAButton = @($rest, "1 down $x $($y - 10)", "0 move 0 -50", "1 up", "0 up")
+}
+foreach ($case in $cases.Keys) {
+  Reset-Scroll
+  $result["${case}_pressed"] = Get-PressedBy $cases[$case]
+  $result["${case}_scrolledTo"] = $scroll.Current.VerticalScrollPercent
+  $result["${case}_scrollsAndPressesNothing"] = $result["${case}_pressed"] -eq "" -and $result["${case}_scrolledTo"] -gt 0
 }
 # A row takes no focus as it is pressed, so a tap on it and one on a button both press.
 Reset-Scroll
@@ -312,12 +325,16 @@ foreach ($id in "slider", "own") {
 foreach ($first in $true, $false) {
   Reset-Scroll
   $before = [int](Find-Now "sheet.touch.own").Current.HelpText
-  if ($first) { [OuroTouch]::TwoFingerDrag($keptX, $keptY, $stepX, $stepY, 6, -100) } else { [OuroTouch]::TwoFingerDrag($stepX, $stepY, $keptX, $keptY, -100, 6) }
+  if ($first) { [OuroTouch]::TwoFingerDrag($keptX, $keptY, $stepX, $stepY, 12, -100) } else { [OuroTouch]::TwoFingerDrag($stepX, $stepY, $keptX, $keptY, -100, 12) }
   Start-Sleep -Milliseconds 1500
   $result["own_touch_moves_landing_first_$first"] = [int](Find-Now "sheet.touch.own").Current.HelpText - $before
   $result["own_touch_is_kept_landing_first_$first"] = [int](Find-Now "sheet.touch.own").Current.HelpText - $before -ge 3
 }
 Reset-Scroll
+# So does what only says that it handled the press: the sheet doesn't move with it.
+$keptX, $keptY = Get-Middle (Find-Now "sheet.touch.handles")
+Drag-Down $keptX $keptY 150
+$result.handledPressKeepsSheet = $null -ne (Find-Now "sheet.touch")
 # A finger that went across first picks the sheet up where it then is.
 $b = (Find-Now "sheet.touch.words").Current.BoundingRectangle
 $top = (Find-Now "sheet.touch").Current.BoundingRectangle.Y
