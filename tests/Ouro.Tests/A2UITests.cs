@@ -25,7 +25,11 @@ public class A2UITests
         .Where(f => f.StartsWith("vendor/core/a2ui/conformance/cases/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)
         .Select(f => Path.GetFileName(f)).ToArray();
 
-    public static TheoryData<string> Cases() => new(CaseNames());
+    internal const string NameCase = "vendor/core/a2ui/conformance/cases/invalid-names.json";
+
+    public static TheoryData<string> Cases() => new(CaseNames().Except(CoreRelease.NameCases));
+
+    public static TheoryData<string> NameCases() => new(CaseNames().Intersect(CoreRelease.NameCases));
 
     private static JsonObject Case(string name) => Read($"vendor/core/a2ui/conformance/cases/{name}").AsObject();
 
@@ -67,6 +71,14 @@ public class A2UITests
         var resolved = OuroA2UI.ResolveMessages(CatalogOf(c), c["messages"]);
         foreach (var s in resolved.Surfaces.Where(s => s.Tree is not null))
             Assert.True(OuroComposed.ValidateTree(CatalogOf(c), s.Tree).Count == 0, $"{name} {s.SurfaceId}: {string.Join("; ", OuroComposed.ValidateTree(CatalogOf(c), s.Tree))}");
+    }
+
+    [SameReleaseTheory(CoreRelease.NamesFile, NameCase)]
+    [MemberData(nameof(NameCases))]
+    public void Each_case_about_names_does_too_once_the_name_rule_is_at_its_release(string name)
+    {
+        Each_case_resolves_to_its_expect(name);
+        Each_tree_a_case_gives_passes_the_tree_validator(name);
     }
 
     [Fact]
