@@ -56,6 +56,12 @@ public readonly record struct OuroSurfaceSource(uint Behind, uint Field, uint Fo
 /// </summary>
 public readonly record struct OuroSurfacePaint(uint Behind, uint Field, uint Text, uint Muted, uint Placeholder, uint Line, uint Edge, uint Focus, uint Error, uint Checked, uint Tick);
 
+/// <summary>The theme roles an update surface draws with, as 0xAARRGGBB.</summary>
+public readonly record struct OuroUpdateSource(uint Card, uint CardForeground, uint Foreground, uint Warning, uint Success, uint Destructive);
+
+/// <summary>What an update surface draws: what its words sit on, its line, description, banner dot, the edge a contrast theme needs to find it by (0 for none), its bar and track, its quiet words, and the hairline round a banner and above What's New.</summary>
+public readonly record struct OuroUpdatePaint(uint Surface, uint Words, uint Description, uint Dot, uint Edge, uint Bar, uint Track, uint Quiet, uint Line);
+
 /// <summary>The colour rules for a tone and a variant.</summary>
 public static class OuroPaint
 {
@@ -136,6 +142,47 @@ public static class OuroPaint
     {
         static uint Channel(uint x, uint y, int shift, double t) => (uint)Math.Round(((x >> shift) & 0xFF) * (1 - t) + ((y >> shift) & 0xFF) * t) << shift;
         return 0xFF000000 | Channel(a, b, 16, t) | Channel(a, b, 8, t) | Channel(a, b, 0, t);
+    }
+
+    /// <summary>How much of a banner's state colour its line and dot take, and how much washes its card.</summary>
+    public const double BannerTone = 0.80, BannerWash = 0.08;
+
+    /// <summary>
+    /// An update surface's colours. A banner sits on the card, washed with the state's colour when there is something to
+    /// act on; its line and dot take that colour mixed with the foreground where it reads, else the card's own text colour.
+    /// Under a contrast theme everything is the system's.
+    /// </summary>
+    public static OuroUpdatePaint Update(OuroSurfacePaint page, OuroUpdateSource theme, OuroUpdateState state, bool banner, bool warning, bool systemColors)
+    {
+        if (systemColors)
+            return new OuroUpdatePaint(page.Behind, page.Text, page.Text, page.Text, banner ? page.Text : 0, page.Checked, page.Behind, page.Text, page.Text);
+
+        var surface = page.Behind;
+        var words = page.Text;
+        var dot = page.Text;
+        var muted = page.Muted;
+        var fallback = page.Text;
+        if (banner)
+        {
+            var (tone, wash) = state switch
+            {
+                OuroUpdateState.UpdateAvailable or OuroUpdateState.ReadyToRelaunch => (theme.Warning, true),
+                OuroUpdateState.Failed => (theme.Destructive, true),
+                OuroUpdateState.Current or OuroUpdateState.Installed => (theme.Success, false),
+                _ => (0u, false)
+            };
+            var card = Over(theme.Card, page.Behind);
+            surface = wash ? Mix(card, tone, BannerWash) : card;
+            fallback = theme.CardForeground;
+            var mixed = tone == 0 ? fallback : Mix(theme.Foreground, tone, BannerTone);
+            words = Readable(mixed, surface, fallback);
+            dot = Readable(mixed, surface, fallback, GraphicContrast);
+            muted = Readable(page.Muted, surface, fallback);
+        }
+
+        var description = warning ? Readable(theme.Warning, surface, fallback) : muted;
+        var fill = Readable(Readable(page.Checked, surface, page.Text, GraphicContrast), page.Line, page.Text, GraphicContrast);
+        return new OuroUpdatePaint(surface, words, description, dot, 0, fill, page.Line, muted, page.Line);
     }
 
     /// <summary>WCAG 2 contrast ratio between two opaque colours.</summary>

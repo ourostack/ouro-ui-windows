@@ -30,7 +30,7 @@ const confirmOf = (id: string): string | undefined => {
 const vendor = new URL("../vendor/core/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const claims = (await json(join(vendor, "components.claims.json")))?.claims as { id: string; tier: string; appliesTo: string[] }[];
 /** The components this kit ships. Core specs more; each one joins here when its control does, with a check for each claim. */
-const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header"];
+const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface"];
 /** The panels that open over a page, and the bars of buttons: each holds buttons of its own (close, cancel, confirm, a reaction), which are its controls. */
 const PANELS = ["dialog", "sheet", "confirm-dialog", "reaction-bar", "message-list", "composer"];
 const specs = (await Promise.all((await readdir(join(vendor, "components"))).filter((f) => f.endsWith(".spec.json")).map((f) => json(join(vendor, "components", f))))).filter((s: any) => KIT.includes(s?.name));
@@ -43,7 +43,7 @@ if (missing.length) {
 /** Every dump, by the setting it was taken under. Each holds the list page and the gallery's two pages. */
 const settings = ["light", "dark", "contrast", "noanim", "text225"] as const;
 type Setting = (typeof settings)[number];
-const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
 
 const report = (e: any): Record<string, string> => {
   const m = /ouro:([\w-]+);(.*)$/.exec(String(e?.itemStatus ?? ""));
@@ -76,11 +76,36 @@ const all = (xs: { ok: boolean; why: string }[], what: string): Result =>
 const inside = (a: any, b: any) => Boolean(a && b) && a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1;
 /** The buttons of a panel: the controls inside its box, by name. */
 const buttonsIn = (page: any[], panel: any) => page.filter((b) => b.controlType === "ControlType.Button" && inside(b.rect, panel.rect));
+/** An update surface's buttons fit in the room its presentation gives them, and all of what it laid out is on screen: a button cut off shows less. */
+const buttonsFit = (x: { e: any; r: Record<string, string>; dpi: number; page: any[] }) => {
+  const bs = buttonsIn(x.page, x.e), names = (x.r.buttonNames ?? "").split("|").filter(Boolean);
+  const span = (at: "x" | "y", size: "width" | "height") => bs.length ? (Math.max(...bs.map((b) => b.rect[at] + b.rect[size])) - Math.min(...bs.map((b) => b.rect[at]))) / x.dpi : 0;
+  const wide = span("x", "width"), tall = span("y", "height"), laidWide = Number(x.r.buttonsWide), laidTall = Number(x.r.buttonsTall), room = Number(x.r.room);
+  return { ok: bs.length === names.length && bs.every((b) => b.rect.height / x.dpi >= 44) && room > 0 && laidWide <= room + 1 && Math.abs(wide - laidWide) <= 2 && Math.abs(tall - laidTall) <= 2, why: `${key(x)}: ${bs.length} of ${names.length} buttons, laid out ${laidWide}x${laidTall} epx in ${room}, on screen ${wide.toFixed(0)}x${tall.toFixed(0)}` };
+};
+/** A banner with its button beside its words reads as one line: each text's middle is the button's. */
+const bannerLevel = (x: { e: any; r: Record<string, string>; dpi: number; page: any[] }) => {
+  const [button] = buttonsIn(x.page, x.e);
+  if (x.r.badge !== "false" || x.r.stacked !== "false" || !button) return [];
+  const middle = (b: any) => (b.rect.y + b.rect.height / 2) / x.dpi;
+  const texts = x.page.filter((t) => t.controlType === "ControlType.Text" && inside(t.rect, x.e.rect) && !inside(t.rect, button.rect));
+  return [{ ok: texts.length > 0 && texts.every((t) => Math.abs(middle(t) - middle(button)) <= 2), why: `${key(x)}: button's middle at ${middle(button).toFixed(0)}, ${texts.map((t) => `"${t.name}" at ${middle(t).toFixed(0)}`).join(", ")}` }];
+};
 const named = (page: any[], panel: any, name: string | undefined) => buttonsIn(page, panel).find((b) => b.name === name);
 /** The panel's title is a level 2 heading and, when it has a description, its words are a text inside it. */
 const headed = (page: any[], e: any) => e.name && page.some((h) => h.headingLevel === 2 && h.name === e.name && inside(h.rect, e.rect));
 /** What UI Automation must see for each component (its spec's accessibility.windows). */
 const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[] }) => boolean> = {
+  "update-surface": ({ e, r, page }) => {
+    if (e.controlType !== "ControlType.Group" || e.name !== "Update status") return false;
+    const names = (r.buttonNames ?? "").split("|").filter(Boolean);
+    const buttons = buttonsIn(page, e);
+    const bars = page.filter((x) => x.controlType === "ControlType.ProgressBar" && inside(x.rect, e.rect));
+    const knownBar = r.barName
+      ? bars.length === 1 && bars[0]!.name === r.barName
+      : bars.length === 0;
+    return knownBar && buttons.length === names.length && names.every((name) => buttons.some((button) => button.name === name));
+  },
   sidebar: ({ e, r, page }) => e.controlType === "ControlType.ListItem" && e.name === r.spokenName && tabList(page, r)?.controlType === "ControlType.List" && Boolean(tabList(page, r)?.name),
   "tab-bar": ({ e, r, page }) => e.controlType === "ControlType.ListItem" && Boolean(e.name) && tabList(page, r)?.controlType === "ControlType.List" && Boolean(tabList(page, r)?.name),
   tabs: ({ e, r, page }) => e.controlType === "ControlType.TabItem" && Boolean(e.name) && tabList(page, r)?.controlType === "ControlType.Tab" && Boolean(tabList(page, r)?.name),
@@ -166,6 +191,16 @@ const tabList = (page: any[], r: Record<string, string>) => page.find((x) => x.a
 /** The colour pairs each component draws, from its self-report: words at 4.5:1, and edges and marks a person must see at 3:1. */
 const pairs = (r: Record<string, string>): [string, string, string, number][] => {
   switch (r.kind) {
+    case "update-surface":
+      return [
+        ["title", r.title ?? "", r.surface ?? "", 4.5],
+        ["quiet", r.quiet ?? "", r.surface ?? "", 4.5],
+        ...(r.descriptionShown === "true" ? [["description", r.description ?? "", r.surface ?? "", 4.5] as [string, string, string, number]] : []),
+        ...(r.badge === "true" ? [["badge", r.badgeText ?? "", r.badgeFill ?? "", 4.5] as [string, string, string, number]] : []),
+        ...(r.dot === "true" ? [["dot", r.dotColor ?? "", r.dotBehind ?? "", 3] as [string, string, string, number]] : []),
+        ...(r.edgeShown === "true" ? [["edge", r.edge ?? "", r.surface ?? "", 3] as [string, string, string, number]] : []),
+        ...(r.barShown === "true" ? [["bar", r.bar ?? "", r.barBehind ?? "", 3] as [string, string, string, number]] : []),
+      ];
     case "button":
     case "badge":
       return [["label", r.label!, r.behind!, 4.5]];
@@ -216,7 +251,7 @@ const pairs = (r: Record<string, string>): [string, string, string, number][] =>
 /** The components whose pressed state is a fill, so they never scale. */
 const NO_SCALE = ["select"];
 /** The components whose side-by-side parts stack at large text sizes. */
-const STACKS = ["card", "page-header", "item", "description-list", "dialog", "sheet", "confirm-dialog"];
+const STACKS = ["card", "page-header", "item", "description-list", "dialog", "sheet", "confirm-dialog", "update-surface"];
 
 // The cases page (samples/OuroShop/OuroShop.WinUI/SpecCases.cs), as tools/walk read it at the real window: each case's UI Automation tree and the
 // stops Tab and Shift+Tab made, in every theme and mode; and what the keys of tools/walk/keys.json did.
@@ -353,9 +388,14 @@ const checks: Record<string, (kind: string) => Result> = {
 
   "name.spoken": (kind) => all(of("light", kind).map((x) => ({ ok: spoken[kind]!(x), why: `${key(x)}: ${x.e.controlType} "${x.e.name}" focusable ${x.e.isKeyboardFocusable} help "${x.e.helpText ?? ""}"` })), `${kind}s named and typed as the spec says`),
   "dismiss.reachable": (kind) => all(of("light", kind).map((x) => { const b = named(x.page, x.e, x.r.close); return { ok: Boolean(b) && b.isKeyboardFocusable, why: `${key(x)}: close "${x.r.close}" ${b ? `found, focusable ${b.isKeyboardFocusable}` : "not found inside it"}` }; }), `${kind}s with a named Close button a screen reader reaches`),
-  "target.touch": (kind) => PANELS.includes(kind)
-    ? all(of("light", kind).flatMap((x) => { const bs = buttonsIn(x.page, x.e); return bs.length === 0 ? [{ ok: kind === "message-list", why: `${key(x)} has no buttons` }] : bs.map((b) => ({ ok: b.rect.width / x.dpi >= 44 && b.rect.height / x.dpi >= 44, why: `${key(x)} "${b.name}" ${(b.rect.width / x.dpi).toFixed(0)}x${(b.rect.height / x.dpi).toFixed(0)} epx` })); }), `${kind} buttons at least 44x44 epx`)
-    : all(of("light", kind).map((x) => !x.e.rect ? { ok: false, why: `${key(x)} not on screen` } : ({ ok: x.e.rect.width / x.dpi >= 44 && x.e.rect.height / x.dpi >= 44, why: `${key(x)} ${(x.e.rect.width / x.dpi).toFixed(0)}x${(x.e.rect.height / x.dpi).toFixed(0)} epx` })), `${kind}s at least 44x44 epx`),
+  "target.touch": (kind) => kind === "update-surface"
+    ? all((["light", "text225"] as const).flatMap((s) => of(s, kind).map(buttonsFit)).concat(of("light", kind).flatMap(bannerLevel), of("light", kind).flatMap((x) => {
+      const bs = buttonsIn(x.page, x.e);
+      return bs.length === 0 ? [{ ok: true, why: `${key(x)} has no buttons` }] : bs.map((b) => ({ ok: b.rect.width / x.dpi >= 44 && b.rect.height / x.dpi >= 44, why: `${key(x)} "${b.name}" ${(b.rect.width / x.dpi).toFixed(0)}x${(b.rect.height / x.dpi).toFixed(0)} epx` }));
+    })), `${kind} button checks: at least 44x44 epx, whole, and level with a banner's words`)
+    : PANELS.includes(kind)
+      ? all(of("light", kind).flatMap((x) => { const bs = buttonsIn(x.page, x.e); return bs.length === 0 ? [{ ok: kind === "message-list", why: `${key(x)} has no buttons` }] : bs.map((b) => ({ ok: b.rect.width / x.dpi >= 44 && b.rect.height / x.dpi >= 44, why: `${key(x)} "${b.name}" ${(b.rect.width / x.dpi).toFixed(0)}x${(b.rect.height / x.dpi).toFixed(0)} epx` })); }), `${kind} buttons at least 44x44 epx`)
+      : all(of("light", kind).map((x) => !x.e.rect ? { ok: false, why: `${key(x)} not on screen` } : ({ ok: x.e.rect.width / x.dpi >= 44 && x.e.rect.height / x.dpi >= 44, why: `${key(x)} ${(x.e.rect.width / x.dpi).toFixed(0)}x${(x.e.rect.height / x.dpi).toFixed(0)} epx` })), `${kind}s at least 44x44 epx`),
   "motion.reduced": (kind) => {
     const on = of("light", kind), off = of("noanim", kind);
     if (!on.length || !off.length) return none(`${kind}s with animations on and off`);
@@ -381,6 +421,11 @@ const checks: Record<string, (kind: string) => Result> = {
   "contrast.text": (kind) => {
     const xs = (["light", "dark", "contrast"] as const).flatMap((s) => of(s, kind).map((x) => ({ ...x, s })));
     return all(xs.flatMap((x) => [
+      ...(kind === "update-surface" ? [
+        ...["title", "description", "quiet", "surface"].map((field) => ({ ok: /^#[\da-f]{8}$/i.test(x.r[field] ?? ""), why: `${x.s} ${key(x)} missing or invalid ${field} colour` })),
+        ...["descriptionShown", "badge", "dot", "edgeShown", "barShown"].map((field) => ({ ok: ["true", "false"].includes(x.r[field] ?? ""), why: `${x.s} ${key(x)} missing or invalid ${field}` })),
+        { ok: (x.r.barShown === "true") === Boolean(x.r.barName), why: `${x.s} ${key(x)} bar visibility disagrees with bar name` },
+      ] : []),
       ...pairs(x.r).map(([what, fg, bg, min]) => ({ ok: ratio(fg, bg) >= min, why: `${x.s} ${key(x)} ${what} ${ratio(fg, bg).toFixed(2)}:1 (needs ${min}:1)` })),
       ...(x.e.sampled && x.r.fill && !x.r.fill.startsWith("#00") ? [{ ok: near(x.e.sampled, x.r.fill), why: `${x.s} ${key(x)} drew ${x.e.sampled}, reports ${x.r.fill}` }] : []),
       // A busy button draws a spinning ring in place of its words, so its middle row may hold no ink: its fill and pairs still count.
@@ -398,11 +443,18 @@ const rows = specs.flatMap((spec: any) =>
   }),
 );
 /** One line per spec case, in the shape of the xUnit lines the cross-kit grid already reads: a case passes when every check that applies to it holds and at least one ran. */
-const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header"];
+const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface"];
 const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap((spec: any) =>
   (spec.cases as { id: string }[]).map((c) => {
     scope = `gallery.${spec.name}.${c.id}`;
     const results = (spec.claims as string[]).map((id) => checks[id]?.(spec.name) ?? { ok: false, detail: "no check" });
+    if (spec.name === "update-surface") {
+      const id = scope;
+      results.push(all(settings.map((s) => {
+        const found = of(s, spec.name).filter((x) => x.e.automationId === id);
+        return { ok: found.length === 1, why: `${id} has ${found.length} self-reports under ${s}` };
+      }), `${id} has one self-report in every setting`));
+    }
     scope = undefined;
     const ok = results.every((r) => r.ok !== false) && results.some((r) => r.ok === true);
     return { ok, line: `${ok ? "Passed" : "Failed"} Ouro.Claims.Each_spec_case_holds(name: "${spec.name}/${c.id}")`, why: results.filter((r) => r.ok === false).map((r) => r.detail).join("; ") };
