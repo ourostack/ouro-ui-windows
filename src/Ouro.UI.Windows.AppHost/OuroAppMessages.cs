@@ -71,13 +71,11 @@ public static partial class OuroAppMessages
     /// <summary>Whether a job of this kind changes the store.</summary>
     public static bool IsStoreJob(string kind) => StoreJobs.Contains(kind);
 
-    private static readonly JsonDocumentOptions Reading = new() { MaxDepth = 1024, AllowDuplicateProperties = false };
-
     /// <summary>
-    /// Read a message or a reply. Deeper than <see cref="OuroComposed.MaxNesting"/> still reads, so the checks can say so. Text that names a
-    /// key twice throws <see cref="JsonException"/>: JavaScript keeps the last, and a message that says one thing twice is refused here instead.
+    /// Read a message or a reply as JavaScript's <c>JSON.parse</c> does: of a key named twice, the last counts. A list or an object nested past
+    /// every limit here is read as an empty one, and the checks refuse it. Text that isn't JSON throws <see cref="JsonException"/>.
     /// </summary>
-    public static JsonNode? Parse(string text) => JsonNode.Parse(text, null, Reading);
+    public static JsonNode? Parse(string text) => OuroAppReader.Read(text);
 
     /// <summary>Write a value as text, every number as it was read and bytes as core's cases write them. <see cref="Pack"/> is what sends one.</summary>
     public static string Write(JsonNode? value) => value?.ToJsonString() ?? "null";
@@ -104,6 +102,28 @@ public static partial class OuroAppMessages
         _ when TryBytes(node, out var bytes) => (bytesAs ?? Bytes)(bytes),
         _ => node.DeepClone(),
     };
+
+    /// <summary>A copy of what an app made, or null when it can't be written as JSON or nests past every limit.</summary>
+    internal static JsonObject? CopyIfJson(JsonObject made)
+    {
+        var left = new Stack<(JsonNode Node, int Depth)>();
+        left.Push((made, 0));
+        while (left.Count > 0)
+        {
+            var (node, depth) = left.Pop();
+            if (depth > OuroComposed.MaxNesting) return null;
+            foreach (var inner in node switch { JsonObject o => o.Select(p => p.Value), JsonArray a => a, _ => Enumerable.Empty<JsonNode?>() })
+                if (inner is not null) left.Push((inner, depth + 1));
+        }
+        try
+        {
+            return made.Copy();
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or NotSupportedException or JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Pack a checked message for a brain (core's <c>packAppHost</c>). Its bytes are listed in the order their fields come.</summary>
     public static OuroAppPacket Pack(JsonObject message)
@@ -154,7 +174,17 @@ public static partial class OuroAppMessages
         value = 0;
         exact = 0;
         if (KindOf(node) != JsonValueKind.Number) return Numeric.No;
-        var raw = node!.ToJsonString();
+        string raw;
+        try
+        {
+            raw = node!.ToJsonString();
+        }
+        catch (ArgumentException)
+        {
+            // An app can make one of these, and JSON has no way to write it.
+            value = double.NaN;
+            return Numeric.Double;
+        }
         value = double.Parse(raw, NumberStyles.Float, CultureInfo.InvariantCulture);
         if (WholeText().IsMatch(raw) && !(Math.Abs(value) <= MaxSafe) && long.TryParse(raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exact)) return Numeric.Exact;
         return Numeric.Double;
@@ -189,7 +219,9 @@ public static partial class OuroAppMessages
     {
         value = "";
         if (KindOf(node) != JsonValueKind.String) return false;
-        value = node!.GetValue<string>();
+        // An app's own date or Guid is text too, once it's written.
+        if (!node!.AsValue().TryGetValue<string>(out var text)) text = Parse(node.ToJsonString())!.GetValue<string>();
+        value = text;
         return true;
     }
 
@@ -415,7 +447,7 @@ public static partial class OuroAppMessages
     private static readonly Check Unique = (v, p, e) =>
     {
         ArrayOf(Text)(v, p, e);
-        if (v is JsonArray a && a.Select(Write).Distinct(StringComparer.Ordinal).Count() != a.Count) Problem(e, p, "duplicate id");
+        if (v is JsonArray a && a.Select(one => IsString(one, out var id) ? id : Write(one)).Distinct(StringComparer.Ordinal).Count() != a.Count) Problem(e, p, "duplicate id");
     };
 
     private static readonly Check Link = (v, p, e) => { if (v is not null) Text(v, p, e); };

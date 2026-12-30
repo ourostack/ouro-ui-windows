@@ -155,11 +155,6 @@ public class AppHostTests
     public void JsonThatLooksLikeBytesIsNotBytes() =>
         Assert.False(OuroAppMessages.TryBytes(OuroAppMessages.Parse("""{"$bytes":"AAAA"}"""), out _));
 
-    // A reply that names a key twice isn't one this host reads: JavaScript would keep the last, and reading on here would throw later.
-    [Fact]
-    public void AKeyNamedTwiceIsRefusedAsItIsRead() =>
-        Assert.Throws<System.Text.Json.JsonException>(() => OuroAppMessages.Parse("""{"v":2,"say":"a","say":"b"}"""));
-
     // Blank is what JavaScript's trim leaves empty, so a reply reads the same as in core.
     [Theory]
     [InlineData("\uFEFF", true)]
