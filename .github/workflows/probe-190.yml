@@ -1,0 +1,27 @@
+name: probe-190
+on: { push: { branches: ['probe/190-lost-message'] } }
+permissions: { contents: read }
+jobs:
+  lost:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: powershell } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build tools/lost -c Debug -o out/lost -v quiet
+      - run: |
+          foreach ($how in 'kit','event','queue','post','later','timer','layout') {
+            foreach ($mode in 'watched','handled','nohandler') {
+              $log = "$env:RUNNER_TEMP\$how-$mode.txt"; $err = "$log.err"; $from = Get-Date
+              $p = Start-Process out/lost/Lost.exe -ArgumentList $how, $mode, $log -RedirectStandardError $err -PassThru
+              $null = $p.Handle
+              if (-not $p.WaitForExit(30000)) { $p.Kill(); 'HUNG' }
+              Start-Sleep 2
+              "== $how $mode | exit $($p.ExitCode)"
+              if (Test-Path $log) { Get-Content $log | ForEach-Object { "   log: " + $_.Substring(0, [Math]::Min(300, $_.Length)) } }
+              Get-Content $err -ErrorAction SilentlyContinue | Select-Object -First 4 | ForEach-Object { "   stderr: $_" }
+              Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $from } -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match 'Application Error|\.NET' } | ForEach-Object { $m = $_.Message -replace '\s+', ' '; "   event [$($_.ProviderName)]: " + $m.Substring(0, [Math]::Min(420, $m.Length)) }
+            }
+          }
