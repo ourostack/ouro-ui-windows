@@ -153,6 +153,41 @@
       ]
     },
     {
+      "id": "scrolling-cookbooks",
+      "props": {
+        "title": "Choose a cookbook",
+        "side": "bottom"
+      },
+      "slots": {
+        "content": "Apple, Apricot, Berry, Bread, Cake, Citrus, Dinner, Lunch, Pasta, Salad, Soup, Supper"
+      },
+      "person": "A bottom sheet with a scrolling list of cookbooks and a close button.",
+      "agent": {
+        "role": "group",
+        "name": "Choose a cookbook",
+        "focusable": true,
+        "children": [
+          {
+            "role": "heading",
+            "name": "Choose a cookbook"
+          },
+          {
+            "role": "button",
+            "name": "Close"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
+    },
+    {
       "id": "beside-page",
       "props": {
         "title": "Preview",
@@ -179,6 +214,127 @@
         {
           "role": "button",
           "name": "Close"
+        }
+      ]
+    }
+  ],
+  "behaviour": [
+    {
+      "id": "drag-scrollable-body-closes-it",
+      "start": {
+        "case": "scrolling-cookbooks"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "pointer",
+            "drag": {
+              "target": {
+                "slot": "content"
+              },
+              "direction": "down",
+              "distance": 0.8,
+              "durationMs": 200,
+              "scroll": "top"
+            }
+          },
+          "then": {
+            "state": {
+              "open": false
+            },
+            "fires": [
+              {
+                "event": "close",
+                "reason": "drag"
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "escape-closes-it",
+      "start": {
+        "case": "scrolling-cookbooks",
+        "opener": {
+          "role": "button",
+          "name": "Open cookbook"
+        },
+        "state": {
+          "open": false
+        },
+        "focus": {
+          "role": "button",
+          "name": "Open cookbook"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "state": {
+              "open": true
+            },
+            "fires": [],
+            "focus": {
+              "slot": "content"
+            },
+            "announce": [
+              "Choose a cookbook"
+            ]
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Escape"
+          },
+          "then": {
+            "state": {
+              "open": false
+            },
+            "fires": [
+              {
+                "event": "close",
+                "reason": "escape"
+              }
+            ],
+            "focus": {
+              "role": "button",
+              "name": "Open cookbook"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "assistive-technology-dismisses-it",
+      "start": {
+        "case": "scrolling-cookbooks"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "assistive-technology",
+            "dismiss": true
+          },
+          "then": {
+            "state": {
+              "open": false
+            },
+            "fires": [
+              {
+                "event": "close",
+                "reason": "escape"
+              }
+            ],
+            "announce": []
+          }
         }
       ]
     }
