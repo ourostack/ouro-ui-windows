@@ -1,0 +1,19 @@
+name: Probe the app host
+on:
+  push:
+    branches: ["probe/170-host"]
+permissions:
+  contents: read
+concurrency:
+  group: probe-170-host
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Ouro.Tests -c Release --filter "FullyQualifiedName~AppHost" --logger "console;verbosity=normal"

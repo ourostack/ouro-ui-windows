@@ -56,7 +56,7 @@ public class AppHostTests
             "message" => new OuroAppInput.SystemMessage(Obj(i["message"]), Str(i["keepAs"])),
             "back" => new OuroAppInput.Back(Now()),
             "event" => new OuroAppInput.Event(Obj(i["message"]), i["drawn"]!),
-            "reply" => new OuroAppInput.Reply(i["reply"]?, Gen(), Now()),
+            "reply" => new OuroAppInput.Reply(i["reply"], Gen(), Now()),
             "job-result" => new OuroAppInput.JobResult(Str(i["id"])!, Gen(), Obj(i["answer"]), Now()),
             "job-timeout" => new OuroAppInput.JobTimeout(Str(i["id"])!, Gen(), Now()),
             "inbox-arrived" => new OuroAppInput.InboxArrived(OuroAppInboxEntry.FromJson(i["entry"]!.AsObject()), Now()),
