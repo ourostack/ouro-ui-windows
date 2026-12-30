@@ -27,7 +27,7 @@ internal sealed class OuroFocus
     {
         if (opener is null) return;
         if (opener.IsLoaded) opener.Focus(FocusState.Programmatic);
-        opener.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        opener.DispatcherQueue.Later(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             if (!opener.IsLoaded) Replacement()?.Focus(FocusState.Programmatic);
         });

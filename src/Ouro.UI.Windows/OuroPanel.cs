@@ -64,7 +64,7 @@ public abstract partial class OuroPanel : UserControl
             };
             if (stop is not null) e.TrySetNewFocusedElement(stop);
         };
-        Loaded += (_, _) => { if (TakesFocus) DispatcherQueue.TryEnqueue(() => InitialFocus().Focus(FocusState.Programmatic)); };
+        Loaded += (_, _) => { if (TakesFocus) DispatcherQueue.Later(() => InitialFocus().Focus(FocusState.Programmatic)); };
     }
 
     /// <summary>What the panel is about: its spoken name and, unless <see cref="HideTitle"/>, a level 2 heading.</summary>
@@ -101,9 +101,13 @@ public abstract partial class OuroPanel : UserControl
         IsOpen = false;
         HeldFocus = OuroFocus.Within(this);
         Visibility = Visibility.Collapsed;
-        Closed?.Invoke(this, reason);
+        try { Closed?.Invoke(this, reason); }
+        finally { Left?.Invoke(); }
         return true;
     }
+
+    /// <summary>Takes the panel off the page if that hasn't happened, as when one of the app's <see cref="Closed"/> handlers throws.</summary>
+    internal Action? Left { get; set; }
 
     /// <summary>Whether focus was in the panel as it closed, so closing it has to put focus somewhere.</summary>
     internal bool HeldFocus { get; private set; }

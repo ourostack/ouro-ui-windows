@@ -566,7 +566,7 @@ public sealed partial class OuroComposedSurface : UserControl
         AutomationProperties.SetAutomationId(words, "composed.words");
         AutomationProperties.SetName(words, title);
         // The arrow and page keys scroll it once focus is on it, so it is a tab stop while there is more than fits.
-        void Overflow(object sender, SizeChangedEventArgs e) => DispatcherQueue.TryEnqueue(() => words.IsTabStop = words.ScrollableHeight > 1);
+        void Overflow(object sender, SizeChangedEventArgs e) => DispatcherQueue.Later(() => words.IsTabStop = words.ScrollableHeight > 1);
         words.SizeChanged += Overflow;
         body.SizeChanged += Overflow;
         var content = new Grid

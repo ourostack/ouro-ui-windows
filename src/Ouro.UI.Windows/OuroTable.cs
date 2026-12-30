@@ -227,7 +227,7 @@ public sealed partial class OuroTable : Control
     }
 
     // A table wider or taller than its room scrolls with the arrow keys once focus is on it, so it is a tab stop only while it overflows.
-    private void Overflow() => DispatcherQueue.TryEnqueue(() =>
+    private void Overflow() => DispatcherQueue.Later(() =>
     {
         scroll.IsTabStop = scroll.ScrollableWidth > 1 || scroll.ScrollableHeight > 1;
         AutomationProperties.SetName(scroll, captionText);

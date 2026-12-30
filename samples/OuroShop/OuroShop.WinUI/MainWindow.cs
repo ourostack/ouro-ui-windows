@@ -654,8 +654,8 @@ public sealed class MainWindow : Window
         return Column(16, screen, said, agent, why);
     }
 
-    /// <summary>Buttons whose handlers fail, one for each way the kit calls an app back after an await, for tools/errors.ps1.</summary>
-    private static StackPanel Errors()
+    /// <summary>Buttons whose handlers fail, one for each way the kit calls an app back outside the screen's own events, for tools/errors.ps1.</summary>
+    private StackPanel Errors()
     {
         var page = Column(16);
         OuroButton Runs(string label, string id, Action then)
@@ -667,6 +667,19 @@ public sealed class MainWindow : Window
         }
         page.Children.Add(Runs("Add a row with no name", "errors.unnamed", () => page.Children.Add(new OuroItem { Title = "" })));
         page.Children.Add(Runs("Fail once the action ran", "errors.ran", () => throw new InvalidOperationException("Ran failed.")));
+
+        // A name for a control's own button, set after an await, as an app does when its rows arrive. Refreshed again when the theme changes.
+        var rows = new OuroReorderable { Label = "Rows" };
+        page.Children.Add(Runs("Load a row with a two-line name", "errors.rows", () => rows.Rows = [new OuroReorderableRow("a", "Two\nlines")]));
+        page.Children.Add(rows);
+        page.Children.Add(Runs("Change the theme", "errors.theme", () => OuroUI.Theme = OuroUI.Theme));
+
+        page.Children.Add(Runs("Open a sheet whose Closed handler fails", "errors.sheet", () =>
+        {
+            var sheet = new OuroSheet { Title = "Notes", Side = OuroSheetSide.Right, Modal = false, CloseOnOutsidePress = true, CloseLabel = "Close the notes" };
+            sheet.Closed += (_, _) => throw new InvalidOperationException("Closed failed.");
+            OuroOverlay.Show((Grid)Content, sheet);
+        }));
 
         var screen = new OuroScreen { OnEvent = async _ => { await Task.Yield(); throw new InvalidOperationException("OnEvent failed."); } };
         screen.Show(OuroScreenRules.Catalog(), new JsonObject

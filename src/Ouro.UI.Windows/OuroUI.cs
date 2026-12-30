@@ -143,7 +143,7 @@ public static class OuroUI
     internal static void Follow(FrameworkElement e, Action refresh)
     {
         var queue = DispatcherQueue.GetForCurrentThread();
-        void OnChanged() => queue?.TryEnqueue(() => refresh());
+        void OnChanged() => queue?.Later(() => refresh());
         e.Loaded += (_, _) => { Changed += OnChanged; refresh(); };
         e.Unloaded += (_, _) => Changed -= OnChanged;
         e.ActualThemeChanged += (_, _) => refresh();

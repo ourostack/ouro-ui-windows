@@ -127,7 +127,7 @@ public sealed partial class OuroUpdateSurface : UserControl
             Refresh();
             if (announcing || !mounted) return;
             // Said once the app has set everything it is setting, so the words are the ones that stay on screen.
-            announcing = DispatcherQueue.TryEnqueue(Announce);
+            announcing = DispatcherQueue.Later(Announce);
         }
     }
 
@@ -304,7 +304,7 @@ public sealed partial class OuroUpdateSurface : UserControl
     // An app that swaps a handler removes one and adds another. Waiting for both keeps the button, and the focus on it.
     private void RefreshSoon()
     {
-        if (!DispatcherQueue.TryEnqueue(Refresh)) Refresh();
+        if (!DispatcherQueue.Later(Refresh)) Refresh();
     }
 
     private void Refresh()

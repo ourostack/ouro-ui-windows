@@ -239,7 +239,7 @@ public sealed partial class OuroMessageList : Control
     private void RefreshSoon()
     {
         if (refreshing) return;
-        refreshing = DispatcherQueue.TryEnqueue(() =>
+        refreshing = DispatcherQueue.Later(() =>
         {
             refreshing = false;
             RefreshPlace();
