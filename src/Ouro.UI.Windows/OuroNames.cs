@@ -19,29 +19,30 @@ internal static class OuroNames
     public static void Check(FrameworkElement e, string kind)
     {
         if (!OuroUI.ChecksNames || Written.Contains(kind) || !e.IsLoaded) return;
-        DispatcherQueue.GetForCurrentThread()?.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.GetForCurrentThread()?.Later(DispatcherQueuePriority.Low, () =>
         {
             // A page header's name is its title, on the heading inside it.
             if (!e.IsLoaded || (e is OuroPageHeader h ? h.Title : FrameworkElementAutomationPeer.CreatePeerForElement(e)?.GetName()) is not { } name) return;
             if (name.Length == 0 && Nameless.Contains(kind)) return;
-            if (Fault(e, name, Shown(e)) is { } fault) OuroErrors.Raise(fault);
+            Refuse(e, name, Shown(e));
         });
     }
 
     /// <summary>Names a control's own part, such as a clear button, and refuses a name a person couldn't hear or say.</summary>
     public static void Set(FrameworkElement part, string name)
     {
-        if (OuroUI.ChecksNames && Fault(part, name, null) is { } fault) throw fault;
+        if (OuroUI.ChecksNames) Refuse(part, name, null);
         AutomationProperties.SetName(part, name);
     }
 
-    // Written to stderr too, because Windows says nothing of the message when the app has no handler for it.
-    private static ArgumentException? Fault(FrameworkElement e, string name, string? shown)
+    // Raised, not thrown here: the caller may be a method of the app's that has awaited, whose exceptions Windows loses. Written to stderr too, because Windows
+    // says nothing of the message when the app has no handler for it.
+    private static void Refuse(FrameworkElement e, string name, string? shown)
     {
-        if (OuroAccessibleName.Fault(name, shown) is not { } fault) return null;
+        if (OuroAccessibleName.Fault(name, shown) is not { } fault) return;
         var message = $"The name of this {e.GetType().Name}, \"{name}\", {fault}";
         Console.Error.WriteLine($"Ouro: {message}");
-        return new ArgumentException(message);
+        OuroErrors.Raise(new ArgumentException(message));
     }
 
     // The words the control shows, which its name has to hold even when the app gives it another.

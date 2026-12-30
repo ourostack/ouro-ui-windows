@@ -40,7 +40,7 @@ public static class OuroOverlay
         {
             if (!OuroFocus.Holds(panel, e.OriginalSource as DependencyObject)) panel.Close(OuroCloseReason.OutsidePress);
         };
-        RoutedEventHandler left = (_, _) => panel.DispatcherQueue.TryEnqueue(() =>
+        RoutedEventHandler left = (_, _) => panel.DispatcherQueue.Later(() =>
         {
             if (panel.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject now && !OuroFocus.Holds(panel, now)) panel.Close(OuroCloseReason.OutsidePress);
         });
@@ -49,8 +49,11 @@ public static class OuroOverlay
             host.AddHandler(UIElement.PointerPressedEvent, pressed, true);
             panel.LostFocus += left;
         }
-        panel.Closed += (_, _) =>
+        var gone = false;
+        void Leave()
         {
+            if (gone) return;
+            gone = true;
             host.KeyDown -= escape;
             host.RemoveHandler(UIElement.PointerPressedEvent, pressed);
             panel.LostFocus -= left;
@@ -58,6 +61,8 @@ public static class OuroOverlay
             if (modal || panel.HeldFocus) opener.Return();
             host.Children.Remove(panel);
             if (scrim is not null) host.Children.Remove(scrim);
-        };
+        }
+        panel.Closed += (_, _) => Leave();
+        panel.Left = Leave;
     }
 }

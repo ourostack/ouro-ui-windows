@@ -267,7 +267,7 @@ public sealed partial class OuroConversationList : Control
         void Closed(object? sender, object e)
         {
             menu.Closed -= Closed;
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Land(row, place));
+            DispatcherQueue.Later(DispatcherQueuePriority.Low, () => Land(row, place));
         }
         menu.Closed += Closed;
         OuroFocus.KeepFromPage(XamlRoot);
@@ -336,7 +336,7 @@ public sealed partial class OuroConversationList : Control
     // Focuses a row, laying it out first when it is out of reach. A rebuilt list keeps focus this way: the row that had it takes it again, or when it left, the one that took its place.
     private void FocusRow(OuroConversationRow row)
     {
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.Later(DispatcherQueuePriority.Low, () =>
         {
             list.ScrollIntoView(row);
             list.UpdateLayout();
@@ -519,7 +519,7 @@ public sealed partial class OuroConversationList : Control
     {
         if (pending) return;
         pending = true;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.Later(DispatcherQueuePriority.Low, () =>
         {
             pending = false;
             if (list.ActualHeight > 0 || ActualHeight > 0) Refresh();

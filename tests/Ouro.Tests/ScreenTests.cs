@@ -247,6 +247,22 @@ public class ScreenTests
     }
 
     [Fact]
+    public async Task A_press_behind_a_failed_answer_has_its_turn_at_once_and_never_later()
+    {
+        var (turns, got, gate) = Turns(Photos(3), e => throw new InvalidOperationException($"{e.Id} failed."));
+        var failed = new List<string>();
+        turns.Failed = error => failed.Add(error.Message);
+        var first = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer));
+        await turns.Act(new OuroScreenEvent("all", "press", null, OuroPressOrigin.Pointer));
+        gate.SetResult();
+        await first;
+        Assert.Equal(["send", "all"], got.Select(e => e.Id));
+        Assert.Equal(["send failed.", "all failed."], failed);
+        await turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer));
+        Assert.Equal(["send", "all", "send"], got.Select(e => e.Id));
+    }
+
+    [Fact]
     public async Task A_second_tap_is_refused_once_the_app_has_disabled_the_button()
     {
         var (turns, got, gate) = Turns(Photos(3), e => Photos(3, sent: true));

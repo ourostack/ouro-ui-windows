@@ -103,6 +103,7 @@ public sealed partial class OuroScreen : UserControl
         HorizontalAlignment = HorizontalAlignment.Stretch;
         Content = root;
         turns.Changed += Report;
+        turns.Failed = OuroErrors.Raise;
         OuroUI.Follow(this, Repaint);
     }
 
@@ -185,7 +186,7 @@ public sealed partial class OuroScreen : UserControl
         if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused)
         {
             var how = state == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic;
-            if (again.IsLoaded) DispatcherQueue.TryEnqueue(() => { if (!ReferenceEquals(FocusManager.GetFocusedElement(again.XamlRoot), again)) again.Focus(how); });
+            if (again.IsLoaded) DispatcherQueue.Later(() => { if (!ReferenceEquals(FocusManager.GetFocusedElement(again.XamlRoot), again)) again.Focus(how); });
             else
             {
                 RoutedEventHandler? once = null;

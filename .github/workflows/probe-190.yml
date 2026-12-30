@@ -17,6 +17,16 @@ jobs:
         run: git rm -q src/Ouro.UI.Windows/OuroErrors.cs; git checkout d2b170d -- src
       - run: dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app
       - run: |
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\OuroShop" | Out-Null; "MARKER Ran failed." | Set-Content "$env:LOCALAPPDATA\OuroShop\crash.txt"
           New-Item -ItemType Directory -Force $env:EV | Out-Null
           & tools/errors.ps1 -Command "$env:GITHUB_WORKSPACE\out\app\OuroShop.WinUI.exe" -ProcessName OuroShop.WinUI -Out "$env:EV\errors.json"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - if: always()
+        run: Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt"
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet test tests/Ouro.Tests

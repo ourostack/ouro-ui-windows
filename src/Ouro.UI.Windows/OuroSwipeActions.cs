@@ -260,7 +260,7 @@ public sealed partial class OuroSwipeActions : Control
         var at = parent?.Children.IndexOf(this) ?? -1;
         ActionInvoked?.Invoke(this, action);
         if (parent is null || at < 0) return;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.Later(DispatcherQueuePriority.Low, () =>
         {
             if (parent.Children.Contains(this)) return;
             var next = OuroListRules.FocusAfterRemoval(at, parent.Children.Count);

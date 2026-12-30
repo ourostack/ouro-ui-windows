@@ -111,7 +111,7 @@ public sealed partial class OuroReorderable : Control
             if (id is null || HandleAt(e) != id) return;
             parts[id].Handle.Focus(FocusState.Pointer);
             var handle = parts[id].Handle;
-            if (!Locked) DispatcherQueue.TryEnqueue(() => Menu(id).ShowAt(handle));
+            if (!Locked) DispatcherQueue.Later(() => Menu(id).ShowAt(handle));
         }), true);
         list.AddHandler(PointerCanceledEvent, new PointerEventHandler((_, _) => Cancel()), true);
         list.DragItemsStarting += (_, e) => dragFrom = e.Items.Count == 0 ? -1 : list.Items.IndexOf(e.Items[0]);
@@ -189,7 +189,7 @@ public sealed partial class OuroReorderable : Control
     private void FocusHandle(string id)
     {
         moving++;
-        void Land(int tries) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        void Land(int tries) => DispatcherQueue.Later(DispatcherQueuePriority.Low, () =>
         {
             if (parts.TryGetValue(id, out var part))
             {
@@ -313,7 +313,7 @@ public sealed partial class OuroReorderable : Control
             Menu(id).ShowAt(handle);
         };
         handle.Key = e => Keys(id, e);
-        handle.AddHandler(KeyUpEvent, new KeyEventHandler((_, _) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => space = false)), true);
+        handle.AddHandler(KeyUpEvent, new KeyEventHandler((_, _) => DispatcherQueue.Later(DispatcherQueuePriority.Low, () => space = false)), true);
         handle.LostFocus += (_, _) =>
         {
             if (moving == 0) Release(id, true);
