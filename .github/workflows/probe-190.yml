@@ -1,0 +1,22 @@
+name: probe-190
+on: { push: { branches: ["probe/190-errors"] } }
+permissions: { contents: read }
+jobs:
+  errors:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { kit: [fixed, main] } }
+    defaults: { run: { shell: powershell } }
+    env: { EV: "${{ github.workspace }}\\evidence" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - if: matrix.kit == 'main'
+        run: git rm -q src/Ouro.UI.Windows/OuroErrors.cs; git checkout d2b170d -- src
+      - run: dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app
+      - run: |
+          New-Item -ItemType Directory -Force $env:EV | Out-Null
+          & tools/errors.ps1 -Command "$env:GITHUB_WORKSPACE\out\app\OuroShop.WinUI.exe" -ProcessName OuroShop.WinUI -Out "$env:EV\errors.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
