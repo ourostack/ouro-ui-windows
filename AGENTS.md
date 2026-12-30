@@ -2,7 +2,7 @@
 
 - Trunk-based: `main` is the only long-lived branch. Small pull requests, auto-merge on, merged green within about 30 minutes.
 - Commit as `16390116+arimendelow@users.noreply.github.com`. No AI attribution anywhere: no `Co-Authored-By` lines, no "Generated with" footers. The one exception is the exact credit line Copilot's cloud requires on commits made there: leave it as it is.
-- What comes from core is vendored by release tag and SHA-256 and never edited. Change core, then bump the pin.
+- What comes from core is vendored by release tag and SHA-256 and never edited. Change core, then bump the pin. In `core-provenance.json`, a case file that hand-written C# must pass has a `coreTag` of its own: keep that tag when you update it, and give one to a new case file of that kind. When a core release changes cases the C# doesn't pass yet, `node scripts/provenance.mjs update vX.Y.Z --keep-cases` moves everything else and leaves those files at their release. Make the C# pass the new cases next, then run the update without the flag.
 - Generated files are committed and checked in CI; never edit them by hand.
 - CI runs only on free GitHub-hosted runners (`windows-latest`, `ubuntu-latest`).
 - Builds and UI checks run on GitHub's `windows-latest`, not locally: push and read the `windows` job's step summary and its `windows-evidence` artifact.

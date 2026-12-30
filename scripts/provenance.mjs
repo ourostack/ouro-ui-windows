@@ -1,12 +1,14 @@
 // What comes from ouro-ui-core is vendored from a release, by SHA-256, and never edited (AGENTS.md).
 // core-provenance.json names the core tag and, for each file here, the path it came from and its hash. Most come from
 // the release's dist/; the composed tree's conformance cases live only in core's source tree, so they come from the
-// tag itself (`"source": "tag"`).
+// tag itself (`"source": "tag"`). A case file with a coreTag of its own is at that release instead, the newest one the C#
+// here passes.
 //
 //   node scripts/provenance.mjs check            every vendored file matches its recorded hash, every recorded hash
 //                                                matches the release's dist-manifest.json or the file at the tag, and
 //                                                every case at the tag is vendored (all fetched from GitHub)
 //   node scripts/provenance.mjs update vX.Y.Z    take every file from that core release and tag, and record it
+//       --keep-cases                             leave the case files that have a coreTag of their own where they are
 //
 // update downloads with `gh`; check needs only the network (and uses GH_TOKEN, when set, to list the cases).
 import { createHash } from "node:crypto";
@@ -14,11 +16,14 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { entryFor, ownTagProblems, releaseProblems, tagOf } from "./provenance-release.mjs";
 
 const root = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const file = join(root, "core-provenance.json");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const [cmd, tag] = process.argv.slice(2);
+const [cmd, tag, ...flags] = process.argv.slice(2);
+const keepCases = flags.includes("--keep-cases");
+const known = flags.every((flag) => flag === "--keep-cases");
 
 /** Where each file here comes from in a core release's dist/. */
 const MAP = {
@@ -117,15 +122,17 @@ const listed = (tree, dir) => [...tree.keys()].filter((path) => dirname(path) ==
 /** The hash git gives a file with these bytes. */
 const gitSha = (bytes) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 
-if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
+if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "") && known) {
+  const old = JSON.parse(readFileSync(file, "utf8")).files;
   const dir = mkdtempSync(join(tmpdir(), "ouro-core-"));
   execFileSync("gh", ["release", "download", tag, "-R", "ourostack/ouro-ui-core", "-p", `ouro-ui-core-${tag}-dist.zip`, "-D", dir], { stdio: "inherit" });
   execFileSync("unzip", ["-q", join(dir, `ouro-ui-core-${tag}-dist.zip`), "-d", join(dir, "dist")], { stdio: "inherit" });
   const files = {};
   for (const [here, from] of Object.entries(MAP)) {
+    if (keepCases && old[here]?.coreTag) { files[here] = old[here]; continue; }
     mkdirSync(dirname(join(root, here)), { recursive: true });
     copyFileSync(join(dir, from), join(root, here));
-    files[here] = { from, sha256: sha(readFileSync(join(root, here))) };
+    files[here] = entryFor(old[here], from, tag, sha(readFileSync(join(root, here))));
   }
   const tree = { ...TREE };
   const core = await treeAt(tag);
@@ -146,6 +153,7 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
   const problems = [];
   // Where each file must come from: a release's dist/, or the tag's tree. A record can't move a file to another path or source.
   const expected = Object.fromEntries([...Object.entries(MAP).map(([h, from]) => [h, { from }]), ...Object.entries(TREE).map(([h, from]) => [h, { from, source: "tag" }])]);
+  problems.push(...ownTagProblems(recorded, MAP));
   // Without the tree nothing below can be judged, so stop there.
   const core = await treeAt(recorded.coreTag).catch((e) => { console.error(`provenance: ${e.message}`); process.exit(1); });
   for (const [here, from] of Object.entries(TREE_DIRS)) {
@@ -161,21 +169,22 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "")) {
   for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) {
     let bytes;
     try { bytes = readFileSync(join(root, here)); } catch { problems.push(`${here}: missing. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`); continue; }
-    if (sha(bytes) !== sha256) problems.push(`${here}: differs from ${recorded.coreTag}'s ${from}. Vendored files are never edited. Fix: change core, release it, then update.`);
+    if (sha(bytes) !== sha256) problems.push(`${here}: differs from ${tagOf(recorded, here)}'s ${from}. Vendored files are never edited. Fix: change core, release it, then update.`);
     // The file matches its record, so git's hash of it shows whether the record matches the tag.
     else if (source === "tag" && gitSha(bytes) !== core.get(from)) problems.push(`${here}: recorded hash isn't ${from} at ${recorded.coreTag}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
   }
-  const url = `https://github.com/ourostack/ouro-ui-core/releases/download/${recorded.coreTag}/dist-manifest.json`;
-  const response = await get(url);
-  if (!response.ok) problems.push(`${url}: ${response.status}. ${fix(response, `is ${recorded.coreTag} released?`)}`);
-  else {
-    const manifest = await response.json();
-    for (const [here, { from, sha256, source }] of Object.entries(recorded.files)) if (source !== "tag" && manifest.files[from] !== sha256) problems.push(`${here}: recorded hash isn't ${recorded.coreTag}'s ${from}. Fix: node scripts/provenance.mjs update ${recorded.coreTag}`);
-  }
+  if (!problems.length) problems.push(...await releaseProblems(recorded, async (t) => {
+    const url = `https://github.com/${REPO}/releases/download/${t}/dist-manifest.json`;
+    const response = await get(url);
+    if (!response.ok) throw new Error(`${url}: ${response.status}. ${fix(response, `is ${t} released?`)}`);
+    return (await response.json()).files;
+  }));
   for (const p of problems) console.error(`provenance: ${p}`);
   if (problems.length) process.exit(1);
-  console.log(`provenance: ${Object.keys(recorded.files).length} files match ouro-ui-core ${recorded.coreTag}.`);
+  const held = Object.keys(recorded.files).filter((here) => tagOf(recorded, here) !== recorded.coreTag);
+  console.log(`provenance: ${Object.keys(recorded.files).length - held.length} files match ouro-ui-core ${recorded.coreTag}.`);
+  for (const here of held) console.log(`provenance: ${here} matches ${tagOf(recorded, here)}, and waits for the code here to pass ${recorded.coreTag}'s.`);
 } else {
-  console.error("usage: node scripts/provenance.mjs check | update vX.Y.Z");
+  console.error("usage: node scripts/provenance.mjs check | update vX.Y.Z [--keep-cases]");
   process.exit(2);
 }
