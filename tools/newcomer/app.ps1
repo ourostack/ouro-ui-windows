@@ -37,17 +37,18 @@ foreach ($way in $apps.Keys) {
   try {
     $button = Wait-OuroElement HelloOuro "action.add_shopping_list_item"
     $window = Get-OuroWindow HelloOuro
-    $status = Find-ByAutomationId $window "Result"
     $said = @()
     foreach ($typed in "", "oat milk") {
-      (Find-ByAutomationId $window "ItemName").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($typed)
+      (Find-ByAutomationId $window "input.name").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($typed)
       Invoke-OuroButton $button
       Start-Sleep -Milliseconds 700
-      $said += $status.Current.Name
+      # Empty, the line is not in the tree yet.
+      $status = Find-ByAutomationId $window "Result"
+      $said += if ($status) { $status.Current.Name } else { "" }
     }
     & "$PSScriptRoot\..\screenshot.ps1" -ProcessName HelloOuro -Out "$Evidence\newcomer-$way.png"
     Write-Host "newcomer ${way}: button '$($button.Current.Name)'; nothing typed: '$($said[0])'; oat milk: '$($said[1])'"
-    $ok = $button.Current.Name -eq "Add to list" -and $said[0] -eq "add_shopping_list_item: Give the item a name, such as oat milk." -and $said[1] -eq "Added oat milk. 1 on your list."
+    $ok = $button.Current.Name -eq "Add to list" -and $said[0] -eq "Nothing was added. Type an item first." -and $said[1] -eq "Added oat milk. 1 on your list."
   } catch { Write-Host "newcomer ${way}: $_" }
   finally { if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit(5000) | Out-Null } }
   if (-not $ok) { $bad++; Write-Host "::error::The README's app doesn't work from its $way" }

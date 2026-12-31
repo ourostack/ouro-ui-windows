@@ -106,6 +106,7 @@ Your app needs .NET 10 and Windows 10 version 2004 (build 19041) or later. These
   <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   <UseWinUI>true</UseWinUI>
   <WindowsPackageType>None</WindowsPackageType>
+  <EnableMsixTooling>true</EnableMsixTooling>
   <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
   <Nullable>enable</Nullable>
   <ImplicitUsings>enable</ImplicitUsings>
@@ -113,6 +114,8 @@ Your app needs .NET 10 and Windows 10 version 2004 (build 19041) or later. These
 ```
 
 `TargetFramework` has to be that one or a later Windows version. With an older one, `dotnet add package` says the package isn't compatible.
+
+`EnableMsixTooling` puts your app's resources in what you publish. Without it, the app still runs from `dotnet build`, but the published one crashes when it opens.
 
 ### Declare your actions
 
@@ -188,14 +191,14 @@ public static class ShoppingHandler
     xmlns:ouro="using:Ouro.UI.Windows"
     Title="Hello Ouro">
     <StackPanel Padding="32" Spacing="16">
-        <ouro:OuroTextField x:Name="ItemName" Label="Item" Placeholder="oat milk" />
+        <ouro:OuroTextField x:Name="ItemName" AutomationProperties.AutomationId="input.name" Label="Item" Placeholder="oat milk" />
         <ouro:OuroButton x:Name="AddButton" />
         <TextBlock x:Name="Result" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
 </Window>
 ```
 
-The button takes its label, its description and its UI Automation id from the action:
+The button takes its label, its description and its UI Automation id from the action. A field has an id only when you give it one, as here:
 
 ```csharp
 // MainWindow.xaml.cs
@@ -219,7 +222,7 @@ public sealed partial class MainWindow : Window
         AddButton.Input = () => new() { ["name"] = ItemName.Text };
         AddButton.Ran += (_, outcome) => Result.Text = outcome.State == OuroOutcomeState.Done
             ? $"Added {ShoppingHandler.Items[^1]}. {ShoppingHandler.Items.Count} on your list."
-            : outcome.Summary;
+            : "Nothing was added. Type an item first.";
     }
 }
 ```
@@ -279,8 +282,6 @@ Its limits:
 - **The surface is the person's.** It has no way for an agent to press a button; agents run actions through their own doors (App Actions, the MCP server). Like any Windows button, UI Automation can still press one, as with person-only buttons below.
 - **Pictures load only from `https` URLs**, so an agent's card never shows a file from the person's machine.
 - **No pointer names `__proto__`, `constructor` or `prototype`.** C#'s JSON objects have no prototype, but the surface refuses such a field or bound input, and `OuroPointer.Set` writes nothing through one, so Windows refuses the same trees every other kit does.
-
-An unpackaged app needs `<EnableMsixTooling>true</EnableMsixTooling>` in its project so the build writes its `resources.pri`; without it the controls' templates don't load and they draw nothing, with no error.
 
 The MCP server is three lines (`samples/OuroShop/OuroShop.Mcp/Program.cs`). An App Action launch is `OuroAppActionUri.Read(catalog, uri)` passed to the same runtime.
 
