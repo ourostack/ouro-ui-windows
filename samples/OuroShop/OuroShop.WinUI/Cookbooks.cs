@@ -1,4 +1,4 @@
-// The sheet core's scrolling-cookbooks case draws (vendor/core/behaviour.md's fixture): a row for each cookbook, more of them than the sheet shows at once.
+// The sheet core's scrolling-cookbooks case draws (the fixture in core's standard/hx/behaviour.md): a row for each cookbook, more of them than the sheet shows at once.
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;

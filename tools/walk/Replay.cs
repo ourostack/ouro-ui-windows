@@ -83,7 +83,7 @@ internal static class Replay
         }
     }
 
-    // A finger on what the panel's slot scrolls in, as core's behaviour.md gives it: from its top scroll limit, down the middle, in ten equal moves about 20 ms apart, with no
+    // A finger on what the panel's slot scrolls in, as core's behaviour.md gives it: from its top scroll limit, down the middle, in ten equal moves 20 ms apart, with no
     // hold before it lifts. What it can't do exactly so, it refuses: another gesture would be another case.
     private static void Drag(Shop shop, JsonNode drag)
     {
@@ -97,7 +97,11 @@ internal static class Replay
         var r = view.Current.BoundingRectangle;
         const int moves = 10;
         var (x, top, far) = ((int)(r.X + r.Width / 2), r.Y + r.Height * 0.1, r.Height * (double)drag["distance"]!);
-        Hands.Touch(Enumerable.Range(0, moves + 1).Select(i => (x, (int)Math.Round(top + far * i / moves))).ToList(), 0, (int)drag["durationMs"]! / moves);
+        var asked = (int)drag["durationMs"]!;
+        var took = Hands.Touch(Enumerable.Range(0, moves + 1).Select(i => (x, (int)Math.Round(top + far * i / moves))).ToList(), 0, asked / moves);
+        Console.WriteLine($"the drag took {took} ms of the {asked} it should");
+        // Half as long again is room for a busy machine to be late with the last move, and well short of a slow drag.
+        if (took > asked * 1.5) throw new InvalidOperationException($"the drag took {took} ms and the case's is {asked} ms, so this wasn't the case's drag");
     }
 
     private static object Observe(Shop shop, int before, bool inside)
