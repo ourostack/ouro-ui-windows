@@ -87,6 +87,10 @@ try {
   $paper = Wait-Id "ideas.paper"
   Focus-Id "ideas.paper"
   [System.Windows.Forms.SendKeys]::SendWait("Remember my usual groceries")
+  $timer = [Diagnostics.Stopwatch]::StartNew()
+  while ($paper.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne "Remember my usual groceries" -and $timer.ElapsedMilliseconds -lt 5000) {
+    Start-Sleep -Milliseconds 100
+  }
   $results.keyboardTyped = $paper.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq "Remember my usual groceries"
   Key-Press "ideas.send"
   $results.keyboardSend = Wait-Words "Remember my usual groceries"

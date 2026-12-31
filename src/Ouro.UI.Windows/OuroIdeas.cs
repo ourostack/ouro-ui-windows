@@ -207,8 +207,8 @@ public sealed partial class OuroIdeas : UserControl
             }
         }
         Refresh();
-        FocusId(opened is not null ? "ideas.detail-back" : focusIdea is not null ? "ideas.open." + focusIdea : "ideas.paper");
-        if (opened is not null) AnnounceQuestion();
+        if (opened is not null) FocusDetail();
+        else FocusId(focusIdea is not null ? "ideas.open." + focusIdea : "ideas.paper");
     }
 
     public void Close()
@@ -527,7 +527,7 @@ public sealed partial class OuroIdeas : UserControl
             }
             var expand = new OuroIdeaRow(new OuroCard { Content = row }, () =>
             {
-                opened = id; Refresh(); FocusId("ideas.detail-back"); AnnounceQuestion();
+                opened = id; Refresh(); FocusDetail();
             });
             AutomationProperties.SetName(expand, OuroIdeasRules.NameFor(mine?.State == "asked" ? "Is this what you meant?" : "An idea", words));
             AutomationProperties.SetAutomationId(expand, "ideas.open." + id);
@@ -570,6 +570,8 @@ public sealed partial class OuroIdeas : UserControl
         {
             var button = Button(label, async () => { notice.Text = await ActAsync(action, mine?.Id ?? other!.Id); Refresh(); }, "ideas." + action);
             AutomationProperties.SetName(button, OuroIdeasRules.NameFor(label, words));
+            if (action == "answer")
+                AutomationProperties.SetHelpText(button, "Is this what you meant? " + (mine?.Drawing?.Says ?? mine?.Line ?? words));
             detail.Children.Add(button);
         }
         if (mine?.State == "asked") Action("Yes, that!", "answer");
@@ -740,13 +742,8 @@ public sealed partial class OuroIdeas : UserControl
             ? new OuroBadge { Text = "New" } : null;
     }
 
-    private void AnnounceQuestion()
-    {
-        if (page?.Yours.FirstOrDefault(x => x.Id == opened && x.State == "asked") is not { } question) return;
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => FrameworkElementAutomationPeer.CreatePeerForElement(this)?.RaiseNotificationEvent(
-            AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
-            "Is this what you meant? " + (question.Drawing?.Says ?? question.Line ?? question.Words), "ouro-ideas-question"));
-    }
+    private void FocusDetail() => FocusId(page?.Yours.Any(x => x.Id == opened && x.State == "asked") == true
+        ? "ideas.answer" : "ideas.detail-back");
 }
 
 internal sealed class IdeasPeer(OuroIdeas owner) : FrameworkElementAutomationPeer(owner)

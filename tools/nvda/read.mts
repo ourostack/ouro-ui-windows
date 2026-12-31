@@ -68,8 +68,8 @@ try {
     judge("Up chooses the one before and says it", said(await press("Up"), "M"), '"M"');
   } else if (page === "ideas") {
     const question = (await press("Enter")).concat(await listen()).join(" | ");
-    judge("idea question says what it means", question.includes("Is this what you meant?") && question.includes("shopping list grouped by aisle"), "the question and the drawing's words");
-    const paper = await press("Enter");
+    judge("idea question says what it means", question.includes("Is this what you meant") && question.includes("shopping list grouped by aisle"), "the question and the drawing's words");
+    const paper = await press("Escape");
     judge("idea paper is named", paper.some((p) => p.includes("Your idea")), '"Your idea"');
     const action = await press("Tab");
     judge("idea row action names its idea", action.some((p) => p.includes("Is this what you meant") && p.includes("Group my groceries by aisle")), "the question and its idea");
