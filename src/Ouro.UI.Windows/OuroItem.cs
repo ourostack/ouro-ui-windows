@@ -117,7 +117,8 @@ public sealed partial class OuroItem : Control
     protected override void OnPointerPressed(PointerRoutedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!IsPressable) return;
+        // A control in the row that took the press keeps it.
+        if (!IsPressable || e.Handled) return;
         down = true;
         CapturePointer(e.Pointer);
         Refresh();
