@@ -54,7 +54,7 @@ for (const a of set.actions) {
   if (a.consent === "person-only") {
     row("MCP call answers core's refusal", a.id, mcp ? Boolean(answer?.isError === true && isDeepStrictEqual(answer.structuredContent, refusal(a))) : null, answer ? JSON.stringify(answer.structuredContent?.error?.code ?? answer) : "no call");
     const shown = statusOf(uriRefused);
-    row("App Action launch refused", a.id, uriRefused ? typeof shown === "string" && shown.startsWith("Refused at the AppAction door") && shown.includes(refusal(a).summary) : null, shown ?? "no status");
+    row("App Action launch refused", a.id, uriRefused ? shown === `An agent asked: ${a.label}. Only you can do that, so nothing happened.` : null, shown ?? "no status");
   } else if (a.consent === "consequential") {
     const asked = confirm?.seen === true && confirm.defaultFocus === "No";
     row("MCP call asks the person first (No is the default)", a.id, confirm ? asked : null, confirm ? `dialog "${confirm.title}": ${(confirm.text ?? []).join(" ")}; focus on ${confirm.defaultFocus}` : "no dialog seen");
@@ -64,7 +64,7 @@ for (const a of set.actions) {
     const retry = mcp?.calls?.[`${a.id}_retry`];
     if (retry) row("a retry with the same key runs once", a.id, isDeepStrictEqual(retry.structuredContent, answer?.structuredContent), `${JSON.stringify(answer?.structuredContent)} then ${JSON.stringify(retry.structuredContent)}`);
     const shown = statusOf(uriRan);
-    if (a.id === "add_shopping_list_item") row("App Action launch runs it", a.id, uriRan ? typeof shown === "string" && shown.includes("through the AppAction door") : null, shown ?? "no status");
+    if (a.id === "add_shopping_list_item") row("App Action launch runs it", a.id, uriRan ? typeof shown === "string" && /^An agent asked: Add to list\. Added .+\. \d+ things to pick up\.$/.test(shown) : null, shown ?? "no status");
   }
 }
 for (const b of buttons) if (!set.actions.some((a) => `action.${a.id}` === b.automationId)) row("no undeclared button", b.automationId, false, b.name);

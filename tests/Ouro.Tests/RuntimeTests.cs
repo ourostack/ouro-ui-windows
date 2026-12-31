@@ -31,6 +31,27 @@ public class RuntimeTests
     }
 
     [Fact]
+    public async Task Add_to_list_puts_the_item_on_the_list_with_its_quantity()
+    {
+        var outcome = await Runtime().InvokeAsync(Call("add_shopping_list_item", """{"name":" oat milk ","quantity":2}""", OuroDoor.Mcp));
+        var added = Assert.Single(ShoppingHandler.Items, item => item.Id == outcome.Body["id"]!.GetValue<string>());
+        Assert.Equal(("oat milk", "2"), (added.Name, added.Detail));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Add_to_list_with_no_name_adds_nothing_and_says_what_to_give(string name)
+    {
+        var outcome = await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", new JsonObject { ["name"] = name }, OuroDoor.Person));
+        Assert.Equal(OuroOutcomeState.Failed, outcome.State);
+        Assert.Equal("Give the item a name, such as oat milk.", outcome.Summary);
+        var agent = await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", new JsonObject { ["name"] = name }, OuroDoor.Mcp));
+        Assert.Equal("add_shopping_list_item: Give the item a name, such as oat milk.", agent.Summary);
+        Assert.DoesNotContain(ShoppingHandler.Items, item => item.Name.Trim() == "");
+    }
+
+    [Fact]
     public async Task A_person_only_action_is_refused_at_every_agent_door_with_cores_refusal_byte_for_byte()
     {
         var runtime = Runtime();
@@ -55,8 +76,28 @@ public class RuntimeTests
         Assert.Contains(problems, p => p.StartsWith("input.quantity: is -1, below its minimum 0"));
         Assert.Contains(problems, p => p.StartsWith("input.colour: is not an input this action takes"));
         var email = await Runtime().InvokeAsync(Call("share_shopping_list", """{"with":"not an email"}""", OuroDoor.Person));
-        Assert.Contains("is not a valid email", email.Summary);
+        Assert.Equal("What you entered is not a valid email.", email.Summary);
+        var tooLong = new JsonObject { ["name"] = new string('a', 81) };
+        Assert.Equal("What you entered is 81 characters, longer than its maximum 80.", (await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", tooLong, OuroDoor.Person))).Summary);
+        Assert.Equal("add_shopping_list_item: the input doesn't fit. input.name: is 81 characters, longer than its maximum 80.", (await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", tooLong, OuroDoor.Mcp))).Summary);
     }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"name":null}""")]
+    [InlineData("""{"name":"eggs","quantity":"two"}""")]
+    [InlineData("""{"name":"eggs","colour":"red"}""")]
+    [InlineData("""{"name":5,"quantity":-1}""")]
+    public async Task A_person_never_reads_an_inputs_code_name_or_a_sentence_that_isnt_true(string input)
+    {
+        var outcome = await Runtime().InvokeAsync(Call("add_shopping_list_item", input, OuroDoor.Person));
+        Assert.Equal("Something is missing or isn't in the form it needs, so nothing happened.", outcome.Summary);
+        Assert.NotEmpty(outcome.Body["error"]!["problems"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task A_person_reads_a_number_thats_too_small_as_what_they_entered() =>
+        Assert.Equal("What you entered is -1, below its minimum 0.", (await Runtime().InvokeAsync(Call("add_shopping_list_item", """{"name":"eggs","quantity":-1}""", OuroDoor.Person))).Summary);
 
     [Fact]
     public async Task A_retry_with_the_same_key_answers_the_first_result_without_running_again()

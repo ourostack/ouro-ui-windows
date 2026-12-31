@@ -10,6 +10,7 @@
 //   7. every call is recorded in the audit, whatever its outcome.
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Ouro.Actions;
 
@@ -185,7 +186,7 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         var problems = OuroValidation.Problems(action.InputSchema, call.Input);
         if (problems.Count > 0)
         {
-            var body = Problem(OuroOutcomeState.Invalid, action.Id, "invalid-input", $"{action.Id}: the input doesn't fit. {string.Join(" ", problems)}").Body;
+            var body = Problem(OuroOutcomeState.Invalid, action.Id, "invalid-input", call.Door == OuroDoor.Person ? ForPerson(problems) : $"{action.Id}: the input doesn't fit. {string.Join(" ", problems)}").Body;
             body["error"]!["problems"] = new JsonArray(problems.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray());
             return (new OuroOutcome(OuroOutcomeState.Invalid, body), false);
         }
@@ -227,11 +228,25 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         }
         catch (Exception e)
         {
-            outcome = Problem(OuroOutcomeState.Failed, action.Id, "failed", $"{action.Id}: {e.Message}");
+            // A person reads the handler's own words; an agent also gets the action they are about.
+            outcome = Problem(OuroOutcomeState.Failed, action.Id, "failed", call.Door == OuroDoor.Person ? e.Message : $"{action.Id}: {e.Message}");
         }
         if (key is not null) seen[(action.Id, key)] = (input, outcome, Now());
         return (outcome, false);
     }
+
+    /// <summary>
+    /// Refused input in a person's words. The generated catalog doesn't carry a field's label, and an input's own name is
+    /// nothing the person has seen, so only a lone problem that reads true without one is spelled out. The outcome's
+    /// "problems" always has them all, by name, for the app to point at its fields.
+    /// </summary>
+    private static string ForPerson(IReadOnlyList<string> problems)
+    {
+        var plain = problems.Count == 1 ? AboutWhatWasTyped.Match(problems[0]) : Match.Empty;
+        return plain.Success ? $"What you entered {plain.Groups[1].Value}" : "Something is missing or isn't in the form it needs, so nothing happened.";
+    }
+
+    private static readonly Regex AboutWhatWasTyped = new(@": (is (?:\d+ characters, longer than its maximum \d+|\S+, (?:below its minimum|above its maximum) \S+|not a valid \S+)\.)$", RegexOptions.CultureInvariant);
 
     private void Forget()
     {

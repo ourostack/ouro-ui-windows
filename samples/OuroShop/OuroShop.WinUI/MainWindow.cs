@@ -17,7 +17,10 @@ namespace OuroShop;
 
 public sealed class MainWindow : Window
 {
-    private readonly TextBox name;
+    private readonly OuroTextField name;
+    private readonly OuroCard list;
+    private readonly OuroBadge count = new() { Tone = OuroTone.Primary };
+    private readonly StackPanel rows = Column(0);
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
@@ -31,7 +34,8 @@ public sealed class MainWindow : Window
         var heading = new TextBlock { Text = "Shopping list", Style = (Style)Application.Current.Resources["TitleTextBlockStyle"] };
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
 
-        name = new TextBox { Header = "Item", Text = "oat milk", MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left };
+        name = new OuroTextField { Label = "Item", Placeholder = "oat milk" };
+        name.TextChanged += (_, _) => name.Error = "";
         AutomationProperties.SetAutomationId(name, "input.name");
 
         status = new TextBlock { Text = "Ready", TextWrapping = TextWrapping.Wrap };
@@ -49,22 +53,19 @@ public sealed class MainWindow : Window
                 Variant = action.Consent == OuroConsent.PersonOnly ? OuroVariant.Soft : OuroVariant.Solid,
                 Input = () => Input(action),
             };
-            button.Ran += (_, outcome) => Show(action, OuroDoor.Person, outcome);
+            button.Ran += (_, outcome) => Ran(action, outcome);
             actions.Children.Add(button);
         }
 
-        var list = new OuroCard
+        list = new OuroCard
         {
             Title = "This week",
-            Description = "Three things to pick up",
-            Action = new OuroBadge { Text = "3", Tone = OuroTone.Primary },
-            Content = Column(0,
-                Item("Oat milk", "2 cartons", "", new OuroBadge { Text = "Vegan", Tone = OuroTone.Success, Variant = OuroVariant.Soft }, pressable: true),
-                Item("Eggs", "A dozen", "", new OuroBadge { Text = "12", Tone = OuroTone.Secondary }, pressable: false),
-                Item("Lemons", "For the orzo", "", new OuroBadge { Text = "Low", Tone = OuroTone.Warning, Variant = OuroVariant.Outline }, pressable: true)),
+            Action = count,
+            Content = rows,
             Footer = Column(12, name, actions),
         };
         AutomationProperties.SetAutomationId(list, "card.list");
+        Refresh();
 
         var buttons = Column(8);
         foreach (var variant in Enum.GetValues<OuroVariant>())
@@ -159,12 +160,20 @@ public sealed class MainWindow : Window
     {
         if (OuroAppActionUri.Read(OuroActions.Catalog, uri) is not { } call)
         {
-            status.Text = $"{uri} isn't one of Ouro Shop's actions.";
+            Say("An agent asked for something Ouro Shop can't do, so nothing changed.");
             return;
         }
         await Task.Delay(300);
         var outcome = await App.Runtime.InvokeAsync(call);
-        Show(OuroActions.Catalog.Find(call.ActionId), OuroDoor.AppAction, outcome);
+        // The outcome's own words are written to the agent, so the person gets theirs here.
+        Say($"An agent asked: {OuroActions.Catalog.Find(call.ActionId)!.Label}. " + outcome.State switch
+        {
+            OuroOutcomeState.Done => Done(call.ActionId, call.Input),
+            OuroOutcomeState.Refused when outcome.Code == "person-only" => "Only you can do that, so nothing happened.",
+            OuroOutcomeState.Declined => "You said no, so nothing happened.",
+            OuroOutcomeState.Invalid => "What it sent doesn't fit, so nothing changed.",
+            _ => "It couldn't be done, so nothing changed.",
+        });
     }
 
     private JsonObject Input(OuroActionInfo action) => action.Id switch
@@ -174,12 +183,47 @@ public sealed class MainWindow : Window
         _ => new JsonObject(),
     };
 
-    private void Show(OuroActionInfo? action, OuroDoor door, OuroOutcome outcome) => Say(outcome.State switch
+    /// <summary>A person's press: what it did, or what to fix beside the field it is about.</summary>
+    private void Ran(OuroActionInfo action, OuroOutcome outcome)
     {
-        OuroOutcomeState.Refused => $"Refused at the {door} door: {outcome.Summary}",
-        OuroOutcomeState.Done => $"{action?.Label ?? "Done"}, through the {door} door: {OuroJson.Write(outcome.Body)}",
-        _ => $"{outcome.State} at the {door} door: {outcome.Summary}",
-    });
+        if (outcome.State == OuroOutcomeState.Done)
+        {
+            Say(Done(action.Id, Input(action)));
+            if (action.Id == "add_shopping_list_item") name.Text = "";
+        }
+        else if (action.Id == "add_shopping_list_item")
+        {
+            name.Error = string.IsNullOrWhiteSpace(name.Text) ? "Type what to add."
+                : outcome.State == OuroOutcomeState.Invalid ? $"Use {action.InputSchema["properties"]!["name"]!["maxLength"]} characters or fewer."
+                : outcome.Summary;
+            Say($"Nothing was added. {name.Error}");
+        }
+        else
+        {
+            Say($"Nothing changed. {outcome.Summary}");
+        }
+    }
+
+    /// <summary>What an action did, in words. The list shows a new item as soon as it is on it.</summary>
+    private string Done(string action, JsonObject input)
+    {
+        Refresh();
+        return action switch
+        {
+            "add_shopping_list_item" => $"Added {input["name"]!.GetValue<string>().Trim()}. {ShoppingHandler.Items.Count} things to pick up.",
+            "share_shopping_list" => $"This is a sample, so nothing was sent to {input["with"]!.GetValue<string>()}.",
+            _ => "This is a sample, so nothing was ordered.",
+        };
+    }
+
+    /// <summary>Draws the items the list has gained: nothing takes one off.</summary>
+    private void Refresh()
+    {
+        var items = ShoppingHandler.Items;
+        foreach (var item in items.Skip(rows.Children.Count)) rows.Children.Add(Item(item));
+        count.Text = $"{items.Count}";
+        list.Description = $"{items.Count} things to pick up";
+    }
 
     private void Say(string words)
     {
@@ -705,12 +749,19 @@ public sealed class MainWindow : Window
         return Column(16, screen, said, agent, why);
     }
 
-    private OuroItem Item(string title, string description, string glyph, UIElement badge, bool pressable)
+    // The rows aren't pressable: this sample has nothing to open, and a row that can be pressed is inset for its highlight.
+    private static OuroItem Item(ShoppingItem item)
     {
-        var item = new OuroItem { Title = title, Description = description, MediaSize = OuroMediaSize.Icon, Media = new FontIcon { Glyph = glyph, FontSize = 18 }, Actions = badge };
-        AutomationProperties.SetAutomationId(item, "item." + title.ToLowerInvariant().Replace(' ', '-'));
-        if (pressable) item.Click += (_, _) => status.Text = $"Opened {title}";
-        return item;
+        var badge = item.Id switch
+        {
+            "item_1" => new OuroBadge { Text = "Vegan", Tone = OuroTone.Success, Variant = OuroVariant.Soft },
+            "item_2" => new OuroBadge { Text = "12", Tone = OuroTone.Secondary },
+            "item_3" => new OuroBadge { Text = "Low", Tone = OuroTone.Warning, Variant = OuroVariant.Outline },
+            _ => null,
+        };
+        var row = new OuroItem { Title = item.Name, Description = item.Detail, MediaSize = OuroMediaSize.Icon, Media = new FontIcon { Glyph = "\uE719", FontSize = 18 }, Actions = badge };
+        AutomationProperties.SetAutomationId(row, "item." + item.Id);
+        return row;
     }
 
     private static StackPanel Row(double spacing) => new() { Orientation = Orientation.Horizontal, Spacing = spacing };

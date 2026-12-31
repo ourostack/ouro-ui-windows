@@ -76,7 +76,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: dotnet test tests/Ouro.Tests -c Release --logger "console;verbosity=normal"
+      - name: Somebody who installed the package can generate and run their actions as the README says
+        run: tools/newcomer/console.sh
 
   nvda:
     # NVDA, through Guidepup, reading Ouro Shop's tables page, a dialog as it opens, a select and a list's rows, the way ourostack/ouro-ui's screen-reader lane reads the web
@@ -190,7 +195,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if (-not (Test-Path out/app/resources.pri) -and -not (Test-Path out/app/OuroShop.WinUI.pri)) { Write-Host "::error::Ouro Shop's publish has no resources.pri: Ouro controls would draw nothing (EnableMsixTooling)"; exit 1 }
+          if (-not (Test-Path out/app/resources.pri) -and -not (Test-Path out/app/OuroShop.WinUI.pri)) { Write-Host "::error::Ouro Shop's publish has no resources.pri: it would crash when it opens (EnableMsixTooling)"; exit 1 }
           dotnet publish samples/OuroShop/OuroShop.Mcp -c Release -o out/mcp
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet publish tools/catalog -c Release -o out/catalog
@@ -422,6 +427,11 @@ jobs:
           & tools/measure.ps1 -Label "Ouro Shop (MSIX)" -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\OuroShop.exe" -ProcessName OuroShop.WinUI -Out "$env:EV\measure-msix.json"
           node tools/measure-report.mts "$env:EV\measure.md" "$env:EV\measure-app.json" "$env:EV\measure-msix.json"
           Get-Content "$env:EV\measure.md" | Add-Content $env:GITHUB_STEP_SUMMARY
+      - name: Somebody who installed the package can build and use the README's window
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/newcomer/app.ps1 -Work out\newcomer -Evidence $env:EV
+          exit $LASTEXITCODE
       - name: If the app didn't start, what Windows logged
         if: failure()
         run: |
