@@ -26,6 +26,19 @@ internal static class Hands
     [DllImport("user32.dll")] internal static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] internal static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint which);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool GetWindowRect(nint window, out Edges edges);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Edges { public int Left, Top, Right, Bottom; }
+
+    /// <summary>The whole window, title bar and borders too. UI Automation sometimes gives only the page inside them for the same window, and a click on its "title bar" then lands on the page.</summary>
+    public static System.Windows.Rect Frame(nint window)
+    {
+        const uint root = 2;
+        if (!GetWindowRect(GetAncestor(window, root), out var at)) throw new System.ComponentModel.Win32Exception();
+        return new(at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top);
+    }
 
     /// <summary>The process whose window is in front, which is where keys go.</summary>
     public static int InFront()

@@ -76,7 +76,7 @@ internal sealed class Shop : IDisposable
         for (var i = 0; i < 10; i++)
         {
             if (i % 2 == 1) try { Window.SetFocus(); } catch (InvalidOperationException) { }
-            var r = Window.Current.BoundingRectangle;
+            var r = Hands.Frame(handle);
             Hands.Click((int)(r.X + r.Width / 2), (int)r.Y + 14);
             if (Wait.For(() => Hands.InFront() == process.Id ? "" : null, 1000) is not null) return;
         }
@@ -87,7 +87,7 @@ internal sealed class Shop : IDisposable
     /// <summary>A press on the empty edge of the page, outside anything open over it.</summary>
     public void PressOutside()
     {
-        var r = Window.Current.BoundingRectangle;
+        var r = Hands.Frame(handle);
         Hands.Click((int)r.X + 20, (int)r.Y + 140);
     }
 
