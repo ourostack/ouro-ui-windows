@@ -144,7 +144,9 @@ public sealed partial class OuroMessage : Control
             fill = OuroUI.Argb(c.Muted);
             words = p.Text;
         }
-        if (failed)
+        var inFill = OuroUI.FillContext(this) is not null;
+        if (inFill && !own) fill = 0;
+        if (failed && !inFill)
         {
             fill = OuroPaint.Mix(p.Behind, p.Error, 0.16);
             words = OuroPaint.Readable(p.Error, fill, p.Text);
@@ -165,8 +167,10 @@ public sealed partial class OuroMessage : Control
         text.Foreground = OuroUI.Brush(words);
         text.TextAlignment = note ? TextAlignment.Center : TextAlignment.Left;
         bubble.Background = OuroUI.Brush(fill);
-        bubble.BorderBrush = OuroUI.Brush(OuroUI.HighContrast && !own && !note ? p.Edge : 0);
-        bubble.BorderThickness = new Thickness(OuroUI.HighContrast && !own && !note ? 1 : 0);
+        // Under a contrast theme, and in an app-filled row, someone else's bubble is an outline.
+        var outlined = (OuroUI.HighContrast || inFill) && !own && !note;
+        bubble.BorderBrush = OuroUI.Brush(outlined ? p.Edge : 0);
+        bubble.BorderThickness = new Thickness(outlined ? 1 : 0);
         bubble.CornerRadius = new CornerRadius(OuroUI.Theme.Radius);
         bubble.Padding = note ? new Thickness(0) : new Thickness(OuroChatRules.BubblePaddingX, OuroChatRules.BubblePaddingY, OuroChatRules.BubblePaddingX, OuroChatRules.BubblePaddingY);
         bubble.HorizontalAlignment = align;

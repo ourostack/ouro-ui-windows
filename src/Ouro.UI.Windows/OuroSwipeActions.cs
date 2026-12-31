@@ -32,10 +32,13 @@ public sealed partial class OuroSwipeActions : Control
     private readonly Strip before = new(true), after = new(false);
     private readonly Button button = new() { Width = MenuTarget, Height = MenuTarget, Padding = new Thickness(0), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
     private readonly FontIcon icon = new() { Glyph = "\uE712", FontSize = 16, FontFamily = new FontFamily("Segoe Fluent Icons"), IsTextScaleFactorEnabled = false };
+    // The menu button's colours under a pointer and held down, in place of WinUI's own. Its template reads them once, so the brushes stay and their colours change.
+    private readonly SolidColorBrush overFill = new(), downFill = new(), overInk = new();
     private Grid? root;
     private string label = "", actionsLabel = "", leading = "", trailing = "";
     private OuroTone tone = OuroTone.Secondary;
     private UIElement? content;
+    private long painted;
     private bool touched, menuOpen;
 
     // Where the row is, in effective pixels from rest and above 0 toward the end, and which side it is open on or going to: -1 trailing, 1 leading, 0 neither.
@@ -65,6 +68,12 @@ public sealed partial class OuroSwipeActions : Control
         HorizontalAlignment = HorizontalAlignment.Stretch;
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         button.Content = icon;
+        button.Resources["ButtonBackground"] = OuroUI.Brush(0);
+        button.Resources["ButtonBackgroundPointerOver"] = overFill;
+        button.Resources["ButtonBackgroundPressed"] = downFill;
+        foreach (var part in new[] { "ButtonForeground", "ButtonBorderBrush" })
+            foreach (var state in new[] { "PointerOver", "Pressed" })
+                button.Resources[part + state] = overInk;
         button.Flyout = Menu();
         var context = Menu();
         track.ContextFlyout = context;
@@ -190,7 +199,16 @@ public sealed partial class OuroSwipeActions : Control
     public UIElement? Content
     {
         get => content;
-        set { content = value; row.Content = value; Refresh(); }
+        set
+        {
+            if (content is OuroItem old) old.UnregisterPropertyChangedCallback(Control.BackgroundProperty, painted);
+            content = value;
+            // The menu button sits on the row, so its end of the track takes the row's colour, hover and pressed shades included.
+            if (value is OuroItem item) painted = item.RegisterPropertyChangedCallback(Control.BackgroundProperty, (_, _) => Track());
+            row.Content = value;
+            Track();
+            Refresh();
+        }
     }
 
     /// <summary>The name of the actions button.</summary>
@@ -439,6 +457,13 @@ public sealed partial class OuroSwipeActions : Control
         button.IsHitTestVisible = shown;
     }
 
+    private void Track()
+    {
+        var filled = !OuroUI.HighContrast && content is OuroItem { FillColors: not null };
+        track.Background = filled ? ((OuroItem)content!).Background : OuroUI.Brush(0);
+        track.CornerRadius = filled ? ((OuroItem)content!).CornerRadius : default;
+    }
+
     private void Press()
     {
         button.CenterPoint = new Vector3((float)button.ActualWidth / 2, (float)button.ActualHeight / 2, 0);
@@ -467,19 +492,23 @@ public sealed partial class OuroSwipeActions : Control
         var primary = OuroUI.Paint(this, tone, OuroVariant.Solid);
         MinHeight = MenuTarget;
         button.Background = OuroUI.Brush(0);
-        var row = content is OuroItem { Fill: { } fill } && !OuroUI.HighContrast
-            ? new OuroFillContext(OuroPaint.FillColors(fill), false)
-            : content is FrameworkElement element ? OuroUI.FillContext(element) : OuroUI.FillContext(this);
-        var focus = row is { } colors ? OuroPaint.FillFocus(colors.Colors, colors.Reversed) : default;
-        var menuWords = row is not null ? focus.Words : p.Muted;
+        // The menu button belongs to the row: in an app-filled one it is drawn in the words' colour, on no surface.
+        OuroFillContext? inFill = !OuroUI.HighContrast && content is OuroItem { FillColors: { } fill } ? new OuroFillContext(fill, false) : OuroUI.FillContext(this);
+        var (menuWords, menuBehind) = inFill is { } colors ? OuroPaint.FillFocus(colors.Colors, colors.Reversed) : (p.Muted, p.Behind);
         button.Foreground = OuroUI.Brush(menuWords);
         button.BorderBrush = OuroUI.Brush(menuWords);
-        button.BorderThickness = new Thickness(row is not null && button.IsPointerOver ? 2 : 0);
-        OuroUI.FillFocus(button, row);
+        button.BorderThickness = new Thickness(inFill is not null && button.IsPointerOver ? 2 : 0);
+        var hc = OuroUI.HighContrast;
+        var over = hc ? OuroUI.System(UIElementType.Highlight) : inFill is not null ? 0 : OuroUI.Argb(OuroUI.Colors(this).Accent);
+        var overWords = hc ? OuroUI.System(UIElementType.HighlightText) : inFill is not null ? menuWords : p.Text;
+        overFill.Color = ((SolidColorBrush)OuroUI.Brush(over)).Color;
+        downFill.Color = ((SolidColorBrush)OuroUI.Brush(over == 0 || hc ? over : OuroPaint.Mix(over, p.Text, OuroPaint.HoverStep))).Color;
+        overInk.Color = ((SolidColorBrush)OuroUI.Brush(overWords)).Color;
+        OuroUI.FillFocus(button, inFill);
         OuroNames.Set(button, ButtonName);
         var words = FirstText(content);
         OuroUI.Report(this, "", "swipe-actions",
-            ("action", OuroPaint.Hex(primary.Label)), ("actionFill", OuroPaint.Hex(primary.Fill)), ("menu", OuroPaint.Hex(menuWords)), ("behind", OuroPaint.Hex(p.Behind)),
+            ("action", OuroPaint.Hex(primary.Label)), ("actionFill", OuroPaint.Hex(primary.Fill)), ("menu", OuroPaint.Hex(menuWords)), ("behind", OuroPaint.Hex(menuBehind)),
             ("tone", tone), ("actions", OuroListRules.Actions(leading).Count + OuroListRules.Actions(trailing).Count), ("button", ButtonName),
             ("pressScale", OuroUI.PressScale), ("trimmed", (words as TextBlock)?.IsTextTrimmed ?? false), ("textHeight", Math.Round(words?.ActualHeight ?? 0)));
     }

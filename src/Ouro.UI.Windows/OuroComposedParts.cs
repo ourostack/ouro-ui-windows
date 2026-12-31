@@ -81,6 +81,7 @@ internal sealed partial class OuroComposedImage : Grid
 {
     private readonly Border frame = new();
     private readonly double aspect;
+    private bool square;
 
     public OuroComposedImage(string url, string description, double aspect)
     {
@@ -94,15 +95,29 @@ internal sealed partial class OuroComposedImage : Grid
         Children.Add(frame);
         SizeChanged += (_, e) =>
         {
-            if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) Height = e.NewSize.Width / this.aspect;
+            if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) Height = e.NewSize.Width / Aspect;
         };
     }
 
     public string Description { get; }
 
+    /// <summary>Whether it fills an Item's square media, whatever its own aspect.</summary>
+    public bool Square
+    {
+        get => square;
+        set
+        {
+            if (square == value) return;
+            square = value;
+            if (ActualWidth > 0) Height = ActualWidth / Aspect;
+        }
+    }
+
+    private double Aspect => square ? 1 : aspect;
+
     public void Paint()
     {
-        frame.Background = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(UIElementType.Window) : OuroUI.Argb(OuroUI.Colors(this).Muted));
+        frame.Background = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(UIElementType.Window) : OuroUI.FillContext(this) is null ? OuroUI.Argb(OuroUI.Colors(this).Muted) : 0);
         frame.CornerRadius = new CornerRadius(OuroUI.Theme.Radius / 2);
     }
 

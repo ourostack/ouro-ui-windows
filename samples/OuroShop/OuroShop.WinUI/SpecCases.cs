@@ -137,23 +137,28 @@ internal sealed class SpecCases
             Content = Slot("content", "Like"),
             Actions = Slot("actions", "React"),
         });
-        Case("item", "filled-light", new OuroItem
+        var ring = Id(new OuroButton { Label = "\u263A\uFE0E", CornerRadius = new CornerRadius(OuroButton.MinTarget / 2) }, "slot.actions");
+        AutomationProperties.SetName(ring, "React");
+        Case("item", "filled", new OuroItem
         {
-            Title = "Lemon orzo",
-            Description = "25 minutes",
+            Title = "Maya",
+            Description = "6 minutes ago",
             MediaSize = OuroMediaSize.Icon,
-            Media = "🍋",
+            Media = new FontIcon { Glyph = "\uE77B", FontSize = 18 },
             Fill = "#4eac63",
-            Content = new OuroBadge { Text = "Ready", Variant = OuroVariant.Soft },
+            Actions = ring,
         });
-        Case("item", "filled-dark", new OuroItem
+        var quote = new StackPanel
         {
-            Title = "Miso soup",
-            Description = "30 minutes",
-            MediaSize = OuroMediaSize.Icon,
-            Media = "🍜",
+            Spacing = 8,
+            Children = { new OuroBadge { Text = "Lemon orzo" }, Slot("content", "Like") },
+        };
+        Case("item", "filled-with-card", new OuroItem
+        {
+            Title = "Leo",
+            Description = "2 hours ago",
             Fill = "#51554d",
-            Actions = new OuroButton { Label = "Cook", Variant = OuroVariant.Outline },
+            Content = new OuroCard { Title = "Made it twice this week", Density = OuroDensity.Small, Content = quote },
         });
         var acting = new OuroButton { Label = "Cook" };
         acting.Click += (_, _) => Hear("item.actions", "action");

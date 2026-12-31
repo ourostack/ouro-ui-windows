@@ -181,16 +181,21 @@ public sealed partial class OuroButton : Button
         Background = OuroUI.Brush(fill);
         Foreground = OuroUI.Brush(paint.Label);
         label.Foreground = Foreground;
-        var edge = inFill && IsPointerOver ? paint.Label : paint.Edge;
+        // In an app-filled row the pointer shows as an edge in the words' colour, and the padding gives up its room so the button keeps its size.
+        var pointed = inFill && IsPointerOver && IsEnabled && !IsBusy;
+        var edge = pointed ? paint.Label : paint.Edge;
+        var rest = paint.Edge == 0 ? 0 : 1;
+        var thickness = pointed ? 2 : rest;
         BorderBrush = OuroUI.Brush(edge);
-        BorderThickness = new Thickness(inFill && IsPointerOver ? 2 : paint.Edge == 0 ? 0 : 1);
+        BorderThickness = new Thickness(thickness);
         OuroUI.FillFocus(this, row);
-        Padding = Size switch
+        var (x, y) = Size switch
         {
-            OuroSize.Small => new Thickness(12, 6, 12, 6),
-            OuroSize.Large => new Thickness(24, 14, 24, 14),
-            _ => new Thickness(16, 10, 16, 10),
+            OuroSize.Small => (12, 6),
+            OuroSize.Large => (24, 14),
+            _ => (16, 10),
         };
+        Padding = new Thickness(x + rest - thickness, y + rest - thickness, x + rest - thickness, y + rest - thickness);
         MinWidth = MinHeight = MinTarget;
         Opacity = IsEnabled || IsBusy ? 1 : 0.5;
         label.Opacity = IsBusy ? 0 : 1;

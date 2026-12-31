@@ -124,7 +124,7 @@ public static class OuroPaint
             Argb(Toward(basis, end, 16)));
     }
 
-    /// <summary>The colours of a control in an app-filled row; a surface swaps them, while its edge stays in its words.</summary>
+    /// <summary>The colours of a control in an app-filled row; a surface swaps them. At rest a surface has no edge of its own; under a pointer the control draws one in its words' colour.</summary>
     public static OuroPaintResult InFill(OuroFillColors colors, OuroVariant variant, bool reversed = false)
     {
         var fill = reversed ? colors.Words : colors.Fill;
@@ -132,7 +132,7 @@ public static class OuroPaint
         var surface = variant is OuroVariant.Solid or OuroVariant.Soft;
         var background = surface ? words : 0;
         var label = surface ? fill : words;
-        var edge = surface || variant == OuroVariant.Outline ? label : 0;
+        var edge = surface ? background : variant == OuroVariant.Outline ? label : 0;
         return new OuroPaintResult(background, label, edge, background, background);
     }
 

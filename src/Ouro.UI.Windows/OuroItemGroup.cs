@@ -102,6 +102,11 @@ public sealed partial class OuroItemGroup : Control
         return false;
     }
 
+    // A row's Item, itself or in the SwipeActions round it.
+    private static OuroItem? ItemIn(FrameworkElement? row) => row as OuroItem ?? (row as OuroSwipeActions)?.Content as OuroItem;
+
+    private static bool IsFilled(FrameworkElement? row) => !OuroUI.HighContrast && ItemIn(row)?.FillColors is not null;
+
     private void Build()
     {
         if (root is null) return;
@@ -151,7 +156,7 @@ public sealed partial class OuroItemGroup : Control
         heading.Foreground = OuroUI.Brush(p.Text);
         heading.Visibility = label.Length > 0 && !showsEmpty ? Visibility.Visible : Visibility.Collapsed;
         // Lined up with the words of rows that have room at their sides.
-        var inset = variant != OuroItemGroupVariant.Outline && items.Any(i => i is OuroItem { IsPressable: true }) ? OuroItem.PressableInset : 0;
+        var inset = variant == OuroItemGroupVariant.Outline ? 0 : items.Any(IsFilled) ? OuroItem.Gap : items.Any(i => ItemIn(i) is { IsPressable: true }) ? OuroItem.PressableInset : 0;
         heading.Margin = new Thickness(inset, 0, inset, 8);
         message.Text = empty;
         message.Foreground = OuroUI.Brush(p.Muted);
@@ -164,9 +169,8 @@ public sealed partial class OuroItemGroup : Control
         foreach (var row in wrapped)
         {
             row.BorderBrush = OuroUI.Brush(p.Line);
-            var filled = !OuroUI.HighContrast && row.Item is OuroItem { Fill: not null };
-            var adjacentFilled = row.Index > 0 && !OuroUI.HighContrast && items[row.Index - 1] is OuroItem { Fill: not null };
-            row.BorderThickness = new Thickness(0, OuroListRules.LineAbove(variant, row.Index, filled, adjacentFilled) ? DividerWidth : 0, 0, 0);
+            var line = OuroListRules.LineAbove(variant, row.Index, IsFilled(row.Item), row.Index > 0 && IsFilled(items[row.Index - 1]));
+            row.BorderThickness = new Thickness(0, line ? DividerWidth : 0, 0, 0);
         }
         var words = showsEmpty ? message : heading;
         OuroUI.Report(this, "", "item-group",
@@ -187,8 +191,8 @@ internal sealed partial class OuroItemGroupRow : Grid
 
     public bool Ordered { get; set; }
 
-    /// <summary>The row's words: an <see cref="OuroItem"/>'s title, else the name the app gave the element.</summary>
-    public string Words => Item is OuroItem i ? i.Title : Item is null ? "" : AutomationProperties.GetName(Item);
+    /// <summary>The row's words: the name the app gave the element, else an <see cref="OuroItem"/>'s title.</summary>
+    public string Words => Item is null ? "" : AutomationProperties.GetName(Item) is { Length: > 0 } name ? name : Item is OuroItem i ? i.Title : "";
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroItemGroupRowAutomationPeer(this);
 }

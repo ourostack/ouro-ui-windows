@@ -37,7 +37,13 @@ public sealed partial class OuroCard : ContentControl
     public static readonly DependencyProperty DescriptionProperty = Register(nameof(Description), typeof(string), "");
     public static readonly DependencyProperty ActionProperty = Register(nameof(Action), typeof(object), null);
     public static readonly DependencyProperty FooterProperty = Register(nameof(Footer), typeof(object), null);
-    public static readonly DependencyProperty VariantProperty = Register(nameof(Variant), typeof(OuroFrame), OuroFrame.Outline);
+    public static readonly DependencyProperty VariantProperty = DependencyProperty.Register(nameof(Variant), typeof(OuroFrame), typeof(OuroCard), new PropertyMetadata(OuroFrame.Outline, (d, _) =>
+    {
+        var card = (OuroCard)d;
+        card.Refresh();
+        // What is in it sits on another surface now.
+        if (card.IsLoaded) OuroUI.NotifyChanged();
+    }));
     public static readonly DependencyProperty DensityProperty = Register(nameof(Density), typeof(OuroDensity), OuroDensity.Medium);
 
     public OuroCard()

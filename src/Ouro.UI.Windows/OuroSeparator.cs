@@ -60,7 +60,7 @@ public sealed partial class OuroSeparator : Control
     private void Refresh()
     {
         var p = OuroUI.SurfacePaint(this);
-        var toned = Tone != OuroTone.Secondary && !OuroUI.HighContrast;
+        var toned = Tone != OuroTone.Secondary && !OuroUI.HighContrast && OuroUI.FillContext(this) is null;
         var tone = OuroUI.Source(this, Tone).Tone;
         var line = toned ? tone : p.Line;
         var ink = toned ? OuroPaint.Readable(tone, p.Behind, p.Text) : p.Muted;

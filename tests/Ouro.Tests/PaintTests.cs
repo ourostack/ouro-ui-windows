@@ -140,7 +140,7 @@ public class PaintTests
         var solid = OuroPaint.InFill(colors, OuroVariant.Solid);
         Assert.Equal(0xFF000000u, solid.Fill);
         Assert.Equal(0xFF4EAC63u, solid.Label);
-        Assert.Equal(0xFF4EAC63u, solid.Edge);
+        Assert.Equal(solid.Fill, solid.Edge);
         var outline = OuroPaint.InFill(colors, OuroVariant.Outline);
         Assert.Equal(0u, outline.Fill);
         Assert.Equal(0xFF000000u, outline.Label);
@@ -148,7 +148,7 @@ public class PaintTests
         var nested = OuroPaint.InFill(colors, OuroVariant.Solid, reversed: true);
         Assert.Equal(0xFF4EAC63u, nested.Fill);
         Assert.Equal(0xFF000000u, nested.Label);
-        Assert.Equal(0xFF000000u, nested.Edge);
+        Assert.Equal(nested.Fill, nested.Edge);
         var surface = OuroPaint.SurfaceInFill(colors);
         Assert.Equal(0xFF4EAC63u, surface.Behind);
         Assert.Equal(0xFF000000u, surface.Text);

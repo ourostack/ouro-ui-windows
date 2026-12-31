@@ -116,6 +116,7 @@ public sealed partial class OuroReactionBar : Control
         var c = OuroUI.Colors(this);
         var primary = OuroUI.Argb(c.Primary);
         uint fill, words, ownFill, ownWords, edge;
+        var inFill = OuroUI.FillContext(this);
         if (OuroUI.HighContrast)
         {
             fill = p.Behind;
@@ -123,6 +124,14 @@ public sealed partial class OuroReactionBar : Control
             edge = p.Text;
             ownFill = p.Checked;
             ownWords = p.Tick;
+        }
+        else if (inFill is not null)
+        {
+            // An app-filled row's two colours: the person's own pill swaps them, and the others are outlines.
+            var outline = OuroUI.Paint(this, OuroTone.Secondary, OuroVariant.Outline);
+            var solid = OuroUI.Paint(this, OuroTone.Primary, OuroVariant.Solid);
+            (fill, words, edge) = (p.Behind, outline.Label, outline.Edge);
+            (ownFill, ownWords) = (solid.Fill, solid.Label);
         }
         else
         {
@@ -132,7 +141,7 @@ public sealed partial class OuroReactionBar : Control
             ownWords = OuroNav.CurrentWords(primary, ownFill, p.Text);
             edge = primary;
         }
-        if (!IsEnabled && !OuroUI.HighContrast)
+        if (!IsEnabled && !OuroUI.HighContrast && inFill is null)
         {
             words = OuroPaint.Readable(OuroPaint.Mix(fill, words, 0.75), fill, words);
             ownWords = OuroPaint.Readable(OuroPaint.Mix(ownFill, ownWords, 0.75), ownFill, ownWords);
@@ -143,7 +152,7 @@ public sealed partial class OuroReactionBar : Control
         {
             pill.IsEnabled = IsEnabled;
             var own = pill.Reaction?.Mine == true;
-            pill.Apply(own ? ownFill : fill, own ? ownWords : words, own || OuroUI.HighContrast ? edge : 0);
+            pill.Apply(own ? ownFill : inFill is null ? fill : 0, own ? ownWords : words, own || inFill is not null || OuroUI.HighContrast ? edge : 0, inFill);
             trimmed |= pill.Trimmed;
             textHeight = Math.Max(textHeight, pill.TextHeight);
         }
@@ -160,6 +169,7 @@ public sealed partial class OuroReactionPill : ToggleButton
     private readonly TextBlock emoji = new() { IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
     private readonly TextBlock count = new() { IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
     private uint fill, words, edge;
+    private OuroFillContext? row;
     private OuroReaction? reaction;
     private string? moreName;
 
@@ -214,9 +224,10 @@ public sealed partial class OuroReactionPill : ToggleButton
 
     internal double TextHeight => Math.Max(emoji.ActualHeight, count.ActualHeight);
 
-    /// <summary>The bar's paint: the fill, the words and the edge (0 for none). Hover and press move the fill toward the words.</summary>
-    internal void Apply(uint fillColour, uint wordsColour, uint edgeColour)
+    /// <summary>The bar's paint: the fill, the words and the edge (0 for none). Hover and press move the fill toward the words, except in an app-filled row, where a pointer draws a 2 epx edge.</summary>
+    internal void Apply(uint fillColour, uint wordsColour, uint edgeColour, OuroFillContext? inFill)
     {
+        row = inFill;
         fill = fillColour;
         words = wordsColour;
         edge = edgeColour;
@@ -232,13 +243,21 @@ public sealed partial class OuroReactionPill : ToggleButton
 
     private void Redraw()
     {
-        var shown = !IsEnabled ? fill : IsPressed ? OuroPaint.Mix(fill, words, 0.16) : IsPointerOver ? OuroPaint.Mix(fill, words, 0.08) : fill;
+        var shown = !IsEnabled || row is not null ? fill : IsPressed ? OuroPaint.Mix(fill, words, 0.16) : IsPointerOver ? OuroPaint.Mix(fill, words, 0.08) : fill;
         Background = OuroUI.Brush(shown);
         Foreground = OuroUI.Brush(words);
         emoji.Foreground = OuroUI.Brush(words);
         count.Foreground = OuroUI.Brush(words);
-        BorderBrush = OuroUI.Brush(edge);
-        BorderThickness = new Thickness(edge == 0 ? 0 : 1);
+        var pointed = row is not null && IsEnabled && IsPointerOver;
+        var rest = edge == 0 ? 0 : 1;
+        var thickness = pointed ? 2 : rest;
+        BorderBrush = OuroUI.Brush(pointed ? words : edge);
+        BorderThickness = new Thickness(thickness);
+        Padding = new Thickness(8 + rest - thickness, 0, 8 + rest - thickness, 0);
+        Opacity = row is not null && !IsEnabled ? 0.5 : 1;
+        OuroUI.FillFocus(this, row);
+        // The pill is drawn 8 inside its target at the top and bottom, and the ring goes round what is drawn.
+        if (row is not null) FocusVisualMargin = new Thickness(-4, 4, -4, 4);
         CornerRadius = new CornerRadius(OuroChatRules.PillHeight / 2);
     }
 }

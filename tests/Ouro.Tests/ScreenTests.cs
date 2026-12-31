@@ -19,6 +19,7 @@ public class ScreenTests
 
     internal const string CasesFile = "vendor/core/screens.cases.json";
     internal const string ButtonFile = "vendor/core/components/button.spec.json";
+    private const string ItemFile = "vendor/core/components/item.spec.json";
 
     // Core's deepest case nests past what OuroJson.Read takes, so that its check can say where.
     private static readonly JsonObject Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), CasesFile)), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
@@ -222,6 +223,124 @@ public class ScreenTests
         slot["App.Row"]!["slots"] = new JsonArray("fill");
         slot["App.Row"]!["colors"] = new JsonArray("fill");
         Assert.Contains("colors lists string props that are neither namedBy nor a slot.", string.Join(" ", OuroScreenRules.PartProblems(slot)));
+    }
+
+    // Screen.Item is item.spec.json's (vendored at a later release than the screens' cases, which name parts this kit can't draw
+    // yet), plus what a screen adds: pressable, its slots and its children.
+    [Fact]
+    public void Screen_Item_has_its_component_specs_props()
+    {
+        var part = OuroScreenRules.Components["Screen.Item"];
+        var spec = Read(ItemFile)["properties"]!.AsArray().Select(p => (
+            p!["name"]!.GetValue<string>(), p["type"]!.GetValue<string>(), p["required"]?.GetValue<bool>() ?? false,
+            string.Join(",", p["values"]?.AsArray().Select(v => v!.GetValue<string>()) ?? Enumerable.Empty<string>()), p["default"]?.GetValue<string>() ?? ""));
+        string[] added = ["pressable", "media", "actions", "children"];
+        Assert.Equal(spec, part.Spec.Props.Where(p => !added.Contains(p.Key)).Select(p => (
+            p.Key, p.Value.Kind == OuroPropKind.Enum ? "enum" : "string", p.Value.Required, string.Join(",", p.Value.Values ?? Array.Empty<string>()), p.Value.Default?.ToString() ?? "")));
+        Assert.Equal(added, part.Spec.Props.Keys.Where(added.Contains));
+        Assert.Equal("press", Assert.Single(part.Events.Keys));
+    }
+
+    private static JsonObject Row(string props = "{}", string more = "")
+    {
+        var row = JsonNode.Parse($$"""
+            { "id": "maya", "component": "Screen.Item", "props": { "title": "Maya" }, "children": [
+              { "id": "face", "component": "Text", "props": { "text": "M" }, "children": [] },
+              { "id": "badge", "component": "Badge", "props": { "text": "New" }, "children": [] },
+              { "id": "react", "component": "Screen.Button", "props": { "label": "React" }, "children": [] }{{more}}
+            ] }
+            """)!.AsObject();
+        foreach (var (key, value) in JsonNode.Parse(props)!.AsObject()) row["props"]![key] = value?.DeepClone();
+        return row;
+    }
+
+    // Core v1.18.14's cases for Screen.Item, in its words.
+    [Theory]
+    [InlineData("{}", "")]
+    [InlineData("""{ "media": "face", "mediaSize": "icon", "actions": ["react"], "pressable": true }""", "")]
+    [InlineData("""{ "fill": "#4eac63" }""", "")]
+    [InlineData("""{ "fill": "#4EAC63" }""", "")]
+    [InlineData("""{ "media": "photo", "actions": ["react", "share"] }""",
+        """/props/media media names "photo", which isn't one of its children. Fix: put it in children, or leave it out here.|/props/actions actions names "share", which isn't one of its children. Fix: put it in children, or leave it out here.""")]
+    [InlineData("""{ "media": "face", "actions": ["face"] }""", """/props/actions actions names "face", which already has a place. Fix: name each child once.""")]
+    [InlineData("""{ "media": "react" }""", """/props/media media only shows things, and "react" is something a person uses. Fix: put it in another place.""")]
+    [InlineData("""{ "media": "box" }""", """/props/media media only shows things, and "like" is something a person uses. Fix: put it in another place.""")]
+    [InlineData("""{ "fill": "green" }""", """/props/fill fill is "green", which isn't a colour. Fix: # and six hex digits, such as #4eac63.""")]
+    [InlineData("""{ "fill": "#4eac6380" }""", """/props/fill fill is "#4eac6380", which isn't a colour. Fix: # and six hex digits, such as #4eac63.""")]
+    [InlineData("""{ "fill": "#4ea" }""", """/props/fill fill is "#4ea", which isn't a colour. Fix: # and six hex digits, such as #4eac63.""")]
+    [InlineData("""{ "fill": "#4eac63\n" }""", """/props/fill fill is "#4eac63\n", which isn't a colour. Fix: # and six hex digits, such as #4eac63.""")]
+    public void A_rows_media_actions_and_fill_are_checked_in_its_tree(string props, string says)
+    {
+        var tree = Row(props, """, { "id": "box", "component": "Stack", "props": {}, "children": [{ "id": "like", "component": "Screen.Button", "props": { "label": "Like" }, "children": [] }] }""");
+        Assert.Equal(says, string.Join("|", Said(OuroScreenRules.TreeProblems(OuroScreenRules.Catalog(), tree))));
+    }
+
+    [Fact]
+    public void Only_a_pressable_row_takes_a_press_and_a_button_in_a_static_one_still_does()
+    {
+        var catalog = OuroScreenRules.Catalog();
+        string[] Press(JsonObject tree, string id) => Said(OuroScreenRules.EventProblems(catalog, tree, new OuroScreenEvent(id, "press").ToJson(), tree));
+        Assert.Empty(Press(Row("""{ "pressable": true }"""), "maya"));
+        Assert.Equal(["/id \"maya\" isn't pressable."], Press(Row(), "maya"));
+        Assert.Equal(["/id \"maya\" isn't pressable."], Press(Row("""{ "pressable": false }"""), "maya"));
+        Assert.Empty(Press(Row("""{ "actions": ["react"] }"""), "react"));
+    }
+
+    // An app's own part with every place a child can go.
+    private static JsonObject Deck(string change = "{}")
+    {
+        var deck = JsonNode.Parse("""
+            { "description": "A card with places.", "namedBy": "title", "slots": ["cover", "buttons"], "showsOnly": ["cover"], "buttonsOnly": ["buttons"],
+              "oneContent": true, "contentOnly": "Screen.Item", "alsoSpoken": ["hint"],
+              "props": {
+                "title": { "description": "Its name.", "type": { "kind": "string" } },
+                "hint": { "description": "Spoken too.", "type": { "kind": "string" } },
+                "cover": { "description": "Its picture.", "type": { "kind": "string" } },
+                "buttons": { "description": "Its buttons.", "type": { "kind": "strings" } },
+                "children": { "description": "What it holds.", "type": { "kind": "children" } } } }
+            """)!.AsObject();
+        foreach (var (key, value) in JsonNode.Parse(change)!.AsObject()) deck[key] = value?.DeepClone();
+        return new JsonObject { ["App.Deck"] = deck };
+    }
+
+    [Theory]
+    [InlineData("""{ "slots": ["title", "title"] }""", "slots lists its string and strings props")]
+    [InlineData("""{ "slots": ["cover", "title"] }""", "title can't be both a slot and namedBy")]
+    [InlineData("""{ "showsOnly": ["hint"] }""", "showsOnly lists some of its slots.")]
+    [InlineData("""{ "buttonsOnly": "buttons" }""", "buttonsOnly lists some of its slots.")]
+    [InlineData("""{ "buttonsOnly": ["cover"] }""", "a slot is in showsOnly or buttonsOnly, not both.")]
+    [InlineData("""{ "oneContent": "yes" }""", "oneContent is true or false.")]
+    [InlineData("""{ "contentOnly": "Text" }""", "contentOnly is the name of a screen part")]
+    [InlineData("""{ "alsoSpoken": ["title"] }""", "alsoSpoken lists string props that are neither namedBy nor a slot.")]
+    [InlineData("""{ "colors": ["cover"] }""", "colors lists string props that are neither namedBy nor a slot.")]
+    public void An_apps_own_places_are_refused_when_wrong(string change, string says)
+    {
+        Assert.Empty(OuroScreenRules.PartProblems(Deck()));
+        Assert.Contains(says, string.Join(" ", OuroScreenRules.PartProblems(Deck(change))));
+    }
+
+    [Fact]
+    public void One_content_needs_slots()
+    {
+        var bare = Deck();
+        foreach (var key in new[] { "slots", "showsOnly", "buttonsOnly" }) bare["App.Deck"]!.AsObject().Remove(key);
+        Assert.Contains("oneContent is for a part with slots.", string.Join(" ", OuroScreenRules.PartProblems(bare)));
+    }
+
+    [Fact]
+    public void An_apps_own_places_are_checked_in_its_tree()
+    {
+        var catalog = OuroScreenRules.Catalog(Deck());
+        const string Face = """{ "id": "face", "component": "Text", "props": { "text": "M" }, "children": [] }""";
+        const string Go = """{ "id": "go", "component": "Screen.Button", "props": { "label": "Go" }, "children": [] }""";
+        const string Maya = """{ "id": "maya", "component": "Screen.Item", "props": { "title": "Maya" }, "children": [] }""";
+        string[] Problems(string props, params string[] children) => Said(OuroScreenRules.TreeProblems(catalog, JsonNode.Parse(
+            $$"""{ "id": "deck", "component": "App.Deck", "props": {{props}}, "children": [{{string.Join(",", children)}}] }""")));
+        Assert.Empty(Problems("""{ "title": "Deck", "hint": "Tonight", "cover": "face", "buttons": ["go"] }""", Face, Go, Maya));
+        Assert.Contains(Problems("""{ "title": "Deck", "buttons": ["face"] }""", Face, Maya), p => p.Contains("buttons holds only buttons, and \"face\" isn't a Screen.Button.", StringComparison.Ordinal));
+        Assert.Contains(Problems("""{ "title": "Deck", "cover": "face" }""", Face), p => p.StartsWith("/children App.Deck holds one child besides those cover and buttons name, and this has 0.", StringComparison.Ordinal));
+        Assert.Contains(Problems("""{ "title": "Deck" }""", Face), p => p.StartsWith("/children/0 App.Deck is made of Screen.Item, and \"face\" isn't one. Fix: make it one, or name it in cover or buttons.", StringComparison.Ordinal));
+        Assert.Contains(Problems("""{ "title": "Deck", "hint": " " }""", Maya), p => p.StartsWith("/props/hint hint ", StringComparison.Ordinal));
     }
 
     [Fact]

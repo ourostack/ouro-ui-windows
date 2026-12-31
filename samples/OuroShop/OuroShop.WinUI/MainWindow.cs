@@ -399,13 +399,18 @@ public sealed class MainWindow : Window
             return e;
         }
         OuroItem Row(string title) => new() { Title = title };
+        OuroItem Filled(string title, string fill) => new() { Title = title, Description = "6 minutes ago", Fill = fill, Actions = new OuroBadge { Text = "New" } };
         var groups = Column(24,
             Id(new OuroItemGroup { Label = "Recipes", Items = new FrameworkElement[] { Row("Braised short ribs"), Row("Lemon orzo"), Row("Miso soup") } }, "gallery.item-group.divided-three-rows"),
             Id(new OuroItemGroup { Label = "Recipes", Empty = "No recipes yet" }, "gallery.item-group.empty-message"));
         TextBlock Words() => new() { Text = "Lunch plans", TextWrapping = TextWrapping.Wrap, IsTextScaleFactorEnabled = true };
         var swipes = Column(24,
             Id(new OuroSwipeActions { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Content = Words() }, "gallery.swipe-actions.trailing-delete"),
-            Id(new OuroSwipeActions { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Words() }, "gallery.swipe-actions.named-actions-button"));
+            Id(new OuroSwipeActions { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Words() }, "gallery.swipe-actions.named-actions-button"),
+            Id(new OuroSwipeActions { Label = "Maya", Trailing = "Mute", Content = Filled("Maya", "#4eac63") }, "gallery.swipe-actions.filled-row"));
+        var filled = Column(24,
+            Id(new OuroItemGroup { Label = "Friends", Items = new FrameworkElement[] { Row("Leo"), Filled("Maya", "#4eac63"), Row("Sam") } }, "gallery.item-group.filled-row"),
+            Id(new OuroItemGroup { Label = "Close friends", Variant = OuroItemGroupVariant.Outline, Items = new FrameworkElement[] { Filled("Maya", "#4eac63"), Filled("Leo", "#51554d") } }, "gallery.item-group.filled-outline"));
         OuroReorderableRow Step(string name) => new(name, name, new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap, IsTextScaleFactorEnabled = true });
         var orders = Column(24,
             Id(new OuroReorderable { Label = "Playlist", Rows = new[] { Step("Intro"), Step("Verse"), Step("Chorus") } }, "gallery.reorderable.three-rows"),
@@ -421,7 +426,7 @@ public sealed class MainWindow : Window
         var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition(), new ColumnDefinition() } };
         Grid.SetColumn(orders, 1);
         Grid.SetColumn(chats, 2);
-        both.Children.Add(Column(24, groups, swipes));
+        both.Children.Add(Column(24, groups, swipes, filled));
         both.Children.Add(orders);
         both.Children.Add(chats);
         return Id(new OuroCard { Title = "Lists", Description = "ItemGroup, SwipeActions, Reorderable, ConversationList", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = both }, "card.lists");
@@ -708,7 +713,7 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen.Buttons (a preview) and drawn by
+    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen.Buttons and Screen.Items (a preview) and drawn by
     /// OuroScreen, which tools/screen.ps1 presses by touch, by key and through UI Automation. The app takes a second to
     /// answer each press, as a send over the network can, so a second tap on Send, or a tap on "Delete 3 photos" once it
     /// says 5, lands before the answer and is refused. Under it, an agent's card that holds a Screen.Button, which
@@ -726,7 +731,18 @@ public sealed class MainWindow : Window
             Node("actions", "Stack", new JsonObject { ["direction"] = "horizontal", ["gap"] = "small" },
                 Node("send", "Screen.Button", new JsonObject { ["label"] = sent ? "Sent" : $"Send {count} photos", ["disabled"] = sent || count == 0 }),
                 Node("all", "Screen.Button", new JsonObject { ["label"] = "Select all", ["tone"] = "secondary", ["variant"] = "outline" }),
-                Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })));
+                Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })),
+            // A row that opens, filled with the app's own colour: a press on what is in it is not a press on the row.
+            Node("maya", "Screen.Item", new JsonObject { ["title"] = "Maya", ["description"] = "6 minutes ago", ["mediaSize"] = "icon", ["fill"] = "#4eac63", ["pressable"] = true, ["media"] = "face", ["actions"] = new JsonArray("react") },
+                Node("face", "Text", new JsonObject { ["text"] = "M" }),
+                Node("words", "Text", new JsonObject { ["text"] = "The beach on Tuesday" }),
+                Node("like", "Screen.Button", new JsonObject { ["label"] = "Like", ["variant"] = "outline" }),
+                Node("react", "Screen.Button", new JsonObject { ["label"] = "React" })),
+            Node("leo", "Screen.Item", new JsonObject { ["title"] = "Leo", ["description"] = "2 hours ago", ["fill"] = "#51554d" },
+                Node("quote", "Card", new JsonObject(),
+                    Node("album", "Badge", new JsonObject { ["text"] = "Album" }),
+                    Node("caption", "Text", new JsonObject { ["text"] = "Sunset, last night", ["tone"] = "muted" }),
+                    Node("open", "Screen.Button", new JsonObject { ["label"] = "Open", ["variant"] = "outline" }))));
         var catalog = OuroScreenRules.Catalog();
         var said = new TextBlock { Text = "Nothing pressed yet.", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(said, "gallery.screen.said");
