@@ -365,6 +365,11 @@
       "from": "standard/hx/composed/updates/replace-and-set.json",
       "source": "tag",
       "sha256": "0c758e712c39cb61c53f9b91195ce0a718ed06a074194025274c9b1a262208fd"
+    },
+    "vendor/core/ideas.cases.json": {
+      "from": "dist/hx/ideas.cases.json",
+      "coreTag": "v1.18.28",
+      "sha256": "8588c2302808361ceb75d11ed11e0913eb767a67f56aac0fe921fc3bc0c4bdb2"
     }
   }
 }

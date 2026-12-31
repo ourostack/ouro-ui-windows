@@ -313,6 +313,12 @@ jobs:
         run: |
           & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: The optional idea board, by keyboard and through the app's agent interface
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/ideas.ps1 -Command $env:APP -Out "$env:EV\ideas.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          '```json' + "`n" + (Get-Content "$env:EV\ideas.json" -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
