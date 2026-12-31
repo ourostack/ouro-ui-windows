@@ -187,7 +187,9 @@ public sealed partial class OuroSheet : OuroPanel
         if (Followed(e) is not { } finger) return;
         var point = e.GetCurrentPoint(this).Position;
         var extent = dragSide is OuroSheetSide.Top or OuroSheetSide.Bottom ? ActualHeight : ActualWidth;
-        var dismiss = finger == fingers[0] && dragging && Side == dragSide && OuroPanelRules.SheetDragDismisses(dragSide, point.X - finger.Landed.X, point.Y - finger.Landed.Y, extent);
+        // What lifting does agrees with what the sheet shows, so a sheet that was put back stays.
+        var pulledOut = OuroPanelRules.SheetShowsPulledOut(OuroPanelRules.SheetDragDistance(dragSide, point.X - finger.Start.X, point.Y - finger.Start.Y), extent);
+        var dismiss = finger == fingers[0] && dragging && pulledOut && Side == dragSide && OuroPanelRules.SheetDragDismisses(dragSide, point.X - finger.Landed.X, point.Y - finger.Landed.Y, extent);
         Forget(finger);
         if (dismiss) Close(OuroCloseReason.Drag);
     }

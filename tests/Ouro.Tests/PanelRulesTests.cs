@@ -76,6 +76,9 @@ public class PanelRulesTests
     {
         Assert.False(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 24, 100));
         Assert.True(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 25, 100));
+        Assert.False(OuroPanelRules.SheetShowsPulledOut(39, 400));
+        Assert.True(OuroPanelRules.SheetShowsPulledOut(40, 400));
+        Assert.True(OuroPanelRules.SheetShowsPulledOut(13, 100));
         Assert.False(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 100, 0));
     }
 
