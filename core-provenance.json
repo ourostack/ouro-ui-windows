@@ -205,6 +205,10 @@
       "coreTag": "v1.18.8",
       "sha256": "42d29a330df1ef8a86fd1f202a6f2a975c571fee0b9143aa9234348a0dc1738c"
     },
+    "vendor/core/screens-page.cases.json": {
+      "from": "dist/hx/screens.cases.json",
+      "sha256": "dbadc753f0c50b84dfe1c1fccb9bac11c4a3d0bacda7fb3227b317dcca3fb033"
+    },
     "vendor/core/ouro-a2ui.mts": {
       "from": "dist/a2ui/ouro-a2ui.mts",
       "sha256": "75c34365abfe8f5dde3a23673a337abbf451f62dd71ebab9cbd8172d5dfb0e92"
