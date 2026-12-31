@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Ouro.Actions;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.ViewManagement;
@@ -59,7 +60,13 @@ public sealed partial class OuroItem : Control
     }));
     public static readonly DependencyProperty VariantProperty = Register(nameof(Variant), typeof(OuroFrame), OuroFrame.Plain);
     public static readonly DependencyProperty DensityProperty = Register(nameof(Density), typeof(OuroDensity), OuroDensity.Medium);
-    public static readonly DependencyProperty MediaSizeProperty = DependencyProperty.Register(nameof(MediaSize), typeof(OuroMediaSize), typeof(OuroItem), new PropertyMetadata(OuroMediaSize.Small, (d, _) => ((OuroItem)d).Repaint()));
+    public static readonly DependencyProperty MediaSizeProperty = DependencyProperty.Register(nameof(MediaSize), typeof(OuroMediaSize), typeof(OuroItem), new PropertyMetadata(OuroMediaSize.Small, (d, _) =>
+    {
+        var item = (OuroItem)d;
+        item.Repaint();
+        // A tile's symbol leaves what UI Automation reads, and a picture comes back.
+        FrameworkElementAutomationPeer.FromElement(item)?.InvalidatePeer();
+    }));
 
     public OuroItem()
     {
@@ -169,7 +176,7 @@ public sealed partial class OuroItem : Control
     {
         base.OnPointerPressed(e);
         // A control in the row that took the press keeps it.
-        if (!IsPressable || e.Handled || StopsRowPress(e.OriginalSource as DependencyObject)) return;
+        if (!IsPressable || e.Handled || StopsRowPress(e)) return;
         down = true;
         CapturePointer(e.Pointer);
         Refresh();
@@ -198,6 +205,14 @@ public sealed partial class OuroItem : Control
             return;
         }
         base.OnKeyDown(e);
+    }
+
+    internal bool HidesFromUIA(DependencyObject part)
+    {
+        if (MediaSize != OuroMediaSize.Icon) return false;
+        for (DependencyObject? p = part; p is not null && p != this; p = VisualTreeHelper.GetParent(p))
+            if (p == tile) return true;
+        return false;
     }
 
     private void Refresh()
@@ -286,9 +301,11 @@ public sealed partial class OuroItem : Control
             ("trimmed", (title?.IsTextTrimmed ?? false) || (description?.IsTextTrimmed ?? false)), ("textHeight", Math.Round(title?.ActualHeight ?? 0)));
     }
 
-    private bool StopsRowPress(DependencyObject? source)
+    private bool StopsRowPress(PointerRoutedEventArgs e)
     {
-        for (var current = source; current is not null && current != this; current = VisualTreeHelper.GetParent(current))
+        // WinUI hands a disabled control's press to what is behind it, so its place is asked too.
+        if (VisualTreeHelper.FindElementsInHostCoordinates(e.GetCurrentPoint(null).Position, this, true).Any(under => under is Control { IsTabStop: true, IsEnabled: false })) return true;
+        for (var current = e.OriginalSource as DependencyObject; current is not null && current != this; current = VisualTreeHelper.GetParent(current))
             if (current is Control { IsTabStop: true }) return true;
         return false;
     }
@@ -384,6 +401,10 @@ public sealed partial class OuroItemAutomationPeer(OuroItem owner) : FrameworkEl
     protected override string GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : owner.Title;
 
     protected override bool IsKeyboardFocusableCore() => owner.IsPressable;
+
+    // An icon tile is decoration, whatever is in it: an emoji, a glyph or a part of a screen.
+    protected override IList<AutomationPeer> GetChildrenCore() =>
+        base.GetChildrenCore() is { } parts ? [.. parts.Where(p => p is not FrameworkElementAutomationPeer { Owner: { } e } || !owner.HidesFromUIA(e))] : [];
 
     protected override object GetPatternCore(PatternInterface patternInterface) =>
         patternInterface == PatternInterface.Invoke && owner.IsPressable ? this : base.GetPatternCore(patternInterface);

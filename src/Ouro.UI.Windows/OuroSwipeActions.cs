@@ -208,6 +208,8 @@ public sealed partial class OuroSwipeActions : Control
             row.Content = value;
             Track();
             Refresh();
+            // A group draws its lines and its heading by what its rows hold.
+            if (IsLoaded) OuroUI.NotifyChanged();
         }
     }
 

@@ -112,6 +112,16 @@ public static class OuroUI
         control.FocusVisualMargin = new Thickness(-4);
     }
 
+    /// <summary>A control's ring and pointer edge in an app-filled row: the edge is <paramref name="pointed"/>, laid over it by its template.</summary>
+    internal static void InFill(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase control, Border? pointed)
+    {
+        var row = FillContext(control);
+        FillFocus(control, row);
+        if (pointed is null) return;
+        pointed.Visibility = row is not null && control.IsEnabled && control.IsPointerOver ? Visibility.Visible : Visibility.Collapsed;
+        if (row is { } on) pointed.BorderBrush = Brush(OuroPaint.FillFocus(on.Colors, on.Reversed).Words);
+    }
+
     /// <summary>A tone's colours, and the surface they sit on, for the element's mode.</summary>
     public static OuroToneSource Source(FrameworkElement e, OuroTone tone)
     {

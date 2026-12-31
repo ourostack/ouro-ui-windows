@@ -77,6 +77,7 @@ public sealed partial class OuroSwitch : ToggleButton
         MinHeight = MinRowHeight;
         MinWidth = MinRowHeight;
         Opacity = IsEnabled ? 1 : 0.5;
+        OuroUI.InFill(this, GetTemplateChild("Pointed") as Border);
         var stretched = IsPressed && OuroUI.AnimationsEnabled;
         var thumbWidth = Thumb + (stretched ? ThumbStretch : 0);
         if (track is not null)

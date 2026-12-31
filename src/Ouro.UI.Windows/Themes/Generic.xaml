@@ -234,10 +234,11 @@
     <Style x:Key="OuroTextFieldAdornment" TargetType="Button">
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid Background="Transparent">
+                    <Grid Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" />
                     </Grid>
                 </ControlTemplate>
@@ -313,6 +314,7 @@
                             <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                         </StackPanel>
+                        <Border x:Name="Pointed" Grid.ColumnSpan="2" BorderThickness="2" CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -373,6 +375,7 @@
                             <TextBlock x:Name="LabelText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                         </StackPanel>
+                        <Border x:Name="Pointed" Grid.ColumnSpan="2" BorderThickness="2" CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -635,6 +638,7 @@
                     <Grid x:Name="Root" Background="{TemplateBinding Background}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <Rectangle x:Name="Bar" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                        <Border x:Name="Pointed" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -659,6 +663,7 @@
                 <ControlTemplate TargetType="local:OuroListButton">
                     <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <Border x:Name="Pointed" BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -685,6 +690,7 @@
                 <ControlTemplate TargetType="local:OuroTableHeaderButton">
                     <Grid x:Name="Root" Background="{TemplateBinding Background}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center" />
+                        <Border x:Name="Pointed" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -699,6 +705,7 @@
                 <ControlTemplate TargetType="local:OuroTableLinkRow">
                     <Grid x:Name="Root" Background="{TemplateBinding Background}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center" />
+                        <Border x:Name="Pointed" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

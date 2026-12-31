@@ -30,6 +30,7 @@ public sealed partial class OuroNavButton : Button
         Content = label;
         OuroUI.Follow(this, Refresh);
         RegisterPropertyChangedCallback(IsPressedProperty, (_, _) => Press());
+        RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => Refresh());
         RegisterPropertyChangedCallback(IsEnabledProperty, (_, _) => Refresh());
         SizeChanged += (_, _) => Refresh();
         label.SizeChanged += (_, _) => Refresh();
@@ -99,6 +100,7 @@ public sealed partial class OuroNavButton : Button
         Foreground = OuroUI.Brush(words);
         label.Foreground = Foreground;
         BorderThickness = new Thickness(0);
+        OuroUI.InFill(this, GetTemplateChild("Pointed") as Border);
         Padding = new Thickness(16, 8, 16, 8);
         MinWidth = MinHeight = MinTarget;
         HorizontalContentAlignment = vertical ? HorizontalAlignment.Left : HorizontalAlignment.Center;

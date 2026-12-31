@@ -94,6 +94,7 @@ public sealed partial class OuroCheckbox : CheckBox
         var edge = on ? p.Checked : hasError ? p.Error : p.Edge;
         MinHeight = MinWidth = MinRowHeight;
         Opacity = IsEnabled ? 1 : 0.5;
+        OuroUI.InFill(this, GetTemplateChild("Pointed") as Border);
         if (box is not null)
         {
             box.Width = box.Height = BoxSize;

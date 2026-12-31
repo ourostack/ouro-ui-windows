@@ -256,9 +256,11 @@ public sealed partial class OuroTable : Control
         body.Dense = dense;
         body.Striped = striped;
         body.Pressable = rowHref;
-        var stripe = OuroPaint.Mix(p.Behind, p.Text, 0.05);
-        var hover = OuroPaint.Mix(p.Behind, p.Text, 0.08);
-        var press = OuroPaint.Mix(p.Behind, p.Text, 0.12);
+        // In an app-filled row there are only its two colours: no shades, and an edge under the pointer.
+        var filled = OuroUI.FillContext(this) is not null;
+        var stripe = filled ? p.Behind : OuroPaint.Mix(p.Behind, p.Text, 0.05);
+        var hover = filled ? 0u : OuroPaint.Mix(p.Behind, p.Text, 0.08);
+        var press = filled ? 0u : OuroPaint.Mix(p.Behind, p.Text, 0.12);
         var index = 0;
         foreach (var child in body.Children)
         {
@@ -270,7 +272,7 @@ public sealed partial class OuroTable : Control
                 h.Paint(p.Muted, p.Text, p.Line);
                 continue;
             }
-            var shade = OuroTableRules.Shaded(striped, index++) ? stripe : 0u;
+            var shade = OuroTableRules.Shaded(striped, index++) && !filled ? stripe : 0u;
             if (child is OuroTableLinkRow link)
             {
                 link.Rest = shade;
@@ -515,6 +517,7 @@ internal sealed partial class OuroTableHeaderButton : Button
         HorizontalAlignment = HorizontalAlignment.Stretch;
         BorderThickness = new Thickness(0);
         Padding = new Thickness(OuroTable.CellPaddingX, 8, OuroTable.CellPaddingX, 8);
+        RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => OuroUI.InFill(this, GetTemplateChild("Pointed") as Border));
     }
 
     public string Words
@@ -538,6 +541,7 @@ internal sealed partial class OuroTableHeaderButton : Button
         arrow.Foreground = OuroUI.Brush(color);
         arrow.Text = !SortedHere ? "" : Direction == OuroSortDirection.Descending ? "\uE70D" : "\uE70E";
         Background = null;
+        OuroUI.InFill(this, GetTemplateChild("Pointed") as Border);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroTableHeaderButtonAutomationPeer(this);
@@ -590,6 +594,7 @@ internal sealed partial class OuroTableLinkRow : Button
     {
         var fill = IsPressed ? Press : inside ? Hover : Rest;
         Background = fill == 0 ? null : OuroUI.Brush(fill);
+        OuroUI.InFill(this, GetTemplateChild("Pointed") as Border);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroTableLinkRowAutomationPeer(this);

@@ -308,7 +308,7 @@ public sealed partial class OuroScreen : UserControl
         return new Drawn("Screen.Item", item)
         {
             Media = new Grid(),
-            Actions = new OuroWrapPanel { Spacing = 8 },
+            Actions = new OuroWrapPanel { Spacing = 8, Grows = false, Centred = true },
             Holds = new StackPanel { Spacing = 8 },
             Press = (_, _) => Act(new OuroScreenEvent(id, "press", null, item.PressOrigin)),
         };
@@ -335,12 +335,14 @@ public sealed partial class OuroScreen : UserControl
         var actions = Named("actions");
         var content = kids.Select(k => k.Element).Where(e => !media.Contains(e) && !actions.Contains(e)).ToList();
         foreach (var picture in media.OfType<OuroComposedImage>()) picture.Square = true;
+        // Words in an icon tile are its symbol, which the row draws in the tile's colour and at its size.
+        var symbol = item.MediaSize == OuroMediaSize.Icon ? media.OfType<TextBlock>().FirstOrDefault()?.Text : null;
         // A picture has no width of its own, so it takes the place's.
-        d.Media!.Width = item.MediaSize switch { OuroMediaSize.Icon => double.NaN, OuroMediaSize.Medium => 64, OuroMediaSize.Large => 112, _ => 40 };
-        Sync(d.Media, media);
+        d.Media!.Width = item.MediaSize switch { OuroMediaSize.Medium => 64, OuroMediaSize.Large => 112, OuroMediaSize.Icon when !media.OfType<OuroComposedImage>().Any() => double.NaN, _ => 40 };
+        Sync(d.Media, symbol is null ? media : []);
         Sync(d.Actions!, actions);
         Sync(d.Holds!, content);
-        item.Media = media.Count > 0 ? d.Media : null;
+        item.Media = symbol is not null ? symbol : media.Count > 0 ? d.Media : null;
         item.Actions = actions.Count > 0 ? d.Actions : null;
         item.Content = content.Count > 0 ? d.Holds : null;
     }
