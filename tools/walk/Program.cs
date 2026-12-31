@@ -64,7 +64,7 @@ internal static class Program
                     try { trees[id] = Shop.Read(e); }
                     catch (Exception x) { faults[id.StartsWith("case.", StringComparison.Ordinal) ? id["case.".Length..] : id] = x.Message; }
                 }
-                else if (id.StartsWith("open.", StringComparison.Ordinal) && !id.Contains(".removes-") && id != "open.sheet.leaves") openers.Add(id["open.".Length..]);
+                else if (id.StartsWith("open.", StringComparison.Ordinal) && !id.Contains(".removes-") && id is not ("open.sheet.leaves" or "open.dialog.grows")) openers.Add(id["open.".Length..]);
             }
             // Shift+Tab goes back from where Tab started, so it meets the last stop first.
             List<Stop> Page(bool back)
