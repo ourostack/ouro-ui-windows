@@ -261,6 +261,16 @@ jobs:
         run: |
           & tools/sheet-touch.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\sheet-touch.json"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Read and reach all of a panel in a short window with text at 225%
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/a11y.ps1 -TextScale 225
+          $code = 1
+          try {
+            & tools/panel-short.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\panel-short.json" -Shots $env:EV
+            $code = $LASTEXITCODE
+          } finally { & tools/a11y.ps1 -TextScale 100 }
+          exit $code
       - name: How much of each frame a long conversation takes
         # After packaging: a failure here would skip it, and the pages below open ouro-shop:// links that only the package registers.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

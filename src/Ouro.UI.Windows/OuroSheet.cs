@@ -97,7 +97,11 @@ public sealed partial class OuroSheet : OuroPanel
         var finger = new Finger(e.Pointer, e.GetCurrentPoint(this).Position, e.OriginalSource as UIElement);
         for (var node = e.OriginalSource as DependencyObject; node is not null && node != Frame; node = VisualTreeHelper.GetParent(node))
         {
-            if (node is ScrollViewer scroller) finger.Scrollers.Add(scroller);
+            if (node is ScrollViewer scroller)
+            {
+                // The panel's own scroller is off while the title and footer leave the content room, and then takes no finger.
+                if (scroller.VerticalScrollMode != ScrollMode.Disabled || scroller.HorizontalScrollMode != ScrollMode.Disabled) finger.Scrollers.Add(scroller);
+            }
             else if (OnlyTaps(node)) finger.Pressed.Add((UIElement)node);
             // Another finger may be keeping this same element's touches from its scroller.
             else if (KeepsTouch(node) && !fingers.Any(f => ReferenceEquals(node, f.Source))) return null;
