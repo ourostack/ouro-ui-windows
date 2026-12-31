@@ -29,6 +29,12 @@ internal static class IdeasGallery
                 results["configured-visible"] = ideas.Visibility == Visibility.Visible;
                 results["page-has-own-and-others"] = ideas.AgentRead()["ideas"]!.AsArray().Count == 5;
                 results["agent-sees-privacy-before-send"] = ideas.AgentRead()["beforeSend"]!.GetValue<string>() == "Everyone can see your idea, without your name.";
+                var question = ideas.AgentRead("aisles")["ideas"]!.AsArray()[0]!;
+                results["agent-question-has-meaning"] = question["state"]!.GetValue<string>() == "asked"
+                    && question["drawing"]!.GetValue<string>() == "A shopping list grouped by aisle.";
+                var otherActions = ideas.AgentRead("recipes")["ideas"]!.AsArray()[0]!["actions"]!.AsArray();
+                results["agent-other-actions-name-the-idea"] = new[] { "I want this", "Report this" }.All(label =>
+                    otherActions.Any(action => action!["name"]!.GetValue<string>() == label + ": Add ingredients from a recipe"));
                 var spotted = service.Saw.Count;
                 var spot = ideas.Spot("recipes");
                 results["spot-says-what-is-new"] = spot is TextBlock { Text: "New: Recipe ingredients" };
@@ -56,8 +62,11 @@ internal static class IdeasGallery
                 service.LoseNextSend = true;
                 await ideas.RunAgentActionAsync("send", words: "An idea awaiting its reply");
                 var retiredBefore = service.TakenDown.Count;
-                await ideas.RunAgentActionAsync("take-back");
+                var consequence = await ideas.RunAgentActionAsync("take-back");
                 results["take-back-waits-for-confirmation"] = service.IdeasWithWords("Keep my recipes together") == 1;
+                var choices = ideas.AgentRead()["actions"]!.AsArray().Select(action => action!.GetValue<string>()).ToArray();
+                results["agent-confirmation-explains-the-consequence"] = consequence.Contains("everything you've sent")
+                    && consequence.Contains("everything you said you want") && choices.Contains("take-back-confirm") && choices.Contains("keep");
                 await ideas.RunAgentActionAsync("take-back-confirm");
                 results["take-back-removes-own-and-wants"] = service.OwnCount == 0 && !service.HasWants;
                 results["take-back-retires-ambiguous-sends"] = service.TakenDown.Count > retiredBefore;
