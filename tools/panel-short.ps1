@@ -81,7 +81,7 @@ foreach ($case in $cases) {
   }
 }
 # Content that grows once the whole panel scrolls takes its new height, so its end isn't left behind in the room it had.
-$panel = Open-Panel "dialog.grows" 300
+$panel = Open-Panel "dialog.grows" 240
 $save = Find-Named $panel "Save" ([System.Windows.Automation.ControlType]::Button)
 $tooTall = (Get-Shown $save) -lt 44
 Invoke-OuroButton (Find-Named $panel "Show steps" ([System.Windows.Automation.ControlType]::Button))
