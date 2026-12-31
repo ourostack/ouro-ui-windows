@@ -326,7 +326,8 @@ internal sealed partial class OuroPanelStack : Panel
         var all = scroller.Visibility == Visibility.Collapsed ? 0 : body.DesiredSize.Height + scroller.Margin.Top + scroller.Margin.Bottom;
         if (ends + Math.Min(all, least) > Room + 0.5)
         {
-            left = all;
+            // Without a limit, so content that grows asks for its new height and this is measured again.
+            left = double.PositiveInfinity;
             scroller.Measure(new Size(availableSize.Width, left));
         }
         return new Size(Children.Max(c => c.DesiredSize.Width), ends + Math.Min(all, left));

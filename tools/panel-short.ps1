@@ -33,19 +33,22 @@ $cases = @(
   @{ id = "sheet.save-to-cookbook"; title = "Save to cookbook"; last = "Save"; height = 260 }
 )
 $result = [ordered]@{}
-foreach ($case in $cases) {
+function Open-Panel([string]$Id, [int]$Height) {
   Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 800
   Start-Process -FilePath $Command -ArgumentList "--page cases --theme light" | Out-Null
-  $open = Wait-OuroElement $ProcessName "open.$($case.id)"
+  $open = Wait-OuroElement $ProcessName "open.$Id"
   Start-Sleep -Milliseconds 1500
   $window = [IntPtr](Get-OuroWindow $ProcessName).Current.NativeWindowHandle
-  [void][OuroShortWindow]::MoveWindow($window, 0, 0, 320, $case.height, $true)
+  [void][OuroShortWindow]::MoveWindow($window, 0, 0, 320, $Height, $true)
   Start-Sleep -Milliseconds 800
   [void][OuroTouch]::SetForegroundWindow($window)
   Invoke-OuroButton $open
-  $panel = Wait-OuroElement $ProcessName "case.$($case.id)"
+  Wait-OuroElement $ProcessName "case.$Id"
   Start-Sleep -Milliseconds 1500
+}
+foreach ($case in $cases) {
+  $panel = Open-Panel $case.id $case.height
   $kind = $case.id.Split(".")[0]
   $title = Find-Named $panel $case.title ([System.Windows.Automation.ControlType]::Text)
   $last = Find-Named $panel $case.last ([System.Windows.Automation.ControlType]::Button)
@@ -76,6 +79,17 @@ foreach ($case in $cases) {
     said = $said; startsTooTall = $startsTooTall; opensAtTitle = $opensAtTitle; endShowsLast = $endShowsLast; homeShowsTitle = $homeShowsTitle; aFingerScrollsToTheLast = $scrolls
     tabShowsTheLast = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq $case.last -and (Get-Shown $last) -ge 44
   }
+}
+# Content that grows once the whole panel scrolls takes its new height, so its end isn't left behind in the room it had.
+$panel = Open-Panel "dialog.grows" 300
+Invoke-OuroButton (Find-Named $panel "Show steps" ([System.Windows.Automation.ControlType]::Button))
+Start-Sleep -Milliseconds 900
+Send-Key "{END}"
+Save-Shot "dialog-short-grown"
+$step = Find-Named $panel "Step 8" ([System.Windows.Automation.ControlType]::Text)
+$save = Find-Named $panel "Save" ([System.Windows.Automation.ControlType]::Button)
+$result["dialog that grows"] = [ordered]@{
+  said = "Step 8 $(Get-Shown $step), Save $(Get-Shown $save)"; endShowsTheLastStep = (Get-Shown $step) -ge 30; endShowsLast = (Get-Shown $save) -ge 44
 }
 $result | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $Out
 Get-Content $Out
