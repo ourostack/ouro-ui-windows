@@ -42,6 +42,8 @@ for ($i = 1; $i -le $Runs; $i++) {
     for ($k = 0; $k -lt $Presses; $k++) {
       # The box empties after each item, and Add with nothing typed adds nothing.
       (Find-ByAutomationId $w "input.name").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue("oat milk")
+      # OuroTextField.Text follows its box a moment later. Waiting keeps that out of the time from press to status.
+      Start-Sleep -Milliseconds 300
       $before = $status.Current.Name
       $t = [Diagnostics.Stopwatch]::StartNew()
       Invoke-OuroButton $button

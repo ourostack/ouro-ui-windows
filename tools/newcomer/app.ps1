@@ -48,6 +48,8 @@ foreach ($way in $apps.Keys) {
     [OuroHeard]::Listen($window)
     foreach ($typed in "", "  ", "oat milk") {
       (Find-ByAutomationId $window "input.name").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($typed)
+      # OuroTextField.Text follows its box a moment later, so a press in the same instant reads the text before.
+      Start-Sleep -Milliseconds 300
       Invoke-OuroButton $button
       Start-Sleep -Milliseconds 700
       # Empty, the line is not in the tree yet.
