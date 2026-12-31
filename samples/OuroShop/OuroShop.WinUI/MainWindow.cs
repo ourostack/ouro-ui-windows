@@ -422,13 +422,16 @@ public sealed class MainWindow : Window
         var amount = new Slider { Width = 120, Maximum = 10 };
         AutomationProperties.SetName(amount, "Servings");
         AutomationProperties.SetAutomationId(amount, "sheet.touch.slider");
-        // Handles its own touch, and tells how often a finger moved on it.
+        // Handles its own touch, and tells how often a finger moved on it once the content had scrolled.
         var moves = 0;
         var own = new TextBlock { Text = "Draw here", ManipulationMode = ManipulationModes.None, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(own, "sheet.touch.own");
         AutomationProperties.SetHelpText(own, "0");
-        own.PointerPressed += (_, e) => e.Handled = true;
-        own.PointerMoved += (_, _) => AutomationProperties.SetHelpText(own, $"{++moves}");
+        own.PointerPressed += (_, e) => own.CapturePointer(e.Pointer);
+        // Only says that it handled the press.
+        var handles = new TextBlock { Text = "Hold here" };
+        AutomationProperties.SetAutomationId(handles, "sheet.touch.handles");
+        handles.PointerPressed += (_, e) => e.Handled = true;
         var lines = Column(12, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { add, other, busy, amount, own } });
         var inRow = new OuroButton { Label = "Save" };
         AutomationProperties.SetAutomationId(inRow, "sheet.touch.rowbutton");
@@ -445,7 +448,8 @@ public sealed class MainWindow : Window
         }
         var scroller = new ScrollViewer { Content = lines, Height = 200 };
         AutomationProperties.SetAutomationId(scroller, "sheet.touch.scroller");
-        var sheet = new OuroSheet { Title = "Method", Side = OuroSheetSide.Bottom, VerticalAlignment = VerticalAlignment.Top, PanelContent = Column(16, words, scroller) };
+        own.PointerMoved += (_, _) => AutomationProperties.SetHelpText(own, $"{(scroller.VerticalOffset > 0 ? ++moves : moves)}");
+        var sheet = new OuroSheet { Title = "Method", Side = OuroSheetSide.Bottom, VerticalAlignment = VerticalAlignment.Top, PanelContent = Column(16, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { words, handles } }, scroller) };
         sheet.Closed += (_, reason) => pressed.Text += $", closed by {reason}";
         AutomationProperties.SetAutomationId(sheet, "sheet.touch");
         var all = sheet.PanelContent;
