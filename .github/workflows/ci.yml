@@ -275,11 +275,15 @@ jobs:
         # After packaging: a failure here would skip it, and the pages below open ouro-shop:// links that only the package registers.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          $out = "$env:EV\long-chat-frames.json"
-          $app = Start-Process -FilePath out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $out -PassThru
-          if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Host "::error::The long conversation didn't finish scrolling in 2 minutes"; exit 1 }
-          if (Test-Path "$out.late.json") { Write-Host "::error::The long conversation didn't finish scrolling: $(Get-Content -Raw "$out.late.json")"; exit 1 }
-          if (-not (Test-Path $out)) { Write-Host "::error::Ouro Shop left without writing $out"; Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue; exit 1 }
+          foreach ($sample in 1..5) {
+            $out = "$env:EV\long-chat-frames-$sample.json"
+            $app = Start-Process -FilePath out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $out -PassThru
+            if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Host "::error::The long conversation didn't finish scrolling in 2 minutes"; exit 1 }
+            if (Test-Path "$out.late.json") { Write-Host "::error::The long conversation didn't finish scrolling: $(Get-Content -Raw "$out.late.json")"; exit 1 }
+            if (-not (Test-Path $out)) { Write-Host "::error::Ouro Shop left without writing $out"; Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue; exit 1 }
+          }
+          foreach ($sample in 1..5) {
+          $out = "$env:EV\long-chat-frames-$sample.json"
           $t = Get-Content -Raw $out | ConvertFrom-Json
           $t | Select-Object -ExcludeProperty framesMs | ConvertTo-Json -Depth 4
           if ($t.mostRowsRealized -ge 100) { Write-Host "::error::$($t.mostRowsRealized) of $($t.messages) rows were realized, not only those near the view"; exit 1 }
@@ -290,6 +294,7 @@ jobs:
           if ($t.loadOlder.longestFrameMs -ge 50) { Write-Host "::error::Loading 100 older messages held a frame for $($t.loadOlder.longestFrameMs) ms, over 50 ms"; exit 1 }
           if (-not $t.newMessage.inView) { Write-Host "::error::A message arrived for a reader at the bottom, and the list didn't follow it"; exit 1 }
           if ($t.newMessage.longestFrameMs -ge 50) { Write-Host "::error::A new message held a frame for $($t.newMessage.longestFrameMs) ms, over 50 ms"; exit 1 }
+          }
       - name: Turn a Ring by touch, by key and through UI Automation, with and without motion, and film a flick
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
