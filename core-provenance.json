@@ -51,7 +51,7 @@
     },
     "vendor/core/accessible-names.cases.json": {
       "from": "dist/hx/accessible-names.cases.json",
-      "coreTag": "v1.18.0",
+      "coreTag": "v1.18.8",
       "sha256": "29373254818962a897d739ee494d6c22a84f69bbf815c1fad4af385f7bc03d3d"
     },
     "vendor/core/ouro-turn.mts": {
@@ -60,7 +60,7 @@
     },
     "vendor/core/turn.cases.json": {
       "from": "dist/hx/turn.cases.json",
-      "coreTag": "v1.18.0",
+      "coreTag": "v1.18.8",
       "sha256": "ce3f5c381aaaf2c6d58ad31c09bf55f94af06c44c74c98449200c2f635f4a4e8"
     },
     "vendor/core/components/component.schema.json": {
@@ -193,7 +193,7 @@
     },
     "vendor/core/screens.cases.json": {
       "from": "dist/hx/screens.cases.json",
-      "coreTag": "v1.18.0",
+      "coreTag": "v1.18.8",
       "sha256": "42d29a330df1ef8a86fd1f202a6f2a975c571fee0b9143aa9234348a0dc1738c"
     },
     "vendor/core/ouro-a2ui.mts": {
