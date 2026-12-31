@@ -14,11 +14,12 @@ internal static class Cookbooks
     private const double RowHeight = 44, Shown = 240;
 
     /// <summary>A bottom sheet with a row for each word, held to a height where its body shows 240 of them.</summary>
-    public static OuroSheet Sheet(string title, string words)
+    public static OuroSheet Sheet(string title, string words, Action? pressed = null)
     {
         var rows = new StackPanel();
         foreach (var word in words.Split(", ")) rows.Children.Add(new OuroButton { Label = word, Tone = OuroTone.Secondary, Variant = OuroVariant.Plain, Height = RowHeight, HorizontalAlignment = HorizontalAlignment.Stretch, IsTabStop = rows.Children.Count == 0 });
         AutomationProperties.SetAutomationId(rows.Children[0], "slot.content");
+        foreach (var row in rows.Children.Cast<OuroButton>()) row.Click += (_, _) => pressed?.Invoke();
         rows.KeyDown += Move;
         var sheet = new OuroSheet { Title = title, Side = OuroSheetSide.Bottom, PanelContent = rows };
         // The sheet's own body is what scrolls, so what the body shows is set by the sheet's height.
