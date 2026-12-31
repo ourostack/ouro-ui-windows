@@ -54,8 +54,10 @@ public sealed partial class OuroIdeas : UserControl
         AutomationProperties.SetAutomationId(send, "ideas.send");
         AutomationProperties.SetAutomationId(notice, "ideas.notice");
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Polite);
+        notice.Visibility = Visibility.Collapsed;
         notice.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) =>
         {
+            notice.Visibility = notice.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (notice.IsLoaded && notice.Text.Length > 0)
                 FrameworkElementAutomationPeer.CreatePeerForElement(notice)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         });
@@ -471,6 +473,7 @@ public sealed partial class OuroIdeas : UserControl
             ? Visibility.Visible : Visibility.Collapsed;
         disclosure.Text = OuroIdeasRules.BeforeSend(EveryoneCanSee, page?.ReadBy ?? ReadBy);
         pictureLine.Text = draft.Picture is null ? "" : "Added. Only we see it.";
+        pictureLine.Visibility = draft.Picture is null ? Visibility.Collapsed : Visibility.Visible;
         var (add, remove) = ((OuroButton, OuroButton))pictureLine.Tag;
         add.Visibility = PickPicture is null ? Visibility.Collapsed : Visibility.Visible;
         add.IsEnabled = !busy && !draft.Busy;
@@ -557,7 +560,7 @@ public sealed partial class OuroIdeas : UserControl
         var drawing = mine?.Drawing ?? other?.Drawing;
         if (drawing is not null)
         {
-            var drawingArea = new Grid { MinHeight = 200 };
+            var drawingArea = new Grid { MinHeight = Drawing is null ? 0 : 200 };
             drawingArea.Children.Add(Text(drawing.Says));
             detail.Children.Add(drawingArea);
             meaning = drawingArea;

@@ -11,7 +11,8 @@ public static class IdeasWindow {
 }
 '@
 $results = [ordered]@{}
-$shots = [IO.Path]::ChangeExtension($Out, $null)
+$folder = Split-Path -Parent ([IO.Path]::GetFullPath($Out))
+$shots = Join-Path $folder ([IO.Path]::GetFileNameWithoutExtension($Out))
 $app = $null
 function Window {
   $condition = New-Object System.Windows.Automation.PropertyCondition($script:Uia::ProcessIdProperty, $script:app.Id)
@@ -26,6 +27,14 @@ function Has-Words([string]$Words) {
   $condition = New-Object System.Windows.Automation.PropertyCondition($script:Uia::NameProperty, $Words)
   return [bool]((Window).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition))
 }
+function Wait-Words([string]$Words) {
+  $timer = [Diagnostics.Stopwatch]::StartNew()
+  while ($timer.ElapsedMilliseconds -lt 5000) {
+    if (Has-Words $Words) { return $true }
+    Start-Sleep -Milliseconds 100
+  }
+  return $false
+}
 function Wait-Id([string]$Id) {
   $timer = [Diagnostics.Stopwatch]::StartNew()
   while ($timer.ElapsedMilliseconds -lt 30000) {
@@ -37,9 +46,18 @@ function Wait-Id([string]$Id) {
   throw "The idea board didn't show $Id."
 }
 function Key-Press([string]$Id, [string]$Key = "{ENTER}") {
-  (Wait-Id $Id).SetFocus()
+  Focus-Id $Id
   [System.Windows.Forms.SendKeys]::SendWait($Key)
   Start-Sleep -Milliseconds 300
+}
+function Focus-Id([string]$Id) {
+  (Wait-Id $Id).SetFocus()
+  $timer = [Diagnostics.Stopwatch]::StartNew()
+  while ($timer.ElapsedMilliseconds -lt 5000) {
+    if ($script:Uia::FocusedElement.Current.AutomationId -eq $Id) { return }
+    Start-Sleep -Milliseconds 100
+  }
+  throw "The idea board didn't focus $Id."
 }
 function Stop-App {
   if ($script:app -and -not $script:app.HasExited) { Stop-Process -Id $script:app.Id -Force }
@@ -67,10 +85,14 @@ try {
   $results.privacyBeforeSend = Has-Words "Everyone can see your idea, without your name."
   $results.pageReadersOverrideApp = -not (Has-Words "Everyone can see your idea, without your name. Example's AI reads it first.")
   $paper = Wait-Id "ideas.paper"
-  $paper.SetFocus()
+  Focus-Id "ideas.paper"
   [System.Windows.Forms.SendKeys]::SendWait("Remember my usual groceries")
+  $results.keyboardTyped = $paper.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq "Remember my usual groceries"
   Key-Press "ideas.send"
-  $results.keyboardSend = Has-Words "Remember my usual groceries"
+  $results.keyboardSend = Wait-Words "Remember my usual groceries"
+  if (-not $results.keyboardSend) {
+    Get-OuroTree OuroShop.WinUI | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 "$shots-send.json"
+  }
   $results.paperCleared = (Wait-Id "ideas.paper").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq ""
   Key-Press "ideas.open.aisles"
   Key-Press "ideas.answer" " "
