@@ -48,13 +48,13 @@ node ouro/ouro-a2ui-catalog.mts catalog my.actions.mts catalog.json
 test -s catalog.json
 
 # Git on Windows turns LF into CRLF in a checkout; the README's .gitattributes line keeps the check passing.
-git init -q
+git init -q "$work"
 grep -m1 '^Generated/\* ' "$repo/README.md" >.gitattributes
 git add .gitattributes my.actions.mts ouro Generated
 git -c user.name=newcomer -c user.email=newcomer@example.invalid commit -qm "Start"
-git -c core.autocrlf=true clone -q . "$work/windows"
-grep -q $'\r' "$work/windows/my.actions.mts" || { echo "::error::the clone has no Windows line endings, so this checks nothing"; exit 1; }
-(cd "$work/windows" && node ouro/ouro-actions-windows.mts check my.actions.mts Generated)
+git -c core.autocrlf=true clone -q "$work" "$work/windows"
+grep -q $'\r' "$work/windows/app/my.actions.mts" || { echo "::error::the clone has no Windows line endings, so this checks nothing"; exit 1; }
+(cd "$work/windows/app" && node ouro/ouro-actions-windows.mts check my.actions.mts Generated)
 
 sed -i 's/TargetFramework>/TargetFrameworks>/g' HelloOuro.csproj
 dotnet build -t:OuroActions -f net10.0

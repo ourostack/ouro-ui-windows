@@ -83,7 +83,7 @@ A touch drag toward a Sheet's edge dismisses it; `Closed` reports `OuroCloseReas
 
 ## Use it
 
-Your app needs .NET 10 and Windows 10 version 2004 (build 19041) or later. Starting from an empty folder, these three files are a WinUI 3 app with no installer package. In an app you already have, `TargetFramework` has to be this one or a later Windows version, or `dotnet add package` says the package isn't compatible.
+Your app needs .NET 10 and Windows 10 version 2004 (build 19041) or later. In an empty folder, these three files start a WinUI 3 app with no installer package. It builds once it has its window, [below](#put-a-button-on-a-window). In an app you already have, `TargetFramework` has to be this one or a later Windows version, or `dotnet add package` says the package isn't compatible.
 
 ```xml
 <!-- HelloOuro.csproj -->
@@ -183,7 +183,7 @@ dotnet build -t:OuroActions
 
 It copies the generator from the package to `ouro/`, where your actions file imports it from, and writes four files to `Generated/`: `OuroActions.g.cs` (the catalog, which your next build compiles), `app-actions.json` (App Actions), `mcpb.manifest.json` (the MCP bundle for the Agent Registry) and `doors.json` (which door carries which action, and why not). Commit both folders, and run it again when you change an action or update the package. If the folder has more than one actions file, name yours with `-p:OuroActionsFile=my.actions.mts`. If your project has `TargetFrameworks`, name one of them with `-f`.
 
-In your CI, `node ouro/ouro-actions-windows.mts check my.actions.mts Generated` fails when the generated files are out of date. It compares them byte for byte, so keep Git on Windows from changing their line endings, with this line in `.gitattributes`:
+In your CI, `node ouro/ouro-actions-windows.mts check my.actions.mts Generated` fails when the generated files are out of date. It compares them byte for byte, so keep Git on Windows from changing their line endings, with this line in a `.gitattributes` file beside your project file:
 
 ```gitattributes
 Generated/* -text
@@ -271,6 +271,12 @@ public sealed partial class MainWindow : Window
         FrameworkElementAutomationPeer.CreatePeerForElement(Result).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 }
+```
+
+That's the whole app. Open it with:
+
+```sh
+dotnet run
 ```
 
 `Confirm` asks the person before a consequential action an agent prepared. To keep a record of every call, give the runtime `new OuroJsonlAudit(path)` as its third argument.

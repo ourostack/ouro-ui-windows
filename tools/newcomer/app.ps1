@@ -32,15 +32,13 @@ try {
 } finally { Pop-Location }
 
 $apps = [ordered]@{
-  build = (Get-ChildItem "$Work\app\bin\Debug" -Recurse -Filter HelloOuro.exe | Select-Object -First 1).FullName
-  publish = "$Work\publish\HelloOuro.exe"
+  run = @{ FilePath = "dotnet"; ArgumentList = "run"; WorkingDirectory = "$Work\app" }
+  publish = @{ FilePath = "$Work\publish\HelloOuro.exe" }
 }
 $bad = 0
 foreach ($way in $apps.Keys) {
-  $exe = $apps[$way]
-  $pris = (Get-ChildItem (Split-Path $exe) -Filter *.pri | ForEach-Object Name) -join ", "
-  Write-Host "newcomer ${way}: PRI files: $pris"
-  $app = Start-Process -FilePath $exe -PassThru
+  $start = $apps[$way]
+  $null = Start-Process @start
   $ok = $false
   try {
     $button = Wait-OuroElement HelloOuro "action.add_shopping_list_item"
@@ -60,7 +58,7 @@ foreach ($way in $apps.Keys) {
     Write-Host "newcomer ${way}: button '$($button.Current.Name)'; nothing typed: '$($said[0])'; spaces: '$($said[1])'; oat milk: '$($said[2])'; announced $([OuroHeard]::Times) times"
     $ok = $button.Current.Name -eq "Add to list" -and $said[0] -eq "Give the item a name, such as oat milk." -and $said[1] -eq $said[0] -and $said[2] -eq "Added oat milk. 1 on your list." -and [OuroHeard]::Times -eq 3
   } catch { Write-Host "newcomer ${way}: $_" }
-  finally { [System.Windows.Automation.Automation]::RemoveAllEventHandlers(); if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit(5000) | Out-Null } }
+  finally { [System.Windows.Automation.Automation]::RemoveAllEventHandlers(); Get-Process HelloOuro -ErrorAction SilentlyContinue | ForEach-Object { $_.Kill(); $_.WaitForExit(5000) | Out-Null } }
   if (-not $ok) { $bad++; Write-Host "::error::The README's app doesn't work from its $way" }
 }
 exit $bad

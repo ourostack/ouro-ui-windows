@@ -185,7 +185,7 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         var problems = OuroValidation.Problems(action.InputSchema, call.Input);
         if (problems.Count > 0)
         {
-            var body = Problem(OuroOutcomeState.Invalid, action.Id, "invalid-input", $"{action.Id}: the input doesn't fit. {string.Join(" ", problems)}").Body;
+            var body = Problem(OuroOutcomeState.Invalid, action.Id, "invalid-input", call.Door == OuroDoor.Person ? string.Join(" ", problems.Select(ForPerson)) : $"{action.Id}: the input doesn't fit. {string.Join(" ", problems)}").Body;
             body["error"]!["problems"] = new JsonArray(problems.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray());
             return (new OuroOutcome(OuroOutcomeState.Invalid, body), false);
         }
@@ -232,6 +232,16 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         }
         if (key is not null) seen[(action.Id, key)] = (input, outcome, Now());
         return (outcome, false);
+    }
+
+    /// <summary>
+    /// A problem in a person's words: "input.name: is 81 characters, …" as "What you entered is 81 characters, …". The
+    /// generated catalog doesn't carry a field's label, and the input's own name is nothing the person has seen.
+    /// </summary>
+    private static string ForPerson(string problem)
+    {
+        var colon = problem.IndexOf(": ", StringComparison.Ordinal);
+        return colon < 0 ? problem : $"What you entered {problem[(colon + 2)..]}";
     }
 
     private void Forget()

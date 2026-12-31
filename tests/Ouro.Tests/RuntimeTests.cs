@@ -76,7 +76,10 @@ public class RuntimeTests
         Assert.Contains(problems, p => p.StartsWith("input.quantity: is -1, below its minimum 0"));
         Assert.Contains(problems, p => p.StartsWith("input.colour: is not an input this action takes"));
         var email = await Runtime().InvokeAsync(Call("share_shopping_list", """{"with":"not an email"}""", OuroDoor.Person));
-        Assert.Contains("is not a valid email", email.Summary);
+        Assert.Equal("What you entered is not a valid email.", email.Summary);
+        var tooLong = new JsonObject { ["name"] = new string('a', 81) };
+        Assert.Equal("What you entered is 81 characters, longer than its maximum 80.", (await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", tooLong, OuroDoor.Person))).Summary);
+        Assert.Equal("add_shopping_list_item: the input doesn't fit. input.name: is 81 characters, longer than its maximum 80.", (await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", tooLong, OuroDoor.Mcp))).Summary);
     }
 
     [Fact]

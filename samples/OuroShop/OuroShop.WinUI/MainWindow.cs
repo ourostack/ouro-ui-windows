@@ -170,7 +170,8 @@ public sealed class MainWindow : Window
             OuroOutcomeState.Done => Done(call.ActionId, call.Input),
             OuroOutcomeState.Refused when outcome.Code == "person-only" => "Only you can do that, so nothing happened.",
             OuroOutcomeState.Declined => "You said no, so nothing happened.",
-            _ => "It didn't send what that needs, so nothing changed.",
+            OuroOutcomeState.Invalid => "What it sent doesn't fit, so nothing changed.",
+            _ => "It couldn't be done, so nothing changed.",
         });
     }
 
