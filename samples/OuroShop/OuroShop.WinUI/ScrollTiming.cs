@@ -26,7 +26,8 @@ internal static class ScrollTiming
         var samples = new List<object>();
         var ui = DispatcherQueue.GetForCurrentThread();
         long began = 0;
-        Snapshot beganWork = default;
+        var beganWork = Snapshot.Now();
+        _ = beganWork.Since(); // Warm the diagnostics before measuring frames.
         var frame = 0;
         var most = 0;
         double loadCall = 0, newCall = 0, from = 0, to = 0;
