@@ -103,6 +103,25 @@ internal sealed class BehaviourCases
                 };
                 return open;
             }
+            case "sheet":
+            {
+                void Show()
+                {
+                    var sheet = Id(Cookbooks.Sheet(Words("title"), Slot("content")!), "case.panel");
+                    sheet.Closed += (_, reason) => Hear(new() { ["event"] = "close", ["reason"] = reason switch { OuroCloseReason.Drag => "drag", OuroCloseReason.Escape => "escape", OuroCloseReason.Button => "close-button", _ => "outside-press" } });
+                    OuroOverlay.Show(host, sheet);
+                }
+                if (opener is null)
+                {
+                    // The case starts with the sheet open, over a page that has loaded.
+                    var page = new TextBlock { Text = "Recipe" };
+                    page.Loaded += (_, _) => Show();
+                    return page;
+                }
+                var open = new OuroButton { Label = (string)opener["name"]!, Tone = OuroTone.Secondary, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Left };
+                open.Click += (_, _) => Show();
+                return open;
+            }
             default:
                 throw new ArgumentException($"{at}: this page can't draw a {spec}. Fix: add it to BehaviourCases.Draw.");
         }

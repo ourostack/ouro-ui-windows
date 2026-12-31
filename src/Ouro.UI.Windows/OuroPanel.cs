@@ -16,13 +16,20 @@ public abstract partial class OuroPanel : UserControl
 {
     private readonly Border frame = new() { BorderThickness = new Thickness(1) };
     private readonly Grid layers = new();
-    private readonly StackPanel stack = new();
+    private readonly Grid stack = new() { VerticalAlignment = VerticalAlignment.Top, RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }, new RowDefinition { Height = GridLength.Auto } } };
     private readonly Grid header = new();
     private readonly StackPanel heading = new() { Spacing = 4 };
     private readonly TextBlock titleText = new() { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock descriptionText = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly ContentPresenter body = new();
-    private readonly StackPanel footerRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+    // A scroller cuts off what is drawn outside its content, so the content keeps 4 clear of its edges for a focus ring, and the scroller reaches that much further
+    // out so everything stays in line with the title. On the right it reaches into the panel's padding, where its bar is clear of the content.
+    private readonly ContentPresenter body = new() { Margin = new Thickness(4, 4, 16, 4) };
+    private readonly ScrollViewer scroller = new()
+    {
+        Margin = new Thickness(-4, 12, -16, -4), IsTabStop = false, UseSystemFocusVisuals = true, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
+    private readonly StackPanel footerRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
     private readonly ContentPresenter footerContent = new();
     private OuroButton? close;
 
@@ -42,8 +49,15 @@ public abstract partial class OuroPanel : UserControl
         header.Children.Add(heading);
         footerRow.Children.Add(footerContent);
         stack.Children.Add(header);
-        stack.Children.Add(body);
+        // The title and the footer take their height first, and the content scrolls in what is left.
+        scroller.Content = body;
+        Grid.SetRow(scroller, 1);
+        Grid.SetRow(footerRow, 2);
+        stack.Children.Add(scroller);
         stack.Children.Add(footerRow);
+        SizeChangedEventHandler overflow = (_, _) => DispatcherQueue.TryEnqueue(Overflow);
+        scroller.SizeChanged += overflow;
+        body.SizeChanged += overflow;
         layers.Children.Add(stack);
         frame.Child = layers;
         base.Content = frame;
@@ -64,7 +78,11 @@ public abstract partial class OuroPanel : UserControl
             };
             if (stop is not null) e.TrySetNewFocusedElement(stop);
         };
-        Loaded += (_, _) => { if (TakesFocus) DispatcherQueue.TryEnqueue(() => InitialFocus().Focus(FocusState.Programmatic)); };
+        Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            Overflow();
+            if (TakesFocus) InitialFocus().Focus(FocusState.Programmatic);
+        });
     }
 
     /// <summary>What the panel is about: its spoken name and, unless <see cref="HideTitle"/>, a level 2 heading.</summary>
@@ -79,7 +97,7 @@ public abstract partial class OuroPanel : UserControl
     /// <summary>The close button's spoken name.</summary>
     public string CloseLabel { get => (string)GetValue(CloseLabelProperty); set => SetValue(CloseLabelProperty, value); }
 
-    /// <summary>The panel's content slot.</summary>
+    /// <summary>The panel's content slot. It scrolls when it is taller than the room the panel has, with the title and the footer still in view.</summary>
     public object? PanelContent { get => GetValue(PanelContentProperty); set => SetValue(PanelContentProperty, value); }
 
     /// <summary>The panel's footer slot, such as a Save button.</summary>
@@ -166,7 +184,6 @@ public abstract partial class OuroPanel : UserControl
         frame.BorderBrush = OuroUI.Brush(edge);
         frame.CornerRadius = Corners;
         frame.Padding = new Thickness(24);
-        stack.Spacing = 16;
         titleText.Text = Title;
         titleText.Foreground = OuroUI.Brush(ink);
         titleText.FontSize = 18;
@@ -196,13 +213,14 @@ public abstract partial class OuroPanel : UserControl
         }
         // An empty slot is collapsed, not left as an empty presenter (WinUI failed to measure an empty footer, CI 2026-11-14).
         body.Content = PanelContent;
-        body.Visibility = PanelContent is null ? Visibility.Collapsed : Visibility.Visible;
+        scroller.Visibility = PanelContent is null ? Visibility.Collapsed : Visibility.Visible;
         footerContent.Content = Footer;
         footerContent.Visibility = Footer is null ? Visibility.Collapsed : Visibility.Visible;
         footerRow.Orientation = Stacked ? Orientation.Vertical : Orientation.Horizontal;
         footerRow.HorizontalAlignment = Stacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
         footerRow.Visibility = footerRow.Children.Count > 1 || Footer is not null ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(this, Title);
+        if (scroller.IsTabStop) AutomationProperties.SetName(scroller, Title);
         // Focus goes to a control in the panel, so the panel's own title and line are what a screen reader says on the way in.
         AutomationProperties.SetHelpText(this, shown);
         AutomationProperties.SetIsDialog(this, TakesFocus);
@@ -215,6 +233,18 @@ public abstract partial class OuroPanel : UserControl
         };
         facts.AddRange(Facts());
         OuroUI.Report(this, "", Kind, [.. facts]);
+    }
+
+    // The arrow and page keys scroll the content once focus is on it, so it is a tab stop, named by the title, while there is more than fits and nothing in it takes
+    // focus: a control in it brings itself into view. With nothing to scroll, the scroller is no part of what a screen reader reads.
+    private void Overflow()
+    {
+        if (!IsLoaded) return;
+        var over = scroller.ScrollableHeight > 1;
+        var stop = over && OuroFocus.First(body) is null;
+        scroller.IsTabStop = stop;
+        AutomationProperties.SetName(scroller, stop ? Title : "");
+        AutomationProperties.SetAccessibilityView(scroller, over ? AccessibilityView.Content : AccessibilityView.Raw);
     }
 
     /// <summary>Keeps the title clear of the close button in the corner over it, whatever size its words are.</summary>
