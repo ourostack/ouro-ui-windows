@@ -1,5 +1,5 @@
 {
-  "version": "0.11.1",
+  "version": "0.13.0",
   "claims": [
     {
       "id": "target.touch",
@@ -25,10 +25,13 @@
         "reorderable",
         "conversation-list",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
-        "update-surface"
+        "update-surface",
+        "page"
       ],
       "rule": "On a touch screen, every control a component draws (its button, action, dismiss or close control) can be pressed anywhere in a target at least 44 by 44 points (CSS pixels on web).",
       "why": "A smaller target is missed by people with a tremor or limited dexterity, and by everyone on the move.",
@@ -69,10 +72,13 @@
         "reorderable",
         "conversation-list",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
-        "update-surface"
+        "update-surface",
+        "page"
       ],
       "rule": "Whatever a pointer or a touch does in a component, the keyboard does too, without holding a key or pressing one in time: Tab reaches each control (or the arrow keys do, inside a group that is one tab stop), the platform's keys press and change it, Escape closes what it opened, and a swipe, a drag, a right-click or a hover has a keyboard way to the same result, such as a menu or the arrow keys. Each spec's accessibility.keyboard says which keys do what.",
       "why": "Blind people, and people whose speech input, switch or on-screen keyboard stands in for a keyboard, can do only what the keyboard does, so a control only a pointer reaches is one they can't use at all.",
@@ -123,11 +129,14 @@
         "conversation-list",
         "message",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
         "immersive-controls",
-        "update-surface"
+        "update-surface",
+        "page"
       ],
       "rule": "Each case in a component's spec lists, in its focusOrder, the stops Tab reaches in the component, in order, and every platform keeps that order, with Shift+Tab going back through it. A platform whose stops differ lists its own for that case in the spec's platforms, says why in its deviations, and keeps that order. The order follows what a screen reader reads, a group the arrow keys move within is one stop, and a hidden control is no stop.",
       "why": "When Tab skips a control or jumps away from where a person is reading, keyboard users can't reach the control or lose their place, and when platforms order the same component differently, what people learn on one fails them on the next.",
@@ -154,7 +163,8 @@
         "select",
         "swipe-actions",
         "reorderable",
-        "conversation-list"
+        "conversation-list",
+        "reaction-ring"
       ],
       "rule": "When a dialog, a sheet, a list of choices or a menu that took focus closes, however it closes (Escape, its close button, a choice, or a press outside it), focus goes back to the control that opened it. If that control is gone, as when the chosen action deleted its row, focus goes to what took its place, such as the next row, or the one before when the row was last. A sheet that closes because focus moved out of it leaves focus where it went.",
       "why": "When focus falls to the top of the page or to nothing, keyboard and screen reader users lose their place and must find their way back to where they were, often from the start of the page.",
@@ -192,7 +202,10 @@
         "swipe-actions",
         "reorderable",
         "immersive-controls",
-        "update-surface"
+        "update-surface",
+        "reaction",
+        "reaction-ring",
+        "page"
       ],
       "rule": "With Reduce Motion on, a component animates no movement: no slide, scale, spring or bounce. What would move crossfades instead, over `ouro.duration.base`, and a press does not scale. A drag may still follow the finger, since the person is moving it.",
       "why": "Movement across the screen can make people with vestibular disorders dizzy or sick.",
@@ -245,10 +258,13 @@
         "conversation-list",
         "message",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
-        "update-surface"
+        "update-surface",
+        "page"
       ],
       "rule": "Every control has a name a screen reader speaks and the role it plays (button, heading); a component's title is a heading; decorative icons are hidden from the screen reader.",
       "why": "A control without a name is announced as \"button\" or skipped, so a blind person cannot tell what it does.",
@@ -301,10 +317,13 @@
         "conversation-list",
         "message",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
-        "update-surface"
+        "update-surface",
+        "page"
       ],
       "rule": "Every name a screen reader speaks for a control, a picture or an option is one line, holds at least one letter or number, includes the words the control shows in their order, and never holds a machine id. Where the language allows, a kit can't build a control without a name.",
       "why": "A name is a few words a person hears and says. Symbols alone give voice control nothing to say, a name that runs over lines is no longer a few words, an id can't be read or said, and when the name leaves out the words on the control a person using voice control says what they see and nothing happens.",
@@ -353,10 +372,13 @@
         "conversation-list",
         "message",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
-        "update-surface"
+        "update-surface",
+        "page"
       ],
       "rule": "At the largest text size the platform offers (Apple's accessibility sizes, 200% text on web), titles, messages and action labels wrap onto more lines; none is truncated or clipped.",
       "why": "People who need large text lose the words that tell them what an action does when a label is cut off.",
@@ -406,10 +428,13 @@
         "conversation-list",
         "message",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
-        "update-surface"
+        "update-surface",
+        "page"
       ],
       "rule": "Text and icons that carry meaning reach 4.5:1 against what is behind them in every theme, light and dark, and 7:1 when the platform's increased-contrast setting is on.",
       "why": "Low-contrast text cannot be read by people with low vision, or by anyone in sunlight.",
@@ -522,6 +547,7 @@
         "text-field",
         "avatar",
         "page-header",
+        "page",
         "skeleton",
         "spinner",
         "progress",
@@ -544,6 +570,8 @@
         "conversation-list",
         "message",
         "reaction-bar",
+        "reaction",
+        "reaction-ring",
         "message-list",
         "composer",
         "table",
