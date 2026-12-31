@@ -89,4 +89,19 @@ public class PaintTests
         Assert.Equal(21.0, OuroPaint.Contrast(0xFF000000, 0xFFFFFFFF), 2);
         Assert.Equal("#FF0066CC", OuroPaint.Hex(p.Fill));
     }
+
+    [Theory]
+    [InlineData("#6b3f1d", "#FF6B3F1D", "#FFFFFFFF", "#FF774E2F", "#FF835E41")]
+    [InlineData("#000000", "#FF000000", "#FFFFFFFF", "#FF141414", "#FF292929")]
+    [InlineData("#ffffff", "#FFFFFFFF", "#FF000000", "#FFEBEBEB", "#FFD6D6D6")]
+    public void A_page_fill_and_its_press_states_match_core(string input, string fill, string words, string hover, string pressed)
+    {
+        var paint = OuroPaint.Fill(input);
+
+        Assert.Equal(fill, OuroPaint.Hex(paint.Fill));
+        Assert.Equal(words, OuroPaint.Hex(paint.Words));
+        Assert.Equal(hover, OuroPaint.Hex(paint.Hover));
+        Assert.Equal(pressed, OuroPaint.Hex(paint.Pressed));
+        Assert.True(OuroPaint.Contrast(paint.Words, paint.Fill) >= OuroPaint.MinContrast);
+    }
 }
