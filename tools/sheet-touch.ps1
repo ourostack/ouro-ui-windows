@@ -371,6 +371,19 @@ foreach ($i in 1..5) {
 $result.heights = $heights -join ", "
 $result.sheetShrinksWithItsContent = $heights[1] -lt $heights[0] -and $heights[2] -lt $heights[1] -and [Math]::Abs($heights[3] - $heights[1]) -le 1 -and [Math]::Abs($heights[4] - $heights[0]) -le 1 -and [Math]::Abs($heights[5] - $heights[2]) -le 1
 
+# Across and then far enough down closes it, from its words as from its title. Under 320 high a shorter drag would do, which couldn't tell where the drag is counted from.
+$result.acrossThenDownCloses = foreach ($from in "words", "title") {
+  Open-Sheet "sheet" "sheet.touch"
+  $sheet = (Find-Now "sheet.touch").Current.BoundingRectangle
+  $b = (Find-Now "sheet.touch.words").Current.BoundingRectangle
+  $y = if ($from -eq "title") { [int]($sheet.Y + 30) } else { [int]($b.Y + $b.Height / 2) }
+  [OuroTouch]::AcrossThenDown([int]($b.X + 20), $y, 60, 130)
+  [OuroTouch]::Lift()
+  Start-Sleep -Milliseconds 1500
+  "$from of $([int]$sheet.Height): $(Test-ClosedByDrag)"
+}
+$result.acrossThenDownClosesFromBoth = @($result.acrossThenDownCloses | Where-Object { $_ -match "^\w+ of (\d+): True$" -and [int]$Matches[1] -ge 320 }).Count -eq 2
+
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out
 Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
