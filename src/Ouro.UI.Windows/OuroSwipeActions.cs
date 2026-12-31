@@ -45,7 +45,7 @@ public sealed partial class OuroSwipeActions : Control
     private Pointer? finger;
     // What the finger came down on, which a button in the row holds on to until it lifts.
     private DependencyObject? under;
-    private bool dragging, caught, lifted;
+    private bool dragging, caught, lifted, handingOff;
     private double taken;
     // The spring taking a released row to rest.
     private bool springing, flicked;
@@ -130,8 +130,8 @@ public sealed partial class OuroSwipeActions : Control
         // A lift ends the capture too, and so does the row taking the finger from a button inside it.
         AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, e) =>
         {
-            if (e.Pointer.PointerId != finger?.PointerId) return;
-            if (dragging ? !lifted && ReferenceEquals(e.OriginalSource, this) : caught) Settle(open);
+            if (e.Pointer.PointerId != finger?.PointerId || handingOff) return;
+            if (dragging ? !lifted && (ReferenceEquals(e.OriginalSource, this) || ReferenceEquals(e.OriginalSource, under)) : caught) Settle(open);
         }), true);
         // The strips' widths follow the text size.
         OuroUI.Follow(this, Build);
@@ -296,7 +296,12 @@ public sealed partial class OuroSwipeActions : Control
         taken = place;
         // A swipe that starts on a button in the row must not press it.
         // Windows refuses a finger another element holds, so whatever was pressed lets go of it first.
-        if (finger is not null && !LetGo(finger)) CapturePointer(finger);
+        if (finger is not null)
+        {
+            handingOff = true;
+            try { if (!LetGo(finger)) CapturePointer(finger); }
+            finally { handingOff = false; }
+        }
         e.Handled = true;
     }
 
