@@ -52,5 +52,5 @@ fails "two actions files" "OuroActions found 2 actions files" dotnet build -t:Ou
 dotnet build -t:OuroActions -p:OuroActionsFile=my.actions.mts
 rm other.actions.mts
 sed -i 's/Add to list/Put on the list/' my.actions.mts
-fails "generated files out of date" "Generated" node ouro/ouro-actions-windows.mts check my.actions.mts Generated
+fails "generated files out of date" "drifted from its declaration" node ouro/ouro-actions-windows.mts check my.actions.mts Generated
 echo "newcomer: the README's actions generate, build and run from the package alone"

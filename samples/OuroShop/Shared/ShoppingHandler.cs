@@ -16,7 +16,7 @@ public static class ShoppingHandler
     private static readonly List<ShoppingItem> List = [new("item_1", "Oat milk", "2 cartons"), new("item_2", "Eggs", "A dozen"), new("item_3", "Lemons", "For the orzo")];
 
     /// <summary>What is on the list now, oldest first.</summary>
-    public static IReadOnlyList<ShoppingItem> Items { get { lock (Gate) return [.. List]; } }
+    public static IReadOnlyList<ShoppingItem> Items { get { lock (Gate) return List.ToArray(); } }
 
     public static Task<JsonObject> Handle(OuroActionInfo action, JsonObject input, CancellationToken cancellation) => Task.FromResult(action.Id switch
     {
