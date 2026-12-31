@@ -27,6 +27,9 @@ public sealed partial class OuroSheet : OuroPanel
     {
         public Pointer Pointer { get; } = pointer;
         public UIElement? Source { get; } = source;
+        // Where its drag is counted from when it lifts.
+        public Point Landed { get; set; } = at;
+        // Where the sheet moves from: where it landed, or where it was when it stopped wandering.
         public Point Start { get; set; } = at;
         public Point Last { get; set; } = at;
         // Where it was when the newest finger landed.
@@ -184,7 +187,7 @@ public sealed partial class OuroSheet : OuroPanel
         if (Followed(e) is not { } finger) return;
         var point = e.GetCurrentPoint(this).Position;
         var extent = dragSide is OuroSheetSide.Top or OuroSheetSide.Bottom ? ActualHeight : ActualWidth;
-        var dismiss = finger == fingers[0] && dragging && Side == dragSide && OuroPanelRules.SheetDragDismisses(dragSide, point.X - finger.Start.X, point.Y - finger.Start.Y, extent);
+        var dismiss = finger == fingers[0] && dragging && Side == dragSide && OuroPanelRules.SheetDragDismisses(dragSide, point.X - finger.Landed.X, point.Y - finger.Landed.Y, extent);
         Forget(finger);
         if (dismiss) Close(OuroCloseReason.Drag);
     }
@@ -234,7 +237,7 @@ public sealed partial class OuroSheet : OuroPanel
         if (!fingers.Remove(finger)) return;
         if (led) Rest();
         if (finger.Scrollers.Count > 0 && !fingers.Any(f => ReferenceEquals(f.Source, finger.Source))) finger.Source!.ManipulationMode = ManipulationModes.System;
-        if (!dragging) foreach (var resting in fingers) resting.Start = resting.Last;
+        if (!dragging) foreach (var resting in fingers) resting.Start = resting.Landed = resting.Last;
     }
 
     // Puts the sheet back where it rests.

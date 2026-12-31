@@ -124,9 +124,9 @@ internal static class Hands
     /// <summary>
     /// Puts a finger down at the first point, takes it through the others, one every <paramref name="frame"/> ms, and holds it at the last for
     /// <paramref name="hold"/> ms before it lifts, so a hold of zero is a flick. With <paramref name="taken"/> Windows cancels the touch in place of the lift.
-    /// Returns how many ms it took to get from the first point to the last.
+    /// Returns when each move after the first point went out and then when the finger lifted, in ms from when it landed.
     /// </summary>
-    public static long Touch(IReadOnlyList<(int X, int Y)> path, int hold, int frame = 10, bool taken = false)
+    public static IReadOnlyList<long> Touch(IReadOnlyList<(int X, int Y)> path, int hold, int frame = 10, bool taken = false)
     {
         // 3 is TOUCH_FEEDBACK_NONE: Windows draws no ring under the finger, so a screenshot shows the app alone.
         if (!touching && !InitializeTouchInjection(1, 3)) throw new InvalidOperationException($"Windows refused touch injection, error {Marshal.GetLastWin32Error()}");
@@ -135,12 +135,13 @@ internal static class Hands
         timeBeginPeriod(1);
         Inject(path[0], FingerDown | InRange | InContact);
         var clock = Stopwatch.StartNew();
+        var sent = new List<long>();
         for (var i = 1; i < path.Count; i++)
         {
             if (i * frame - clock.ElapsedMilliseconds is > 0 and var left) Thread.Sleep((int)left);
             Inject(path[i], FingerMoved | InRange | InContact);
+            sent.Add(clock.ElapsedMilliseconds);
         }
-        var took = clock.ElapsedMilliseconds;
         // Windows lifts an injected finger it hears nothing from, so a held one keeps saying where it is.
         for (var held = 0; held < hold; held += frame)
         {
@@ -148,8 +149,9 @@ internal static class Hands
             Inject(path[^1], FingerMoved | InRange | InContact);
         }
         Inject(path[^1], taken ? FingerUp | Canceled : FingerUp);
+        sent.Add(clock.ElapsedMilliseconds);
         timeEndPeriod(1);
-        return took;
+        return sent;
     }
 
     private static void Inject((int X, int Y) at, uint flags)
