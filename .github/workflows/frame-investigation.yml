@@ -1,0 +1,39 @@
+name: Frame investigation
+
+on:
+  push:
+    branches: [lane/devbox-ouro-ui-windows-206-r018d4a005074945f209caad2]
+
+permissions:
+  contents: read
+
+jobs:
+  samples:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o out/app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          foreach ($sample in 1..30) {
+            $out = "$env:GITHUB_WORKSPACE\evidence\frames-$sample.json"
+            $app = Start-Process out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $out -PassThru
+            if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "Timing sample $sample timed out" }
+            if ($app.ExitCode -ne 0 -or -not (Test-Path $out)) { throw "Timing sample $sample failed" }
+            $t = Get-Content $out -Raw | ConvertFrom-Json
+            "$sample : scroll max $($t.scroll.longestMs), older $($t.loadOlder.longestFrameMs), new $($t.newMessage.longestFrameMs)" | Tee-Object -Append -FilePath "$env:GITHUB_STEP_SUMMARY"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frame-investigation
+          path: evidence

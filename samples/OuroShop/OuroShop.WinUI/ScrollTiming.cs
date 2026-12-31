@@ -3,6 +3,7 @@
 // 120 Hz screen, so this is the UI thread's time from the start of each frame until what the frame queued has run too, which is what has to
 // fit in 120 Hz's 8.33 ms.
 using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
@@ -24,6 +25,19 @@ internal static class ScrollTiming
         var window = new Window { Title = "Ouro Shop: scroll timing", Content = new Grid { Children = { list } } };
         var work = new List<(int Frame, double Ms, double Reported)>();
         var samples = new List<object>();
+        var gaps = new ConcurrentQueue<(long Start, long End)>();
+        var watching = true;
+        var canary = new Thread(() =>
+        {
+            while (Volatile.Read(ref watching))
+            {
+                var start = Stopwatch.GetTimestamp();
+                Thread.Sleep(1);
+                var end = Stopwatch.GetTimestamp();
+                if (Stopwatch.GetElapsedTime(start, end).TotalMilliseconds >= 20) gaps.Enqueue((start, end));
+            }
+        }) { IsBackground = true };
+        canary.Start();
         var ui = DispatcherQueue.GetForCurrentThread();
         long began = 0;
         Snapshot beganWork = default;
@@ -87,7 +101,12 @@ internal static class ScrollTiming
                 var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 var measured = before.Since();
                 work.Add((at, ms, reported));
-                if (ms >= 8.33) samples.Add(new { frame = at, wallMs = ms, reportedMs = reported, work = measured });
+                if (ms >= 8.33) samples.Add(new
+                {
+                    frame = at, startTicks = start, wallMs = ms, reportedMs = reported, work = measured,
+                    schedulingGaps = gaps.Where(g => g.End >= start && g.Start <= Stopwatch.GetTimestamp())
+                        .Select(g => new { fromStartMs = Stopwatch.GetElapsedTime(start, g.Start).TotalMilliseconds, durationMs = Stopwatch.GetElapsedTime(g.Start, g.End).TotalMilliseconds }).ToArray(),
+                });
             });
         };
         return window;
@@ -96,6 +115,8 @@ internal static class ScrollTiming
         {
             List<double> Between(int start, int end) => work.Where(w => w.Frame >= start && w.Frame < end).Select(w => w.Ms).ToList();
             late.Dispose();
+            Volatile.Write(ref watching, false);
+            canary.Join();
             File.WriteAllText(path, JsonSerializer.Serialize(new
             {
                 messages = 2000,
@@ -108,6 +129,8 @@ internal static class ScrollTiming
                 newMessage = new { callMs = Math.Round(newCall, 2), longestFrameMs = Math.Round(Between(Frames + After * 2, Frames + After * 3).Max(), 2), inView = newestInView },
                 framesMs = work.Select(w => Math.Round(w.Ms, 2)),
                 diagnostics = samples,
+                schedulingGaps = gaps.Select(g => new { startTicks = g.Start, endTicks = g.End }),
+                stopwatchFrequency = Stopwatch.Frequency,
             }, new JsonSerializerOptions { WriteIndented = true }));
             Application.Current.Exit();
         }
