@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using Windows.UI.ViewManagement;
 
@@ -34,8 +35,9 @@ public sealed partial class OuroItem : Control
     /// <summary>The room at each side of a plain row a person can press, so its words stay clear of the edge of its fill. Web's is the same.</summary>
     public const double PressableInset = 12;
 
-    private TextBlock? title, description;
+    private TextBlock? title, description, mediaText;
     private FrameworkElement? media, actions;
+    private ContentPresenter? content;
     private Border? tile;
     private RoutedEventHandler? click;
     private bool over, down;
@@ -44,6 +46,7 @@ public sealed partial class OuroItem : Control
     public static readonly DependencyProperty DescriptionProperty = Register(nameof(Description), typeof(string), "");
     public static readonly DependencyProperty MediaProperty = Register(nameof(Media), typeof(object), null);
     public static readonly DependencyProperty ActionsProperty = Register(nameof(Actions), typeof(object), null);
+    public static readonly DependencyProperty ContentProperty = Register(nameof(Content), typeof(object), null);
     public static readonly DependencyProperty VariantProperty = Register(nameof(Variant), typeof(OuroFrame), OuroFrame.Plain);
     public static readonly DependencyProperty DensityProperty = Register(nameof(Density), typeof(OuroDensity), OuroDensity.Medium);
     public static readonly DependencyProperty MediaSizeProperty = Register(nameof(MediaSize), typeof(OuroMediaSize), OuroMediaSize.Small);
@@ -68,6 +71,9 @@ public sealed partial class OuroItem : Control
 
     /// <summary>Controls after the words, such as a badge or a button. They go under the words at large text sizes.</summary>
     public object? Actions { get => GetValue(ActionsProperty); set => SetValue(ActionsProperty, value); }
+
+    /// <summary>More under the description, such as badges, a quote or reactions.</summary>
+    public object? Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
 
     /// <summary>Core's variant: plain (rows in a group) or outline (a row on its own).</summary>
     public OuroFrame Variant { get => (OuroFrame)GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
@@ -103,6 +109,7 @@ public sealed partial class OuroItem : Control
         title = GetTemplateChild("TitleText") as TextBlock;
         description = GetTemplateChild("DescriptionText") as TextBlock;
         media = GetTemplateChild("MediaPresenter") as FrameworkElement;
+        content = GetTemplateChild("ContentPresenter") as ContentPresenter;
         actions = GetTemplateChild("ActionsPresenter") as FrameworkElement;
         tile = GetTemplateChild("MediaTile") as Border;
         Refresh();
@@ -118,7 +125,7 @@ public sealed partial class OuroItem : Control
     {
         base.OnPointerPressed(e);
         // A control in the row that took the press keeps it.
-        if (!IsPressable || e.Handled) return;
+        if (!IsPressable || e.Handled || StopsRowPress(e.OriginalSource as DependencyObject)) return;
         down = true;
         CapturePointer(e.Pointer);
         Refresh();
@@ -139,7 +146,8 @@ public sealed partial class OuroItem : Control
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
-        if (IsPressable && e.Key is VirtualKey.Enter or VirtualKey.Space)
+        var focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) : null;
+        if (ReferenceEquals(focused, this) && IsPressable && e.Key is VirtualKey.Enter or VirtualKey.Space)
         {
             e.Handled = true;
             Press();
@@ -173,28 +181,62 @@ public sealed partial class OuroItem : Control
             description.Visibility = string.IsNullOrEmpty(Description) ? Visibility.Collapsed : Visibility.Visible;
         }
         if (title is not null) title.Foreground = Foreground;
+        if (content is not null)
+        {
+            content.Visibility = Content is null ? Visibility.Collapsed : Visibility.Visible;
+            content.Margin = new Thickness(0, 4, 0, 0);
+        }
         if (tile is not null)
         {
             var side = MediaSize switch { OuroMediaSize.Medium => 64, OuroMediaSize.Large => 112, _ => 40 };
             tile.Width = tile.Height = side;
+            tile.VerticalAlignment = Content is null && string.IsNullOrEmpty(Description) || MediaSize is OuroMediaSize.Medium or OuroMediaSize.Large
+                ? VerticalAlignment.Center
+                : VerticalAlignment.Top;
+            tile.Margin = new Thickness(0, tile.VerticalAlignment == VerticalAlignment.Top && MediaSize is OuroMediaSize.Icon or OuroMediaSize.Small ? 3 : 0, 16, 0);
             tile.Background = OuroUI.Brush(MediaSize == OuroMediaSize.Icon ? (hc ? surface : OuroUI.Argb(c.Muted)) : 0);
             tile.Visibility = Media is null ? Visibility.Collapsed : Visibility.Visible;
             AutomationProperties.SetAccessibilityView(tile, MediaSize == OuroMediaSize.Icon ? AccessibilityView.Raw : AccessibilityView.Content);
-            if (media is ContentPresenter presenter && MediaSize == OuroMediaSize.Icon) presenter.Foreground = OuroUI.Brush(muted);
+            if (media is ContentPresenter presenter)
+            {
+                if (MediaSize == OuroMediaSize.Icon && Media is string emoji)
+                {
+                    mediaText ??= new TextBlock { FontSize = 18, IsTextScaleFactorEnabled = false, TextAlignment = TextAlignment.Center };
+                    mediaText.Text = emoji;
+                    presenter.Content = mediaText;
+                }
+                else presenter.Content = Media;
+                if (MediaSize == OuroMediaSize.Icon) presenter.Foreground = OuroUI.Brush(muted);
+            }
         }
         var stacked = OuroUI.TextScale >= OuroUI.StackAtTextScale;
         if (actions is not null)
         {
-            Grid.SetRow(actions, stacked ? 1 : 0);
+            Grid.SetRow(actions, stacked ? 2 : 0);
             Grid.SetColumn(actions, stacked ? 1 : 2);
+            Grid.SetColumnSpan(actions, stacked ? 2 : 1);
             actions.HorizontalAlignment = HorizontalAlignment.Left;
             actions.Margin = new Thickness(stacked ? 0 : Gap, stacked ? 8 : 0, 0, 0);
             actions.Visibility = Actions is null ? Visibility.Collapsed : Visibility.Visible;
         }
+        if (content is not null)
+        {
+            Grid.SetRow(content, 1);
+            Grid.SetColumn(content, 1);
+            Grid.SetColumnSpan(content, 2);
+        }
+        AutomationProperties.SetName(this, Title);
         AutomationProperties.SetHelpText(this, Description);
         OuroUI.Report(this, "", "item", ("pressable", IsPressable), ("title", OuroPaint.Hex(ink)), ("description", OuroPaint.Hex(muted)),
-            ("surface", OuroPaint.Hex(fill == 0 ? surface : fill)), ("stacked", stacked),
+            ("surface", OuroPaint.Hex(fill == 0 ? surface : fill)), ("content", Content is not null), ("actions", Actions is not null), ("stacked", stacked),
             ("trimmed", (title?.IsTextTrimmed ?? false) || (description?.IsTextTrimmed ?? false)), ("textHeight", Math.Round(title?.ActualHeight ?? 0)));
+    }
+
+    private bool StopsRowPress(DependencyObject? source)
+    {
+        for (var current = source; current is not null && current != this; current = VisualTreeHelper.GetParent(current))
+            if (ReferenceEquals(current, actions) || current is Control { IsTabStop: true }) return true;
+        return false;
     }
 }
 

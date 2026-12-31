@@ -112,6 +112,31 @@ internal sealed class SpecCases
         ribs.Click += (_, _) => Hear("item.pressable-with-badge", "press");
         Case("item", "pressable-with-badge", ribs);
         Case("item", "static-row", new OuroItem { Title = "Lemon orzo", Description = "25 minutes" });
+        var content = Slot("content", "Like");
+        var rowActions = Slot("actions", "React");
+        var social = new OuroItem
+        {
+            Title = "Maya",
+            Description = "6 minutes ago",
+            MediaSize = OuroMediaSize.Icon,
+            Media = "🙂",
+            Content = content,
+            Actions = rowActions,
+        };
+        social.Click += (_, _) => Hear("item.pressable-with-content", "press");
+        content.Click += (_, _) => Hear("item.pressable-with-content", "content");
+        rowActions.Click += (_, _) => Hear("item.pressable-with-content", "action");
+        Case("item", "pressable-with-content", social);
+        var words = new OuroItem { Title = "Lentil soup", Description = "30 minutes", Content = new OuroBadge { Text = "Vegan", Tone = OuroTone.Success, Variant = OuroVariant.Soft } };
+        words.Click += (_, _) => Hear("item.pressable-with-words", "press");
+        Case("item", "pressable-with-words", words);
+        Case("item", "static-with-content", new OuroItem
+        {
+            Title = "Leo",
+            Description = "2 hours ago",
+            Content = Slot("content", "Like"),
+            Actions = Slot("actions", "React"),
+        });
         var acting = new OuroButton { Label = "Cook" };
         acting.Click += (_, _) => Hear("item.actions", "action");
         var soup = new OuroItem { Title = "Miso soup", Actions = acting };

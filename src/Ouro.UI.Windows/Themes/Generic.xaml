@@ -148,6 +148,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Border x:Name="MediaTile" Margin="0,0,16,0" CornerRadius="8" VerticalAlignment="Center">
                             <ContentPresenter
@@ -171,6 +172,12 @@
                                 TextWrapping="Wrap"
                             TextTrimming="CharacterEllipsis" />
                         </StackPanel>
+                        <ContentPresenter
+                            x:Name="ContentPresenter"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Grid.ColumnSpan="2"
+                            Content="{TemplateBinding Content}" />
                         <ContentPresenter
                             x:Name="ActionsPresenter"
                             Grid.Column="2"
