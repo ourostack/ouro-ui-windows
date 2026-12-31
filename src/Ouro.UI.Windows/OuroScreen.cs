@@ -335,9 +335,11 @@ public sealed partial class OuroScreen : UserControl
         var actions = Named("actions");
         var content = kids.Select(k => k.Element).Where(e => !media.Contains(e) && !actions.Contains(e)).ToList();
         foreach (var picture in media.OfType<OuroComposedImage>()) picture.Square = true;
+        // A picture has no width of its own.
+        foreach (var picture in actions.OfType<OuroComposedImage>()) picture.Width = 40;
         // Words in an icon tile are its symbol, which the row draws in the tile's colour and at its size.
         var symbol = item.MediaSize == OuroMediaSize.Icon ? media.OfType<TextBlock>().FirstOrDefault()?.Text : null;
-        // A picture has no width of its own, so it takes the place's.
+        // Before the words, it takes the place's.
         d.Media!.Width = item.MediaSize switch { OuroMediaSize.Medium => 64, OuroMediaSize.Large => 112, OuroMediaSize.Icon when !media.OfType<OuroComposedImage>().Any() => double.NaN, _ => 40 };
         Sync(d.Media, symbol is null ? media : []);
         Sync(d.Actions!, actions);

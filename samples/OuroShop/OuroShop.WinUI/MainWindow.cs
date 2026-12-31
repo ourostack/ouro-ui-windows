@@ -145,6 +145,7 @@ public sealed class MainWindow : Window
             "ring" => Column(16, Ring(), status),
             "ring-tab" => RingTab(status),
             "screen" => Column(16, Screen(), status),
+            "filled" => Column(16, FilledRows(), status),
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
@@ -768,6 +769,42 @@ public sealed class MainWindow : Window
         var why = new TextBlock { Text = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(why, "gallery.screen.agent-refused");
         return Column(16, screen, said, agent, why);
+    }
+
+    /// <summary>
+    /// The filled page: a row of each kind of app colour, light and dark, holding the controls that are drawn in the row's
+    /// two colours, and actions too long for their place. tools/filled.ps1 points at them and presses them with a real mouse.
+    /// </summary>
+    private StackPanel FilledRows()
+    {
+        T Id<T>(T e, string id) where T : FrameworkElement
+        {
+            AutomationProperties.SetAutomationId(e, id);
+            return e;
+        }
+        OuroItem Row(string name, string title, string fill)
+        {
+            var row = Id(new OuroItem
+            {
+                Title = title, Description = "6 minutes ago", Fill = fill,
+                Content = Column(12,
+                    Id(new OuroTextField { Label = "Reply", Text = "See you at noon" }, $"filled.{name}.field"),
+                    Id(new OuroSelect { Label = "Remind me", Value = "today", Options = [new OuroSelectOption("today", "Today"), new OuroSelectOption("friday", "Friday")] }, $"filled.{name}.select"),
+                    Id(new OuroCheckbox { Label = "Tell Maya" }, $"filled.{name}.checkbox"),
+                    Id(new OuroSwitch { Label = "Mute" }, $"filled.{name}.switch"),
+                    Id(new OuroButton { Label = "Sent", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left }, $"filled.{name}.disabled")),
+            }, $"filled.{name}");
+            row.Click += (_, _) => status.Text = $"{(status.Text.StartsWith("Pressed", StringComparison.Ordinal) ? status.Text : "Pressed")} {name}";
+            return row;
+        }
+        var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
+        var dark = Row("dark", "Leo", "#22314a");
+        Grid.SetColumn(dark, 1);
+        both.Children.Add(Row("light", "Maya", "#ffd166"));
+        both.Children.Add(dark);
+        return Column(24,
+            both,
+            Id(new OuroItem { Title = "Weekend plans with everyone from the lake house", Fill = "#4eac63", MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Actions = new OuroButton { Label = "Answer everyone at once" } }, "filled.long-actions"));
     }
 
     // The rows aren't pressable: this sample has nothing to open, and a row that can be pressed is inset for its highlight.

@@ -593,7 +593,8 @@ internal sealed partial class OuroTableLinkRow : Button
     internal void Paint()
     {
         var fill = IsPressed ? Press : inside ? Hover : Rest;
-        Background = fill == 0 ? null : OuroUI.Brush(fill);
+        // Clear, not empty: the room between the words takes the pointer too.
+        Background = OuroUI.Brush(fill);
         OuroUI.InFill(this, GetTemplateChild("Pointed") as Border);
     }
 

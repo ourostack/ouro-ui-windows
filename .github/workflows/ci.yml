@@ -332,6 +332,11 @@ jobs:
         run: |
           & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Point at, press and type in the controls on a filled row, with a real mouse
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/filled.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\filled.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

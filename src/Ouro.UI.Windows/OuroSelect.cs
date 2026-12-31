@@ -152,6 +152,8 @@ public sealed partial class OuroSelect : Control
         var p = OuroUI.SurfacePaint(this);
         var focused = box.FocusState != FocusState.Unfocused;
         var row = OuroUI.FillContext(this);
+        // Disabled, it hears no pointer leave.
+        if (!IsEnabled) pointed = false;
         var hasError = !string.IsNullOrEmpty(Error);
         var edge = focused ? p.Focus : hasError ? p.Error : p.Edge;
         var thickness = focused || (pointed && row is not null) ? 2 : 1;
