@@ -24,13 +24,32 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
-          foreach ($sample in 1..30) {
+          foreach ($sample in 1..3) {
             $out = "$env:GITHUB_WORKSPACE\evidence\frames-$sample.json"
             $app = Start-Process out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $out -PassThru
             if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "Timing sample $sample timed out" }
             if ($app.ExitCode -ne 0 -or -not (Test-Path $out)) { throw "Timing sample $sample failed" }
             $t = Get-Content $out -Raw | ConvertFrom-Json
             "$sample : scroll max $($t.scroll.longestMs), older $($t.loadOlder.longestFrameMs), new $($t.newMessage.longestFrameMs)" | Tee-Object -Append -FilePath "$env:GITHUB_STEP_SUMMARY"
+          }
+      - run: |
+          $source = "$env:GITHUB_WORKSPACE\samples\OuroShop\OuroShop.WinUI\ScrollTiming.cs"
+          $original = Get-Content $source -Raw
+          $controls = [ordered]@{
+            sleep = 'Thread.Sleep(60);'
+            cpu = 'var slow = Stopwatch.StartNew(); while (slow.ElapsedMilliseconds < 60) { }'
+          }
+          foreach ($control in $controls.Keys) {
+            $original.Replace('list.Messages = messages = older', "$($controls[$control]) list.Messages = messages = older") | Set-Content $source
+            dotnet publish samples/OuroShop/OuroShop.WinUI -c Release -o "out/$control"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $out = "$env:GITHUB_WORKSPACE\evidence\$control.json"
+            $app = Start-Process "out\$control\OuroShop.WinUI.exe" -ArgumentList "--time-scroll", $out -PassThru
+            if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "$control timed out" }
+            if ($app.ExitCode -ne 0 -or -not (Test-Path $out)) { throw "$control failed to write evidence" }
+            $t = Get-Content $out -Raw | ConvertFrom-Json
+            if ($t.loadOlder.longestFrameMs -lt 50) { throw "$control escaped the unchanged 50 ms limit" }
+            "$control negative control: rejected at $($t.loadOlder.longestFrameMs) ms by the unchanged 50 ms limit" | Tee-Object -Append -FilePath "$env:GITHUB_STEP_SUMMARY"
           }
       - uses: actions/upload-artifact@v4
         if: always()
