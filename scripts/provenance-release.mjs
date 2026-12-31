@@ -3,7 +3,7 @@
 // the release the code passes while the rest moves on.
 
 /** The case files that code written here must pass, so they can wait. core-cases.test.mts runs the others on core's own code, which moves with them. */
-export const WAITS = ["accessible-names", "screens", "turn"].map((name) => `vendor/core/${name}.cases.json`);
+export const WAITS = ["accessible-names", "screens", "turn", "ideas"].map((name) => `vendor/core/${name}.cases.json`);
 
 /** The release a recorded file comes from. */
 export const tagOf = (recorded, here) => recorded.files[here]?.coreTag ?? recorded.coreTag;
