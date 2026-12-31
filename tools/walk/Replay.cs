@@ -29,7 +29,7 @@ internal static class Replay
                     shop.Listen();
                     // A case that starts in an open panel starts once the panel has focus.
                     if (c["start"]!["opener"] is null && spec["behaviour"]!.AsArray().Any(b => b!["start"]!["opener"] is not null) && Wait.For(() => InPanel(Shop.Focused()) ? PanelId : null, 5000) is null)
-                        throw new InvalidOperationException("the panel the case starts in didn't open and take focus in 5 s");
+                        throw new InvalidOperationException($"the panel the case starts in {(shop.InPage(PanelId) is null ? "didn't open" : "is open and didn't take focus")} in 5 s; focus is on {(Shop.Focused() is { } on ? $"{Shop.Role(on)} \"{on.Current.Name}\"" : "nothing")}, and process {Hands.InFront()} is in front");
                     if (c["start"]!["focus"] is { } focus) Shop.Focus(Find(shop, focus));
                     foreach (var step in c["steps"]!.AsArray()) observed.Add(Step(shop, step!["input"]!));
                 }
