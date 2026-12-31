@@ -71,6 +71,43 @@ var problems = screen.Show(catalog, tree);           // empty, or why the last g
 - **An agent's card can't hold one.** Every check that takes an agent's catalog refuses a name with a dot in it, so `OuroComposedSurface` never draws `Screen.Button`, even in an app that draws it on its own screens. A screen's catalog is an `OuroScreenCatalog`, which nothing that takes an agent's catalog takes.
 - `OuroScreenRules` (in `Ouro.Actions`) is core's `screen.mts` in C#, and passes every case in core's `screens.cases.json`. Ouro Shop's `--page screen` is the gallery's screen; CI presses it by touch, by key and through UI Automation (`tools/screen.ps1`).
 
+## Got an idea?
+
+`OuroIdeas` is an optional native board for an app's own service, following core's
+[idea-board rules](https://github.com/ourostack/ouro-ui-core/blob/main/standard/hx/ideas.md).
+Put it once in the app's existing settings or menu, inside the page's scrolling content:
+
+```csharp
+var ideas = new OuroIdeas
+{
+    AppName = "My app",
+    EveryoneCanSee = true,
+    ReadBy = ["Company whose AI reads ideas"],
+    Service = myIdeasService, // implements IOuroIdeasService
+};
+```
+
+Without `Service`, no row or accessibility node appears and no request is made. The kit has no service,
+storage, telemetry, picture downloader or other network client. `LoadAsync` returns the app's JSON page;
+the board drops unknown fields (including names of senders) and keeps the last good page on a malformed reply.
+The page's `readBy`, including an empty list, overrides `ReadBy` in the disclosure before Send.
+
+The app implements the calls on `IOuroIdeasService`. A repeated send id must return the original idea;
+taking down an unknown id must retire a late send; changing an unknown id must refuse and retire it.
+Throw `OuroIdeasRefusal` only for a definite refusal with a reason safe to show. Any other exception means the
+call may have arrived: the paper and its identity stay available for a safe retry. `PickPicture`, `Drawing`
+and `Navigate` are optional app callbacks. Pictures are app-supplied bytes, never addresses opened from the page.
+
+An app can connect `AgentRead()` and `RunAgentActionAsync(action, id, words)` to its existing agent door.
+Actions are `read`, `send`, `change`, `answer`, `want`, `report`, `take-down`, `show`, `take-back` and
+`take-back-confirm`; taking back everything requires the separate confirmation. The board does not register
+another door or grant permission to an agent. The app must apply its existing consent and person-only rules.
+The snapshot contains only the parsed page, not arbitrary fields from the service.
+
+Ouro Shop has `--page ideas`, `--page ideas-shut` and `--page ideas-off`. The pure C# rule runs every
+vendored core case in `IdeasTests`; `IdeasDraftTests` covers ambiguous sends, edits and pictures.
+Hosted Windows CI runs the native keyboard and agent scenarios in `tools/ideas.ps1`.
+
 ## What's here
 
 | Package | What it is |

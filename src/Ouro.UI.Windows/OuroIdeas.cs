@@ -52,6 +52,11 @@ public sealed partial class OuroIdeas : UserControl
         AutomationProperties.SetAutomationId(send, "ideas.send");
         AutomationProperties.SetAutomationId(notice, "ideas.notice");
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Polite);
+        notice.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) =>
+        {
+            if (notice.IsLoaded && notice.Text.Length > 0)
+                FrameworkElementAutomationPeer.CreatePeerForElement(notice)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
         entry.Click += async (_, _) => await OpenAsync();
         back.Click += (_, _) => Close();
         paper.TextChanged += (_, words) =>
@@ -128,6 +133,7 @@ public sealed partial class OuroIdeas : UserControl
             draft = new();
             waiting = new();
             seen.Clear();
+            failedSeen.Clear();
             agentSends.Clear();
             opened = null;
             showing = busy = false;
@@ -188,6 +194,7 @@ public sealed partial class OuroIdeas : UserControl
         }
         Refresh();
         FocusId(opened is null ? "ideas.paper" : "ideas.detail-back");
+        if (opened is not null) AnnounceQuestion();
     }
 
     public void Close()
@@ -201,22 +208,32 @@ public sealed partial class OuroIdeas : UserControl
     }
 
     /// <summary>A sanitized, app-local snapshot. An app may expose it through its existing agent door.</summary>
-    public JsonObject AgentRead()
+    public JsonObject AgentRead(string? id = null)
     {
         var result = new JsonObject { ["available"] = service is not null, ["busy"] = busy || draft.Busy };
         if (service is null) return result;
         result["open"] = page?.Open;
         result["problem"] = draft.Problem ?? (notice.Text.Length > 0 ? notice.Text : null);
         result["draft"] = draft.Words;
+        result["actions"] = Strings(new[] { "read" }.Concat(page?.Open == true ? ["send"] : Array.Empty<string>())
+            .Concat(page?.Yours.Count > 0 ? ["take-back"] : Array.Empty<string>()));
         var ideas = new JsonArray();
         if (page is not null)
         {
-            foreach (var idea in page.Yours)
+            foreach (var idea in page.Yours.Where(x => id is null || x.Id == id))
                 ideas.Add(new JsonObject { ["id"] = idea.Id, ["words"] = idea.Words, ["state"] = idea.State,
-                    ["answer"] = OuroIdeasRules.ComeBack(idea) });
-            foreach (var idea in page.Others.Where(x => x.Place != "no" || x.Wanted))
+                    ["answer"] = OuroIdeasRules.ComeBack(idea), ["line"] = id is null ? null : idea.Line,
+                    ["drawing"] = id is null ? null : idea.Drawing?.Says,
+                    ["actions"] = Strings(new[] { "take-down" }.Concat(idea.CanChange ? ["change"] : Array.Empty<string>())
+                        .Concat(idea.State == "asked" ? ["answer"] : Array.Empty<string>())
+                        .Concat(idea.Spot is not null && Navigate is not null && !idea.Update ? ["show"] : Array.Empty<string>())) });
+            foreach (var idea in page.Others.Where(x => (id is null || x.Id == id) && (x.Place != "no" || x.Wanted)))
                 ideas.Add(new JsonObject { ["id"] = idea.Id, ["words"] = idea.Words ?? "An idea", ["state"] = idea.Place,
-                    ["answer"] = OuroIdeasRules.Status(idea) });
+                    ["answer"] = id is not null && !(idea.Place == "in" && idea.Update) ? idea.Answer ?? OuroIdeasRules.Status(idea) : OuroIdeasRules.Status(idea),
+                    ["line"] = id is null ? null : idea.Line, ["drawing"] = id is null ? null : idea.Drawing?.Says,
+                    ["actions"] = Strings((idea.CanReport ? new[] { "report" } : [])
+                        .Concat(!idea.Wanted && idea.Place is "idea" or "building" ? ["want"] : Array.Empty<string>())
+                        .Concat(idea.Spot is not null && Navigate is not null && !idea.Update ? ["show"] : Array.Empty<string>())) });
         }
         result["ideas"] = ideas;
         return result;
@@ -267,7 +284,7 @@ public sealed partial class OuroIdeas : UserControl
         RefreshPaper();
         var sent = await task;
         if (turn != generation) return false;
-        if (sent && current.IsEditing) { draft = waiting; waiting = new(); }
+        if (sent && current.IsEditing && !current.HasContent) { draft = waiting; waiting = new(); }
         notice.Text = sent ? "Sent. You'll usually get an answer in a few minutes." : current.Problem ?? "";
         Refresh();
         if (sent) await ReloadAsync();
@@ -364,13 +381,7 @@ public sealed partial class OuroIdeas : UserControl
         Visibility = service is null ? Visibility.Collapsed : Visibility.Visible;
         entry.Visibility = showing ? Visibility.Collapsed : Visibility.Visible;
         board.Visibility = showing ? Visibility.Visible : Visibility.Collapsed;
-        if (page is not null)
-        {
-            var news = OuroIdeasRules.NewsFor(page);
-            entry.Description = news?.Says ?? "";
-            entry.Actions = page.Yours.Any(x => x.Unseen) || page.Others.Any(x => x.Wanted && x.Unseen)
-                ? new OuroBadge { Text = "New" } : null;
-        }
+        RefreshEntry();
         RefreshPaper();
         FillSections();
         FillDetail();
@@ -436,7 +447,7 @@ public sealed partial class OuroIdeas : UserControl
             if (!string.IsNullOrEmpty(line)) row.Children.Add(Text(line));
             var expand = Button(mine?.State == "asked" ? "Is this what you meant?" : "An idea", () =>
             {
-                opened = id; Refresh(); FocusId("ideas.detail-back"); return Task.CompletedTask;
+                opened = id; Refresh(); FocusId("ideas.detail-back"); AnnounceQuestion(); return Task.CompletedTask;
             }, "ideas.open." + id);
             AutomationProperties.SetName(expand, OuroIdeasRules.NameFor(expand.Label, words));
             row.Children.Add(expand);
@@ -458,16 +469,21 @@ public sealed partial class OuroIdeas : UserControl
         {
             opened = null; Refresh(); FocusId("ideas.paper"); return Task.CompletedTask;
         }, "ideas.detail-back"));
-        detail.Children.Add(Text(words));
-        var line = mine is not null ? OuroIdeasRules.ComeBack(mine) : other!.Answer ?? OuroIdeasRules.Status(other);
+        FrameworkElement meaning = Text(words);
+        detail.Children.Add(meaning);
+        if (mine?.State == "asked") detail.Children.Add(new OuroPageHeader { Title = "Is this what you meant?", Level = OuroHeadingLevel.H2 });
+        var line = mine is not null ? OuroIdeasRules.ComeBack(mine)
+            : other is { Place: "in", Update: true } ? OuroIdeasRules.Status(other)
+            : other!.Answer ?? OuroIdeasRules.Status(other);
         if (!string.IsNullOrEmpty(line)) detail.Children.Add(Text(line));
-        if ((mine?.Line ?? other?.Line) is { } about) detail.Children.Add(Text(about));
+        if ((mine?.Line ?? other?.Line) is { } about) { meaning = Text(about); detail.Children.Add(meaning); }
         var drawing = mine?.Drawing ?? other?.Drawing;
         if (drawing is not null)
         {
             var drawingArea = new Grid { Height = 200 };
             drawingArea.Children.Add(Text(drawing.Says));
             detail.Children.Add(drawingArea);
+            meaning = drawingArea;
             if (Drawing is not null) _ = DrawAsync(drawingArea, drawing.Screen, drawing.Says, generation, opened);
         }
         void Action(string label, string action)
@@ -484,9 +500,8 @@ public sealed partial class OuroIdeas : UserControl
         if (other?.CanReport == true) Action("Report this", "report");
         if ((mine?.Spot ?? other?.Spot) is not null && Navigate is not null && !(mine?.Update ?? other?.Update ?? false))
             Action("Show me", "show");
-        var visibleMeaning = detail.Children.OfType<FrameworkElement>().Skip(2).FirstOrDefault() ?? detail;
-        if (mine?.Unseen == true) TrackSeen(visibleMeaning, mine.Id, mine.Given);
-        if (other?.Unseen == true) TrackSeen(visibleMeaning, other.Id, other.Place);
+        if (mine?.Unseen == true) TrackSeen(meaning, mine.Id, mine.Given);
+        if (other?.Unseen == true) TrackSeen(meaning, other.Id, other.Place);
     }
 
     private async Task DrawAsync(Grid area, string name, string says, int turn, string? id)
@@ -535,7 +550,7 @@ public sealed partial class OuroIdeas : UserControl
     private void TrackSeen(FrameworkElement element, string id, string given)
     {
         var turn = generation;
-        element.EffectiveViewportChanged += (_, e) =>
+        element.EffectiveViewportChanged += (sender, e) =>
         {
             var key = id + "\n" + given;
             if (turn != generation || !showing || service is null || busy || seen.Contains(key) ||
@@ -547,7 +562,17 @@ public sealed partial class OuroIdeas : UserControl
 
     private async Task SawAsync(IOuroIdeasService target, string id, string given, string key, int turn)
     {
-        try { await target.SawAsync(id, given); }
+        try
+        {
+            await target.SawAsync(id, given);
+            if (turn != generation || page is null) return;
+            page = page with
+            {
+                Yours = page.Yours.Select(x => x.Id == id && x.Given == given ? x with { Unseen = false } : x).ToArray(),
+                Others = page.Others.Select(x => x.Id == id && x.Place == given ? x with { Unseen = false } : x).ToArray(),
+            };
+            RefreshEntry();
+        }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             if (turn == generation)
@@ -579,6 +604,7 @@ public sealed partial class OuroIdeas : UserControl
     }
 
     private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+    private static JsonArray Strings(IEnumerable<string> words) => new(words.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
     private static OuroButton Button(string label, Func<Task> action, string id)
     {
         var button = new OuroButton { Label = label, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Left };
@@ -603,6 +629,21 @@ public sealed partial class OuroIdeas : UserControl
     {
         foreach (var words in agentSends.Where(x => x.Value.LastSubmissionId == id).Select(x => x.Key).ToArray())
             agentSends.Remove(words);
+    }
+
+    private void RefreshEntry()
+    {
+        entry.Description = OuroIdeasRules.NewsFor(page)?.Says ?? "";
+        entry.Actions = page is not null && (page.Yours.Any(x => x.Unseen) || page.Others.Any(x => x.Wanted && x.Unseen))
+            ? new OuroBadge { Text = "New" } : null;
+    }
+
+    private void AnnounceQuestion()
+    {
+        if (page?.Yours.FirstOrDefault(x => x.Id == opened && x.State == "asked") is not { } question) return;
+        DispatcherQueue.TryEnqueue(() => FrameworkElementAutomationPeer.CreatePeerForElement(this)?.RaiseNotificationEvent(
+            AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
+            "Is this what you meant? " + (question.Drawing?.Says ?? question.Line ?? question.Words), "ouro-ideas-question"));
     }
 }
 

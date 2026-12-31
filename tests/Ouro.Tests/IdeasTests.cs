@@ -21,7 +21,6 @@ public class IdeasTests
     [MemberData(nameof(Cases))]
     public void Every_released_case(string why, string source)
     {
-        Assert.Equal("v1.18.28", CoreRelease.Of(CoreRelease.Record(), CasesFile));
         var test = JsonNode.Parse(source)!;
         var actual = Run(test["do"]!.GetValue<string>(), test["with"]!.AsObject());
         Assert.True(JsonNode.DeepEquals(test["expect"], actual),

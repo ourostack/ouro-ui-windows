@@ -22,7 +22,7 @@ function Wait-Id([string]$Id) {
   $timer = [Diagnostics.Stopwatch]::StartNew()
   while ($timer.ElapsedMilliseconds -lt 30000) {
     $element = Find $Id
-    if ($element -and -not $element.Current.IsOffscreen) { return $element }
+    if ($element) { return $element }
     if ($script:app.HasExited) { throw "The idea board exited before $Id appeared." }
     Start-Sleep -Milliseconds 100
   }

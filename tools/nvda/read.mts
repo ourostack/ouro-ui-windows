@@ -66,6 +66,13 @@ try {
     judge("Tab to the ring says its name and the chosen size", said(entered, "M") && entered.some((p) => p.includes("Size")), '"Size" and "M"');
     judge("Down chooses the next size and says it", said(await press("Down"), "L"), '"L"');
     judge("Up chooses the one before and says it", said(await press("Up"), "M"), '"M"');
+  } else if (page === "ideas") {
+    const question = (await press("Enter")).concat(await listen()).join(" | ");
+    judge("idea question says what it means", question.includes("Is this what you meant?") && question.includes("shopping list grouped by aisle"), "the question and the drawing's words");
+    const paper = await press("Enter");
+    judge("idea paper is named", paper.some((p) => p.includes("Your idea")), '"Your idea"');
+    const action = await press("Tab");
+    judge("idea row action names its idea", action.some((p) => p.includes("Is this what you meant?") && p.includes("Group my groceries by aisle")), "the question and its idea");
   } else if (page === "list") {
     // A row is a list item, a button and its words to UI Automation, all with the same name; a person who presses Tab to it hears that name once.
     for (let i = 0; i < 10 && !heard.some((p) => p.includes("Braised short ribs")); i++) heard.splice(0, heard.length, ...(await press("Tab")));

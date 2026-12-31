@@ -132,11 +132,16 @@ jobs:
             dialog = "$behaviour dialog/escape-closes-it-and-focus-returns"
             select = "$behaviour select/escape-keeps-the-choice"
             list = "--page journey --journey `"$env:GITHUB_WORKSPACE\vendor\core\journeys\list.journey.json`""
+            ideas = "--page ideas"
           }
           foreach ($page in $pages.Keys) {
             Get-Process -Name OuroShop.WinUI -ErrorAction SilentlyContinue | Stop-Process -Force
             Start-Process -FilePath $env:APP -ArgumentList "$($pages[$page]) --theme light" | Out-Null
-            [void](Wait-OuroElement OuroShop.WinUI end)
+            if ($page -eq "ideas") {
+              (Wait-OuroElement OuroShop.WinUI ideas.entry).SetFocus()
+            } else {
+              [void](Wait-OuroElement OuroShop.WinUI end)
+            }
             Start-Sleep -Seconds 3
             cmd /c "node tools/nvda/read.mts $page >> ""$env:EV\nvda.log"" 2>&1"
             if ($LASTEXITCODE) { $code = $LASTEXITCODE }

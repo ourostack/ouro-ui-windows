@@ -80,7 +80,7 @@ public sealed class OuroIdeasDraft
                 {
                     await service.ChangeAsync(id, words);
                     ClearIfUnchanged(words, picture);
-                    Problem = null;
+                    ClearProblem();
                     return true;
                 }
                 catch (OuroIdeasRefusal refusal)
@@ -103,7 +103,7 @@ public sealed class OuroIdeasDraft
                     await service.ChangeAsync(previous.Id, words);
                     pending = null;
                     ClearIfUnchanged(words, picture);
-                    Problem = null;
+                    ClearProblem();
                     return true;
                 }
                 catch (OuroIdeasRefusal) { pending = null; }
@@ -119,7 +119,7 @@ public sealed class OuroIdeasDraft
             }
             pending = null;
             ClearIfUnchanged(words, picture);
-            Problem = null;
+            ClearProblem();
             return true;
         }
         catch (OuroIdeasRefusal refusal) { SetProblem(refusal.Message, true); return false; }
@@ -139,4 +139,5 @@ public sealed class OuroIdeasDraft
     }
 
     private void SetProblem(string says, bool refusal) { Problem = says; IsRefusal = refusal; }
+    private void ClearProblem() { Problem = null; IsRefusal = false; }
 }
