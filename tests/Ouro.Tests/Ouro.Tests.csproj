@@ -32,5 +32,6 @@
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroTurn.cs" Link="Kit\OuroTurn.cs" />
     <!-- OuroScreen's turns: each event checked when its turn comes, after the app answered the one before. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTurns.cs" Link="Kit\OuroScreenTurns.cs" />
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTextFieldState.cs" Link="Kit\OuroScreenTextFieldState.cs" />
   </ItemGroup>
 </Project>

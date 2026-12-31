@@ -152,6 +152,50 @@ public class ScreenTests
         Assert.Contains(OuroScreenRules.TreeProblems(Catalog, invalidEdit), p => p.Path == "/children/0/props/edit");
     }
 
+    [Fact]
+    public void Screen_TextField_counts_from_the_tree_and_ignores_stale_echoes()
+    {
+        var state = new OuroScreenTextFieldState();
+        Assert.True(state.ReceiveTree("starting value", "4"));
+        Assert.Equal("starting value", state.Text);
+        Assert.True(state.UserChanged("(555) 010-0123"));
+        Assert.Equal(5, state.Edit);
+        Assert.Equal("(555) 010-0123", state.Text);
+
+        var change = state.Change("to")!;
+        Assert.Equal("change", change.Event);
+        Assert.Equal("(555) 010-0123", change.Value!["text"]!.GetValue<string>());
+        Assert.Equal(5, change.Value["edit"]!.GetValue<long>());
+        Assert.False(state.ReceiveTree("stale value", "4"));
+        Assert.Equal("(555) 010-0123", state.Text);
+        Assert.False(state.ReceiveTree("(555) 010-0123", "5"));
+        Assert.Null(state.Change("to"));
+    }
+
+    [Fact]
+    public void Screen_TextField_holds_tree_echoes_until_composition_finishes()
+    {
+        var state = new OuroScreenTextFieldState();
+        state.ReceiveTree("start", "4");
+        state.CompositionStarted();
+        state.UserChanged("に");
+        Assert.False(state.ReceiveTree("に!", "5"));
+        Assert.Equal("に", state.Text);
+        Assert.Null(state.Change("to"));
+
+        Assert.True(state.CompositionEnded());
+        Assert.Equal("に!", state.Text);
+        Assert.Null(state.Change("to"));
+
+        state.CompositionStarted();
+        state.UserChanged("日本");
+        Assert.False(state.ReceiveTree("older", "5"));
+        state.UserChanged("日本語");
+        Assert.False(state.CompositionEnded());
+        Assert.Equal("日本語", state.Text);
+        Assert.Equal(7, state.Edit);
+    }
+
     // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact.
     [SameReleaseFact(CasesFile, ButtonFile)]
     public void Screen_Button_has_its_component_specs_props_and_events()
