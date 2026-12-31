@@ -111,6 +111,12 @@ public class ScreenTests
         Assert.Throws<NotSupportedException>(() => ((IDictionary<string, OuroScreenPart>)Catalog.Components).Add("App.Late", Catalog.Components["App.Wheel"]));
     }
 
+    [Fact]
+    public void Screen_TextField_is_a_screen_part()
+    {
+        Assert.Contains("Screen.TextField", OuroScreenRules.Components.Keys);
+    }
+
     // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact.
     [SameReleaseFact(CasesFile, ButtonFile)]
     public void Screen_Button_has_its_component_specs_props_and_events()
