@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "swipe-actions",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "summary": "A list row whose actions a swipe reveals; the same actions are always one press away in a menu, so a swipe is never the only way.",
   "role": "group",
   "properties": [
@@ -37,7 +37,7 @@
         "warning"
       ],
       "default": "secondary",
-      "description": "The colour behind each side's first action, the one a long swipe commits, such as destructive for Delete. The other actions are secondary."
+      "description": "The colour behind each side's first action, the one a long swipe commits, such as destructive for Delete. The other actions are secondary. In an app's own screen (Screen.SwipeActions) each action is a button with a tone of its own instead, and that is its colour, first or not."
     }
   ],
   "slots": [
@@ -49,17 +49,17 @@
   "events": [
     {
       "name": "menu",
-      "description": "The actions menu opened, from the actions button or by a long press on the row. It holds the same actions as the swipe."
+      "description": "The actions menu opened, from the actions button or by a long press on the row. It holds the same actions as the swipe, the leading ones first."
     },
     {
       "name": "action",
-      "description": "An action was chosen, by a swipe past 60% of the row's width on its primary action, by a press on a revealed action, or from the menu."
+      "description": "An action was chosen, by a swipe past 60% of the row's width on its primary action, by a press on a revealed action, or from the menu. When the primary action can't be used now, a long swipe springs back and chooses nothing."
     }
   ],
   "states": [
     {
       "name": "rest",
-      "description": "The row alone. Its actions button shows at the end for a pointer and is hidden from sight on a touch screen, where a long press opens the menu; assistive technology reaches it on any device."
+      "description": "The row alone. Its actions button shows at the end for a pointer and is hidden from sight on a touch screen, where a long press opens the menu; assistive technology reaches it on any device. With no actions there is no such button, no menu and nothing to swipe. On a row with a fill, the button's symbol and focus ring are in the row's words' colour (standard/hx/fills.md)."
     },
     {
       "name": "pressed",

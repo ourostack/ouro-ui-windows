@@ -383,9 +383,9 @@ public static class OuroComposed
     /// <summary>Ouro HX's catalog components, named as on web (core's <c>COMPONENTS</c>).</summary>
     public static readonly IReadOnlyDictionary<string, OuroComponentSpec> Components = new Dictionary<string, OuroComponentSpec>
     {
-        ["Card"] = Spec("A raised surface that groups one thing's content; its children stack vertically.",
+        ["Card"] = Spec("A raised surface that groups one thing's content; its children stack vertically, as in a vertical Stack.",
             ("children", Prop("What the card holds, top to bottom.", OuroPropKind.Children, true))),
-        ["Stack"] = Spec("Lays children out in a column or a row with HX spacing.",
+        ["Stack"] = Spec("Lays children out in a column or a row with HX spacing. In a column, children keep their own width from the leading edge, and cards, images, alerts, fields and separators fill it. In a row, children keep their own size, centred on their line.",
             ("children", Prop("What the stack holds, in order.", OuroPropKind.Children, true)),
             ("direction", Choice("vertical stacks top to bottom; horizontal lays out a row that wraps.", ["vertical", "horizontal"], "vertical")),
             ("gap", Choice("Space between children, from HX's spacing scale.", ["none", "small", "medium", "large"], "medium"))),
