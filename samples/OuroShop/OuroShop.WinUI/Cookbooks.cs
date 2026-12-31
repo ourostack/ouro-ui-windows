@@ -18,7 +18,8 @@ internal static class Cookbooks
     {
         var rows = new StackPanel();
         foreach (var word in words.Split(", ")) rows.Children.Add(new OuroButton { Label = word, Tone = OuroTone.Secondary, Variant = OuroVariant.Plain, Height = RowHeight, HorizontalAlignment = HorizontalAlignment.Stretch, IsTabStop = rows.Children.Count == 0 });
-        AutomationProperties.SetAutomationId(rows.Children[0], "slot.content");
+        // Every row is the app's own, in the case's content; the first is where Tab stops.
+        for (var i = 0; i < rows.Children.Count; i++) AutomationProperties.SetAutomationId(rows.Children[i], i == 0 ? "slot.content" : $"slot.content.{i + 1}");
         foreach (var row in rows.Children.Cast<OuroButton>()) row.Click += (_, _) => pressed?.Invoke();
         rows.KeyDown += Move;
         var sheet = new OuroSheet { Title = title, Side = OuroSheetSide.Bottom, PanelContent = rows };
