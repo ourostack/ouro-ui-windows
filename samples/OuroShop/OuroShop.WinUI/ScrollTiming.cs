@@ -111,8 +111,9 @@ internal static class ScrollTiming
             }, new JsonSerializerOptions { WriteIndented = true }));
             Application.Current.Exit();
         }
+    }
 
-        private readonly record struct Snapshot(ulong Cpu, ulong Cycles, long Allocated, TimeSpan Pause, int Gen0, int Gen1, int Gen2)
+    private readonly record struct Snapshot(ulong Cpu, ulong Cycles, long Allocated, TimeSpan Pause, int Gen0, int Gen1, int Gen2)
         {
             public static Snapshot Now()
             {
@@ -144,7 +145,6 @@ internal static class ScrollTiming
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
-    }
 
     private static object Sum(IEnumerable<double> frames)
     {
