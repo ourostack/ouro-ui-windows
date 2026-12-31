@@ -790,6 +790,7 @@ public sealed class MainWindow : Window
                 Content = Column(12,
                     Id(new OuroTextField { Label = "Reply", Text = "See you at noon" }, $"filled.{name}.field"),
                     Id(new OuroSelect { Label = "Remind me", Value = "today", Options = [new OuroSelectOption("today", "Today"), new OuroSelectOption("friday", "Friday")] }, $"filled.{name}.select"),
+                    Id(new OuroComposer { Label = $"Message {title}", Placeholder = "Write a message" }, $"filled.{name}.composer"),
                     Id(new OuroCheckbox { Label = "Tell Maya" }, $"filled.{name}.checkbox"),
                     Id(new OuroSwitch { Label = "Mute" }, $"filled.{name}.switch"),
                     Id(new OuroButton { Label = "Sent", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left }, $"filled.{name}.disabled")),
@@ -804,7 +805,7 @@ public sealed class MainWindow : Window
         both.Children.Add(dark);
         return Column(24,
             both,
-            Id(new OuroItem { Title = "Weekend plans with everyone from the lake house", Fill = "#4eac63", MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Actions = new OuroButton { Label = "Answer everyone at once" } }, "filled.long-actions"));
+            Id(new OuroItem { Title = "Weekend plans with everyone from the lake house", Fill = "#4eac63", MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Actions = new OuroButton { Label = "Answer everyone at the lake house at once" } }, "filled.long-actions"));
     }
 
     // The rows aren't pressable: this sample has nothing to open, and a row that can be pressed is inset for its highlight.

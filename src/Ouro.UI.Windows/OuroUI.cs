@@ -180,8 +180,12 @@ public static class OuroUI
             uint window = System(UIElementType.Window), text = System(UIElementType.WindowText), highlight = System(UIElementType.Highlight);
             return new OuroSurfacePaint(window, window, text, text, text, text, text, highlight, text, highlight, System(UIElementType.HighlightText));
         }
-        if (FillContext(e) is { } row)
-            return OuroPaint.SurfaceInFill(row.Colors, row.Reversed);
+        return FillContext(e) is { } row ? OuroPaint.SurfaceInFill(row.Colors, row.Reversed) : PagePaint(e);
+    }
+
+    /// <summary>The theme's surface, whatever filled row the element is in: for what opens over the page. Not for a contrast theme.</summary>
+    internal static OuroSurfacePaint PagePaint(FrameworkElement e)
+    {
         var c = Colors(e);
         return OuroPaint.Surface(new OuroSurfaceSource(Behind(e), Argb(c.Background), Argb(c.Foreground), Argb(c.MutedForeground), Argb(c.Border), Argb(c.Input), Argb(c.Ring), Argb(c.Primary), Argb(c.PrimaryForeground), Argb(c.Destructive)));
     }

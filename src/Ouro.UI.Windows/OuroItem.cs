@@ -319,9 +319,10 @@ public sealed partial class OuroItem : Control
 /// </summary>
 public sealed partial class OuroItemPanel : Panel
 {
-    private const double ContentGap = 4, StackedActionsGap = 8;
+    // The least the actions leave the words, when the words want that much.
+    private const double ContentGap = 4, StackedActionsGap = 8, WordsRoom = 96;
 
-    private bool stacked, under;
+    private bool stacked;
     private double? drop;
     private double column, wordsTop, tileTop, contentTop, actionsTop;
 
@@ -347,10 +348,10 @@ public sealed partial class OuroItemPanel : Panel
         var all = availableSize.Width;
         var picture = Fit(tile, double.PositiveInfinity);
         column = Shows(tile) ? picture.Width + OuroItem.Gap : 0;
-        var acts = Fit(actions, all - column);
-        // Actions that would leave the words too narrow to read go under them.
-        under = stacked || (Shows(actions) && all - column - OuroItem.Gap - acts.Width < Math.Min(Fit(words, double.PositiveInfinity).Width, (all - column) / 2));
-        var beside = !under && Shows(actions) ? OuroItem.Gap + acts.Width : 0;
+        // Beside the words, long actions wrap or shorten rather than leave the words no room.
+        var room = stacked || !Shows(actions) ? 0 : OuroItem.Gap + Math.Min(Fit(words, double.PositiveInfinity).Width, Math.Min(WordsRoom, (all - column) / 2));
+        var acts = Fit(actions, all - column - room);
+        var beside = !stacked && Shows(actions) ? OuroItem.Gap + acts.Width : 0;
         var text = Fit(words, all - column - beside);
         var more = Fit(content, stacked ? all : all - column);
         // The words and the actions beside them share a line, each in its middle.
@@ -369,12 +370,12 @@ public sealed partial class OuroItemPanel : Panel
         var bottom = stacked ? Math.Max(head, tileBottom) : head;
         contentTop = bottom + ContentGap;
         if (Shows(content)) bottom = contentTop + more.Height;
-        if (under && Shows(actions))
+        if (stacked && Shows(actions))
         {
-            actionsTop = Math.Max(bottom, tileBottom) + StackedActionsGap;
+            actionsTop = bottom + StackedActionsGap;
             bottom = actionsTop + acts.Height;
         }
-        var width = Math.Max(column + text.Width + beside, Math.Max((stacked ? 0 : column) + more.Width, under ? column + acts.Width : 0));
+        var width = Math.Max(column + text.Width + beside, Math.Max((stacked ? 0 : column) + more.Width, stacked ? column + acts.Width : 0));
         return new Size(width, Math.Max(bottom, tileBottom));
     }
 
@@ -385,11 +386,11 @@ public sealed partial class OuroItemPanel : Panel
         var (tile, words, content, actions) = (Children[0], Children[1], Children[2], Children[3]);
         Rect At(double x, double y, double width, UIElement part) => new(x, y, Math.Max(0, width), part.DesiredSize.Height);
         var acts = actions.DesiredSize.Width;
-        var beside = !under && actions.Visibility == Visibility.Visible ? OuroItem.Gap + acts : 0;
+        var beside = !stacked && actions.Visibility == Visibility.Visible ? OuroItem.Gap + acts : 0;
         tile.Arrange(At(0, tileTop, tile.DesiredSize.Width, tile));
         words.Arrange(At(column, wordsTop, finalSize.Width - column - beside, words));
         content.Arrange(stacked ? At(0, contentTop, finalSize.Width, content) : At(column, contentTop, finalSize.Width - column, content));
-        actions.Arrange(under ? At(column, actionsTop, finalSize.Width - column, actions) : At(finalSize.Width - acts, actionsTop, acts, actions));
+        actions.Arrange(stacked ? At(column, actionsTop, finalSize.Width - column, actions) : At(finalSize.Width - acts, actionsTop, acts, actions));
         return finalSize;
     }
 }

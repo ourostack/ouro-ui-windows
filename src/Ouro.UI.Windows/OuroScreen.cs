@@ -278,6 +278,8 @@ public sealed partial class OuroScreen : UserControl
         }
         // The row whose media it is squares it after this.
         if (d.Element is OuroComposedImage picture) picture.Square = false;
+        // And the row whose actions hold it gives it a width after this.
+        if (d.Element is OuroComposedImage or OuroSeparator) d.Element.Width = double.NaN;
         // What UI Automation reads.
         AutomationProperties.SetAutomationId(d.Element, "screen." + id);
         var label = props["@label"] is JsonValue l ? OuroComposed.AsText(l) : null;
@@ -335,8 +337,7 @@ public sealed partial class OuroScreen : UserControl
         var actions = Named("actions");
         var content = kids.Select(k => k.Element).Where(e => !media.Contains(e) && !actions.Contains(e)).ToList();
         foreach (var picture in media.OfType<OuroComposedImage>()) picture.Square = true;
-        // A picture has no width of its own.
-        foreach (var picture in actions.OfType<OuroComposedImage>()) picture.Width = 40;
+        foreach (var action in actions) Size(action);
         // Words in an icon tile are its symbol, which the row draws in the tile's colour and at its size.
         var symbol = item.MediaSize == OuroMediaSize.Icon ? media.OfType<TextBlock>().FirstOrDefault()?.Text : null;
         // Before the words, it takes the place's.
@@ -347,6 +348,14 @@ public sealed partial class OuroScreen : UserControl
         item.Media = symbol is not null ? symbol : media.Count > 0 ? d.Media : null;
         item.Actions = actions.Count > 0 ? d.Actions : null;
         item.Content = content.Count > 0 ? d.Holds : null;
+    }
+
+    // Actions take their own width, and a picture or a line has none.
+    private static void Size(FrameworkElement part)
+    {
+        if (part is OuroComposedImage or OuroSeparator) part.Width = 40;
+        else if (part is OuroCard { Content: FrameworkElement held }) Size(held);
+        else if (part is Panel panel and not OuroComposedSelect) foreach (var child in panel.Children.OfType<FrameworkElement>()) Size(child);
     }
 
     // A part that only shows things, drawn as OuroComposedSurface draws it, from its own map.

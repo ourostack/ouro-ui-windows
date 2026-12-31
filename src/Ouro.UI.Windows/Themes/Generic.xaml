@@ -572,6 +572,7 @@
                                 <local:OuroButton x:Name="SendButton" Grid.Column="1" Margin="4" VerticalAlignment="Bottom" />
                             </Grid>
                         </Border>
+                        <Border x:Name="Ring" Margin="-4" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                         <TextBlock x:Name="ReasonText" Grid.Row="1" TextWrapping="Wrap" IsTextScaleFactorEnabled="True" HighContrastAdjustment="None" />
                     </Grid>
                 </ControlTemplate>

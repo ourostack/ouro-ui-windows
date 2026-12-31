@@ -281,6 +281,7 @@ internal sealed partial class OuroComposedSelect : StackPanel
 
     private readonly TextBlock label, hint;
     private readonly Dictionary<string, SolidColorBrush> brushes = [];
+    private bool pointed;
 
     public OuroComposedSelect(string label, string hint, IReadOnlyList<string> options, string chosen)
     {
@@ -304,6 +305,9 @@ internal sealed partial class OuroComposedSelect : StackPanel
         {
             if (Box.SelectedItem is string option) Chosen?.Invoke(this, option);
         };
+        Box.PointerEntered += (_, _) => { pointed = true; Paint(); };
+        Box.PointerExited += (_, _) => { pointed = false; Paint(); };
+        Box.IsEnabledChanged += (_, _) => { pointed = false; Paint(); };
         Children.Add(this.label);
         Children.Add(Box);
         Children.Add(this.hint);
@@ -320,7 +324,18 @@ internal sealed partial class OuroComposedSelect : StackPanel
         var p = OuroUI.SurfacePaint(this);
         label.Foreground = OuroUI.Brush(p.Text);
         hint.Foreground = OuroUI.Brush(p.Muted);
-        foreach (var (key, colour) in Brushes) brushes[key].Color = ((SolidColorBrush)OuroUI.Brush(colour(p))).Color;
+        var row = OuroUI.FillContext(this);
+        // The list opens over the page, so it is the theme's; the box in a filled row changes no colour under a pointer or a press, and its edge thickens.
+        var page = row is null ? p : OuroUI.PagePaint(this);
+        foreach (var (key, colour) in Brushes)
+        {
+            var list = key.StartsWith("ComboBoxItem", StringComparison.Ordinal) || key is "ComboBoxDropDownBackground" or "ComboBoxDropDownBorderBrush" or "ComboBoxDropDownForeground";
+            var argb = row is not null && key is ("ComboBoxBackgroundPointerOver" or "ComboBoxBackgroundPressed") ? p.Field : colour(list ? page : p);
+            brushes[key].Color = ((SolidColorBrush)OuroUI.Brush(argb)).Color;
+        }
+        OuroUI.FillFocus(Box, row);
+        if (row is null) Box.ClearValue(Control.BorderThicknessProperty);
+        else Box.BorderThickness = new Thickness(pointed ? 2 : 1);
         Box.CornerRadius = new CornerRadius(OuroUI.Theme.Radius / 2);
     }
 }

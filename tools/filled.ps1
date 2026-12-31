@@ -1,6 +1,7 @@
-# Points at and presses the controls on the gallery's filled page with a real mouse, in light and dark, and checks that a pointer draws an edge on each,
+# Points at and presses the controls on the gallery's filled page with a real mouse, in light and dark, and checks that a pointer adds an edge in the row's words' colour to each
+# and none to a disabled one,
 # that a press on a control, or on a disabled one, never presses the row under it, that a press on the row's own words does, once, that selected words
-# in a field can still be read, and that actions too long to share a line with the row's words go under them. Saves a picture of each theme.
+# in a field can still be read, and that long actions beside a row's words leave the words room. Saves a picture of each theme.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
@@ -26,10 +27,10 @@ function Shot($R) {
   $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen([int]$R.X, [int]$R.Y, 0, 0, $b.Size); $g.Dispose()
   return $b
 }
-# How many pixels differ between two pictures of one place.
-function Changed($A, $B) {
+# How many pixels of a picture are exactly a colour. The row's own hover shade is never its words' colour.
+function Count($B, [int]$Argb) {
   $n = 0
-  for ($y = 0; $y -lt $A.Height; $y += 2) { for ($x = 0; $x -lt $A.Width; $x += 2) { if ($A.GetPixel($x, $y) -ne $B.GetPixel($x, $y)) { $n++ } } }
+  for ($y = 0; $y -lt $B.Height; $y++) { for ($x = 0; $x -lt $B.Width; $x++) { if ($B.GetPixel($x, $y).ToArgb() -eq $Argb) { $n++ } } }
   return $n
 }
 function Light($C) {
@@ -58,9 +59,10 @@ foreach ($theme in "light", "dark") {
   Start-Sleep -Seconds 2
   Away
   & "$PSScriptRoot\screenshot.ps1" -Out ($Out -replace '\.json$', "-$theme.png") -ProcessName $ProcessName | Out-Null
-  $pressed = 0
   foreach ($row in "light", "dark") {
-    foreach ($part in "field", "select", "checkbox", "switch", "disabled") {
+    # Black words on the light fill and white on the dark one, whatever the theme.
+    $ink = if ($row -eq "light") { [System.Drawing.Color]::FromArgb(255, 0, 0, 0).ToArgb() } else { [System.Drawing.Color]::FromArgb(255, 255, 255, 255).ToArgb() }
+    foreach ($part in "field", "select", "composer", "checkbox", "switch", "disabled") {
       $r = Box "filled.$row.$part"
       # The field's and the select's own box is their last line; the others are all control.
       $x = [int]($r.X + [Math]::Min(24, $r.Width / 2)); $y = [int]($r.Y + $r.Height - 14)
@@ -69,15 +71,16 @@ foreach ($theme in "light", "dark") {
       $before = Shot $wide
       [OuroMouse]::To($x, $y); Start-Sleep -Milliseconds 500
       $after = Shot $wide
-      $n = Changed $before $after
-      $result["$theme.$row.$part.pointed"] = $n
-      if ($part -ne "disabled") { $result["$theme.$row.$part.edge"] = $n -gt 20 }
+      $n = (Count $after $ink) - (Count $before $ink)
+      $result["$theme.$row.$part.edgePixels"] = $n
+      # A 2-point edge adds at least a line along the top and the bottom of the smallest control here, a 20-point box.
+      if ($part -eq "disabled") { $result["$theme.$row.$part.noEdge"] = [Math]::Abs($n) -lt 10 } else { $result["$theme.$row.$part.edge"] = $n -ge 40 }
       [OuroMouse]::Press(); Start-Sleep -Milliseconds 500
       if ($part -eq "select") { [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep -Milliseconds 500 }
       if ($part -eq "field") {
         [System.Windows.Forms.SendKeys]::SendWait("^a"); Start-Sleep -Milliseconds 400
-        # Inside the box, from the first letter's side to well before the last one: all of it selected.
-        $words = Shot (New-Object System.Windows.Rect ($r.X + 16), ($r.Y + $r.Height - 26), 70, 16)
+        # Inside the selected line, which is about 19 points high in the middle of a 44-point box, so nothing unselected is in it.
+        $words = Shot (New-Object System.Windows.Rect ($r.X + 16), ($r.Y + $r.Height - 28), 70, 12)
         $words.Save(($Out -replace '\.json$', "-$theme-$row-selected.png"), [System.Drawing.Imaging.ImageFormat]::Png)
         $contrast = Contrast $words
         $result["$theme.$row.selected.contrast"] = $contrast
@@ -94,8 +97,9 @@ foreach ($theme in "light", "dark") {
 }
 $long = Find "filled.long-actions"
 $button = $long.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($script:Uia::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
-# Beside the words they would start past the row's middle; under them they start where the words do.
-$result.longActionsGoUnder = $button.Current.BoundingRectangle.X -lt $long.Current.BoundingRectangle.X + 40
+# The words keep 96 points of the row, past its 16-point inset, and the button stays beside them and inside the row.
+$row = $long.Current.BoundingRectangle; $act = $button.Current.BoundingRectangle
+$result.longActionsLeaveRoom = $act.X -ge $row.X + 16 + 96 -and $act.Right -le $row.Right
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out
