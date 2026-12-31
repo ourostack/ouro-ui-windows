@@ -53,6 +53,7 @@ public sealed partial class OuroTextField : Control
     private Button? clear, reveal;
     private FontIcon? revealGlyph;
     private bool revealed;
+    private bool composing;
 
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), typeof(string), "");
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(OuroTextField), new PropertyMetadata("", (d, _) => ((OuroTextField)d).TextSet()));
@@ -122,6 +123,12 @@ public sealed partial class OuroTextField : Control
     /// <summary>Enter in a one-line field.</summary>
     public event EventHandler<string>? Submitted;
 
+    internal event EventHandler? InputLostFocus;
+
+    internal event EventHandler? CompositionStarted;
+
+    internal event EventHandler? CompositionEnded;
+
     private static DependencyProperty Register(string name, System.Type type, object fallback) =>
         DependencyProperty.Register(name, type, typeof(OuroTextField), new PropertyMetadata(fallback, (d, _) => ((OuroTextField)d).Refresh()));
 
@@ -171,10 +178,27 @@ public sealed partial class OuroTextField : Control
     private void Watch(Control box)
     {
         box.GotFocus += (_, _) => Refresh();
-        box.LostFocus += (_, _) => Refresh();
+        box.LostFocus += (_, _) =>
+        {
+            Refresh();
+            InputLostFocus?.Invoke(this, EventArgs.Empty);
+        };
+        if (box is TextBox textBox)
+        {
+            textBox.TextCompositionStarted += (_, _) =>
+            {
+                composing = true;
+                CompositionStarted?.Invoke(this, EventArgs.Empty);
+            };
+            textBox.TextCompositionEnded += (_, _) =>
+            {
+                composing = false;
+                CompositionEnded?.Invoke(this, EventArgs.Empty);
+            };
+        }
         box.KeyDown += (_, e) =>
         {
-            if (e.Key == VirtualKey.Enter && !IsMultiline) Submitted?.Invoke(this, Text);
+            if (e.Key == VirtualKey.Enter && !IsMultiline && !composing) Submitted?.Invoke(this, Text);
         };
     }
 

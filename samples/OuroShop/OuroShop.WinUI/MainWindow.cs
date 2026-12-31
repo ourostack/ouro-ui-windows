@@ -708,11 +708,10 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen.Buttons (a preview) and drawn by
+    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen parts (a preview) and drawn by
     /// OuroScreen, which tools/screen.ps1 presses by touch, by key and through UI Automation. The app takes a second to
-    /// answer each press, as a send over the network can, so a second tap on Send, or a tap on "Delete 3 photos" once it
-    /// says 5, lands before the answer and is refused. Under it, an agent's card that holds a Screen.Button, which
-    /// OuroComposedSurface refuses though this app draws the same part on its own screen.
+    /// answer each event, as a send over the network can, so typing can continue while its tree response is on the way.
+    /// Under it, an agent's card that holds a Screen.Button, which OuroComposedSurface refuses though this app draws it.
     /// </summary>
     private StackPanel Screen()
     {
@@ -720,22 +719,55 @@ public sealed class MainWindow : Window
             new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
         var count = 3;
         var sent = false;
+        var address = "maya@";
+        var addressEdit = "4";
         JsonObject Tree() => Node("photos", "Card", new JsonObject(),
             Node("title", "Heading", new JsonObject { ["text"] = "Holiday photos" }),
             Node("count", "Text", new JsonObject { ["text"] = count > 0 ? $"{count} photos selected" : "No photos selected", ["tone"] = "muted" }),
+            Node("to", "Screen.TextField", new JsonObject
+            {
+                ["label"] = "Phone number or email",
+                ["text"] = address,
+                ["edit"] = addressEdit,
+                ["type"] = "email",
+                ["placeholder"] = "you@example.com",
+                ["clearable"] = true,
+            }),
             Node("actions", "Stack", new JsonObject { ["direction"] = "horizontal", ["gap"] = "small" },
                 Node("send", "Screen.Button", new JsonObject { ["label"] = sent ? "Sent" : $"Send {count} photos", ["disabled"] = sent || count == 0 }),
                 Node("all", "Screen.Button", new JsonObject { ["label"] = "Select all", ["tone"] = "secondary", ["variant"] = "outline" }),
                 Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })));
         var catalog = OuroScreenRules.Catalog();
         var said = new TextBlock { Text = "Nothing pressed yet.", TextWrapping = TextWrapping.Wrap };
+        var activity = new List<string>();
+        void Say(string line)
+        {
+            activity.Add(line);
+            said.Text = string.Join(" ", activity);
+        }
         AutomationProperties.SetAutomationId(said, "gallery.screen.said");
         var screen = new OuroScreen();
         AutomationProperties.SetAutomationId(screen, "gallery.screen");
         screen.OnEvent = async e =>
         {
+            if (e.Id == "to" && e.Event == "change")
+            {
+                var text = e.Value!["text"]!.GetValue<string>();
+                var edit = e.Value!["edit"]!.GetValue<long>();
+                Say($"Changed to {text} at edit {edit}.");
+                await Task.Delay(1000);
+                address = text;
+                addressEdit = edit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                screen.Show(catalog, Tree());
+                return;
+            }
+            if (e.Id == "to" && e.Event == "submit")
+            {
+                Say($"Submitted {address}.");
+                return;
+            }
             var how = e.Origin switch { OuroPressOrigin.Pointer => "pointer", OuroPressOrigin.Keyboard => "keyboard", OuroPressOrigin.AssistiveTechnology => "assistive technology", _ => "a program" };
-            said.Text = $"{(said.Text == "Nothing pressed yet." ? "" : said.Text + " ")}{e.Id} pressed, by {how}.";
+            Say($"{e.Id} pressed, by {how}.");
             await Task.Delay(1000);
             if (e.Id == "send") sent = true;
             else if (e.Id == "all") count = 5;

@@ -67,6 +67,12 @@ function Times([string]$Pattern) { ([regex]::Matches((Said), [regex]::Escape($Pa
 # Where a button's middle is, read before tapping, so two taps in a row need no UI Automation between them.
 function Spot([string]$Id) { $b = (Find $Id).Current.BoundingRectangle; return @([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) }
 function Tap($Spot) { [OuroScreenTouch]::Tap($Spot[0], $Spot[1]) }
+function TextInput([string]$Id) {
+  $cond = New-Object System.Windows.Automation.PropertyCondition($script:Uia::AutomationIdProperty, $Id)
+  $all = (Get-OuroWindow $ProcessName).FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  foreach ($e in $all) { if ($e.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) { return $e } }
+  throw "No text input with automation id '$Id'"
+}
 # Long enough for the app's answer, a second, and for any event that waited behind it.
 function Settle { Start-Sleep -Milliseconds 3000 }
 
@@ -97,6 +103,27 @@ $result.keyboard = Said
 $result.keyboardCounts = (Times "all pressed, by keyboard.") -eq 1
 $result.becameFive = (Find "screen.delete").Current.Name -eq "Delete 5 photos"
 $result.focusKept = $script:Uia::FocusedElement.Current.AutomationId -eq "screen.all"
+
+# A text field shows each edit while the app's tree is slow. A later edit and a button tap both wait behind the change,
+# and an email-typed field accepts a phone number without trying to validate it.
+Start-Screen
+$address = TextInput "screen.to"
+$address.SetFocus()
+Start-Sleep -Milliseconds 100
+[System.Windows.Forms.SendKeys]::SendWait("^a")
+[System.Windows.Forms.SendKeys]::SendWait("555")
+Start-Sleep -Milliseconds 500
+[System.Windows.Forms.SendKeys]::SendWait("-010-0123")
+Tap (Spot "screen.all")
+Start-Sleep -Milliseconds 5000
+$activity = Said
+$phoneChange = $activity.IndexOf("Changed to 555-010-0123", [StringComparison]::Ordinal)
+$buttonPress = $activity.IndexOf("all pressed, by pointer.", [StringComparison]::Ordinal)
+$valuePattern = $null
+$phoneText = if ($address.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$valuePattern)) { $valuePattern.Current.Value } else { "" }
+$result.textChangedBeforeButton = $phoneChange -ge 0 -and $buttonPress -gt $phoneChange
+$result.emailTypeAcceptsPhone = $phoneChange -ge 0
+$result.textSurvivesSlowTrees = $phoneText -eq "555-010-0123"
 
 # A screen reader or an agent invokes Send: the same event as a finger's, by assistive technology.
 (Find "screen.send").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()

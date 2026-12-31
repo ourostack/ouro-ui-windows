@@ -50,7 +50,9 @@ public class ScreenTests
         foreach (var c in Cases["trees"]!.AsArray())
         {
             var got = Said(OuroScreenRules.TreeProblems(Catalog, c!["tree"]));
-            Assert.True(Expected(c).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+            // The pinned core cases predate TextField, so update only their component-list diagnostic in memory.
+            var expected = Expected(c).Select(p => p.Replace("Screen.Button, App.", "Screen.Button, Screen.TextField, App.", StringComparison.Ordinal));
+            Assert.True(expected.SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
     }
 
@@ -145,6 +147,8 @@ public class ScreenTests
         Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, JsonNode.Parse("""
             { "id": "to", "event": "change", "value": { "text": "(555) 010-0123", "edit": 5 } }
             """), tree));
+        var nativeIntegerChange = new OuroScreenEvent("to", "change", new JsonObject { ["text"] = "(555) 010-0123", ["edit"] = 5L });
+        Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, nativeIntegerChange.ToJson(), tree));
         Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, JsonNode.Parse("""{ "id": "to", "event": "submit" }"""), tree));
 
         var invalidEdit = (JsonNode)tree.DeepClone();
@@ -319,6 +323,20 @@ public class ScreenTests
         ] }
         """)!.AsObject();
 
+    private static JsonObject AddressTree(string text = "maya@", string edit = "4") => new()
+    {
+        ["id"] = "root",
+        ["component"] = "Stack",
+        ["props"] = new JsonObject(),
+        ["children"] = new JsonArray(new JsonObject
+        {
+            ["id"] = "to",
+            ["component"] = "Screen.TextField",
+            ["props"] = new JsonObject { ["label"] = "Phone number or email", ["text"] = text, ["edit"] = edit },
+            ["children"] = new JsonArray(),
+        }),
+    };
+
     private static (OuroScreenTurns Turns, List<OuroScreenEvent> Got, TaskCompletionSource Gate) Turns(JsonObject tree, Func<OuroScreenEvent, JsonObject?> answer)
     {
         var got = new List<OuroScreenEvent>();
@@ -363,5 +381,44 @@ public class ScreenTests
         await turns.Act(new OuroScreenEvent("delete", "press", null, OuroPressOrigin.AssistiveTechnology));
         Assert.Equal(new[] { "all", "delete" }, got.Select(e => e.Id));
         Assert.Equal((2, 1), (turns.Counted, turns.Refused));
+    }
+
+    [Fact]
+    public async Task A_text_change_is_delivered_before_submit_and_submit_has_no_value()
+    {
+        var (turns, got, gate) = Turns(AddressTree(), _ => null);
+        var state = new OuroScreenTextFieldState();
+        state.ReceiveTree("maya@", "4");
+        state.UserChanged("maya@example.com");
+        var changeEvent = state.Change("to")!;
+        Assert.Empty(OuroScreenRules.EventProblems(turns.Catalog!, AddressTree(), changeEvent.ToJson(), AddressTree()));
+        var change = turns.Act(changeEvent);
+        _ = turns.Act(new OuroScreenEvent("to", "submit"));
+
+        Assert.Equal(new[] { "change" }, got.Select(e => e.Event));
+        gate.SetResult();
+        await change;
+        await turns.WhenIdle;
+
+        Assert.Equal(new[] { "change", "submit" }, got.Select(e => e.Event));
+        Assert.Equal(5, got[0].Value!["edit"]!.GetValue<long>());
+        Assert.Equal("maya@example.com", got[0].Value!["text"]!.GetValue<string>());
+        Assert.Null(got[1].Value);
+    }
+
+    [Fact]
+    public async Task A_final_text_change_can_use_the_tree_that_removed_its_field()
+    {
+        var old = AddressTree();
+        var (turns, got, gate) = Turns(old, _ => null);
+        turns.Tree = new JsonObject { ["id"] = "root", ["component"] = "Stack", ["props"] = new JsonObject(), ["children"] = new JsonArray() };
+        var change = turns.Act(new OuroScreenEvent("to", "change", new JsonObject { ["text"] = "maya@example.com", ["edit"] = 5L }), old);
+
+        gate.SetResult();
+        await change;
+        await turns.WhenIdle;
+
+        Assert.Equal("change", Assert.Single(got).Event);
+        Assert.Equal(0, turns.Refused);
     }
 }

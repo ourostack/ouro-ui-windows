@@ -487,7 +487,7 @@ public static class OuroScreenRules
     private static string? FieldFault(OuroScreenField field, JsonObject node, JsonNode? v)
     {
         if (field.Type == "boolean") return IsBool(v, out _) ? null : "is true or false.";
-        if (field.Type == "number") return v is JsonValue n && n.GetValueKind() == JsonValueKind.Number && n.TryGetValue<double>(out var d) && double.IsFinite(d) ? null : "is a finite number.";
+        if (field.Type == "number") return IsFiniteNumber(v) ? null : "is a finite number.";
         IList<JsonNode?>? given = field.Type == "string" ? new List<JsonNode?> { v } : v as JsonArray;
         if (given is null || !given.All(t => IsString(t, out _))) return field.Type == "string" ? "is text." : "is a list of text.";
         if (field.Names is null) return null;
@@ -498,6 +498,16 @@ public static class OuroScreenRules
         if (gone is not null) return $"names {Quote(gone)}, which isn't there now.";
         if (field.All && (texts.Count != there.Count || texts.Distinct(StringComparer.Ordinal).Count() != texts.Count)) return "holds each one that is there now, once.";
         return null;
+    }
+
+    private static bool IsFiniteNumber(JsonNode? node)
+    {
+        if (node is not JsonValue value || value.GetValueKind() != JsonValueKind.Number) return false;
+        if (value.TryGetValue<double>(out var number)) return double.IsFinite(number);
+        if (value.TryGetValue<float>(out var single)) return float.IsFinite(single);
+        return value.TryGetValue<decimal>(out _) || value.TryGetValue<sbyte>(out _) || value.TryGetValue<byte>(out _) ||
+            value.TryGetValue<short>(out _) || value.TryGetValue<ushort>(out _) || value.TryGetValue<int>(out _) ||
+            value.TryGetValue<uint>(out _) || value.TryGetValue<long>(out _) || value.TryGetValue<ulong>(out _);
     }
 
     /// <summary>

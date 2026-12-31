@@ -9,8 +9,9 @@ namespace Ouro.UI.Windows;
 /// <summary>A screen's events, in turn: each is checked when its turn comes, and only one that counts reaches the app.</summary>
 internal sealed class OuroScreenTurns
 {
-    private readonly Queue<(JsonObject Event, JsonObject Drawn)> waiting = new();
+    private readonly Queue<(JsonObject Event, JsonObject Drawn, JsonObject? Tree)> waiting = new();
     private bool answering;
+    private TaskCompletionSource? idle;
 
     /// <summary>The catalog the newest tree passed with.</summary>
     public OuroScreenCatalog? Catalog { get; set; }
@@ -32,14 +33,19 @@ internal sealed class OuroScreenTurns
     /// <summary>An event counted or was refused.</summary>
     public event Action? Changed;
 
+    public event Action<OuroScreenEvent>? Processed;
+
+    public Task WhenIdle => idle?.Task ?? Task.CompletedTask;
+
     /// <summary>
     /// A person did something to the tree on the screen now. The task ends when every event waiting has had its turn; an
     /// event that arrives while another is being answered waits, and the task for it ends at once.
     /// </summary>
-    public Task Act(OuroScreenEvent e)
+    public Task Act(OuroScreenEvent e, JsonObject? treeOverride = null)
     {
-        if (Tree is null) return Task.CompletedTask;
-        waiting.Enqueue((e.ToJson(), Tree));
+        var drawn = treeOverride ?? Tree;
+        if (drawn is null) return Task.CompletedTask;
+        waiting.Enqueue((e.ToJson(), drawn, treeOverride));
         return Turns();
     }
 
@@ -47,11 +53,13 @@ internal sealed class OuroScreenTurns
     {
         if (answering) return;
         answering = true;
+        var finished = idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
             while (waiting.TryDequeue(out var next))
             {
-                IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") } : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
+                var current = next.Tree ?? Tree;
+                IReadOnlyList<OuroTreeProblem> problems = Catalog is null || current is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") } : OuroScreenRules.EventProblems(Catalog, current, next.Event, next.Drawn);
                 if (problems.Count > 0)
                 {
                     // A refused event does nothing.
@@ -62,12 +70,27 @@ internal sealed class OuroScreenTurns
                 }
                 Counted++;
                 Changed?.Invoke();
-                if (Answer is { } answer) await answer(Read(next.Event));
+                var read = Read(next.Event);
+                try
+                {
+                    if (Answer is { } answer) await answer(read);
+                }
+                finally
+                {
+                    Processed?.Invoke(read);
+                }
             }
+        }
+        catch (Exception error)
+        {
+            finished.TrySetException(error);
+            throw;
         }
         finally
         {
             answering = false;
+            finished.TrySetResult();
+            idle = null;
         }
     }
 

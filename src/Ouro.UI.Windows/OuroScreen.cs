@@ -7,6 +7,7 @@
 // It has its own map of parts and shares none with OuroComposedSurface: a card never draws Screen.Button, and a screen
 // never draws an agent's ActionButton. Controls are kept by node id, so a part that moves keeps its focus and state.
 using System.Text.Json.Nodes;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -82,8 +83,26 @@ public sealed partial class OuroScreen : UserControl
 {
     private readonly StackPanel root = new();
     private readonly OuroScreenTurns turns = new();
+    private readonly Dictionary<string, TextFieldBinding> textFields = new(StringComparer.Ordinal);
     private Dictionary<string, Drawn> drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<FrameworkElement, Panel> holder = [];
+
+    private sealed class TextFieldBinding(string id, OuroTextField field, OuroScreenTextFieldState state, DispatcherQueueTimer timer)
+    {
+        public string Id { get; } = id;
+        public OuroTextField Field { get; } = field;
+        public OuroScreenTextFieldState State { get; } = state;
+        public DispatcherQueueTimer Timer { get; } = timer;
+        public bool ApplyingTree { get; set; }
+        public long? QueuedEdit { get; set; }
+
+        public void SetText(string text)
+        {
+            ApplyingTree = true;
+            try { Field.Text = text; }
+            finally { ApplyingTree = false; }
+        }
+    }
 
     // One control the screen drew, by the id of its node.
     private sealed class Drawn(string component, FrameworkElement element)
@@ -95,6 +114,7 @@ public sealed partial class OuroScreen : UserControl
         public Panel? Holds { get; init; }
         public OuroScreenPartContext? Context { get; init; }
         public Action? Paint { get; init; }
+        public TextFieldBinding? TextField { get; init; }
     }
 
     public OuroScreen()
@@ -103,6 +123,8 @@ public sealed partial class OuroScreen : UserControl
         HorizontalAlignment = HorizontalAlignment.Stretch;
         Content = root;
         turns.Changed += Report;
+        turns.Processed += TextFieldProcessed;
+        Unloaded += (_, _) => FlushTextFields();
         OuroUI.Follow(this, Repaint);
     }
 
@@ -133,6 +155,16 @@ public sealed partial class OuroScreen : UserControl
     public IReadOnlyList<OuroTreeProblem> Problems { get; private set; } = [];
 
     /// <summary>
+    /// Sends any text edit not yet answered by the newest tree. Await this before the app navigates away, follows a link,
+    /// or enters the background.
+    /// </summary>
+    public Task FlushTextFieldsAsync()
+    {
+        FlushTextFields();
+        return turns.WhenIdle;
+    }
+
+    /// <summary>
     /// Draws a tree that passes core's check against the catalog (<see cref="OuroScreenRules.TreeProblems"/>) and has a control
     /// for each of its <c>App.</c> parts. A tree with problems isn't drawn: the last good one stays. Returns the problems,
     /// empty when it drew. A part whose id is still there keeps its control, its focus and its place.
@@ -144,15 +176,54 @@ public sealed partial class OuroScreen : UserControl
         Problems = problems;
         if (problems.Count == 0)
         {
+            var nextTree = (JsonObject)tree!.DeepClone();
+            var removed = textFields.Keys.Except(TextFieldIds(nextTree), StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+            if (removed.Count > 0)
+            {
+                FlushTextFields(turns.Tree, removed);
+                foreach (var id in removed)
+                {
+                    textFields[id].Timer.Stop();
+                    textFields.Remove(id);
+                }
+            }
             turns.Catalog = catalog;
-            turns.Tree = (JsonObject)tree!.DeepClone();
+            turns.Tree = nextTree;
             Render(turns.Tree);
         }
         Report();
         return problems;
     }
 
-    internal void Act(OuroScreenEvent e) => Answer(turns.Act(e));
+    internal void Act(OuroScreenEvent e)
+    {
+        FlushTextFields();
+        Answer(turns.Act(e));
+    }
+
+    private void FlushTextFields(JsonObject? removedTree = null, HashSet<string>? removed = null)
+    {
+        foreach (var binding in textFields.Values)
+        {
+            var tree = removed?.Contains(binding.Id) == true ? removedTree : null;
+            QueueTextChange(binding, tree);
+        }
+    }
+
+    private void QueueTextChange(TextFieldBinding binding, JsonObject? treeOverride = null)
+    {
+        if (binding.State.Change(binding.Id) is not { } change || binding.QueuedEdit == binding.State.Edit) return;
+        binding.Timer.Stop();
+        binding.QueuedEdit = binding.State.Edit;
+        Answer(turns.Act(change, treeOverride));
+    }
+
+    private void TextFieldProcessed(OuroScreenEvent e)
+    {
+        if (e.Event == "change" && textFields.TryGetValue(e.Id, out var binding) &&
+            e.Value?["edit"] is JsonValue value && value.TryGetValue<long>(out var edit) && binding.QueuedEdit == edit)
+            binding.QueuedEdit = null;
+    }
 
     // The app's answer runs on, and anything it throws reaches the app as a Click handler's would.
     private static async void Answer(Task turn) => await turn;
@@ -240,6 +311,10 @@ public sealed partial class OuroScreen : UserControl
                 button.IsEnabled = !Flag(props, "disabled");
                 button.IsBusy = Flag(props, "busy");
                 break;
+            case "Screen.TextField":
+                d = TextField(id, props, old);
+                drawn[id] = d;
+                break;
             default:
                 if (component.StartsWith("App.", StringComparison.Ordinal))
                 {
@@ -287,6 +362,72 @@ public sealed partial class OuroScreen : UserControl
         var button = new OuroButton();
         button.Click += (_, _) => Act(new OuroScreenEvent(id, "press", null, button.PressOrigin));
         return new Drawn("Screen.Button", button);
+    }
+
+    private Drawn TextField(string id, JsonObject props, Drawn? old)
+    {
+        var binding = old?.TextField ?? NewTextField(id);
+        textFields[id] = binding;
+        if (binding.State.ReceiveTree(Text(props, "text"), Text(props, "edit")))
+            binding.SetText(binding.State.Text);
+
+        binding.Field.Label = Text(props, "label");
+        binding.Field.Placeholder = Text(props, "placeholder");
+        binding.Field.Description = Text(props, "description");
+        binding.Field.Error = Text(props, "error");
+        binding.Field.Type = Text(props, "type") switch
+        {
+            "email" => OuroTextFieldType.Email,
+            "password" => OuroTextFieldType.Password,
+            "tel" => OuroTextFieldType.Tel,
+            "url" => OuroTextFieldType.Url,
+            "search" => OuroTextFieldType.Search,
+            _ => OuroTextFieldType.Text,
+        };
+        binding.Field.Variant = Text(props, "variant") == "plain" ? OuroFrame.Plain : OuroFrame.Outline;
+        binding.Field.Size = Text(props, "size") == "lg" ? OuroTextFieldSize.Large : OuroTextFieldSize.Medium;
+        binding.Field.IsRequired = Flag(props, "required");
+        binding.Field.HideLabel = Flag(props, "hideLabel");
+        binding.Field.IsClearable = Flag(props, "clearable");
+        binding.Field.IsEnabled = !Flag(props, "disabled");
+        return new Drawn("Screen.TextField", binding.Field) { TextField = binding };
+    }
+
+    private TextFieldBinding NewTextField(string id)
+    {
+        var field = new OuroTextField();
+        var state = new OuroScreenTextFieldState();
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(350);
+        var binding = new TextFieldBinding(id, field, state, timer);
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            FlushTextFields();
+        };
+        field.TextChanged += (_, text) =>
+        {
+            if (binding.ApplyingTree || !state.UserChanged(text)) return;
+            timer.Stop();
+            if (!state.IsComposing) timer.Start();
+        };
+        field.CompositionStarted += (_, _) =>
+        {
+            state.CompositionStarted();
+            timer.Stop();
+        };
+        field.CompositionEnded += (_, _) =>
+        {
+            if (state.CompositionEnded()) binding.SetText(state.Text);
+            if (state.Change(id) is not null) timer.Start();
+        };
+        field.InputLostFocus += (_, _) =>
+        {
+            timer.Stop();
+            FlushTextFields();
+        };
+        field.Submitted += (_, _) => Act(new OuroScreenEvent(id, "submit"));
+        return binding;
     }
 
     // A part that only shows things, drawn as OuroComposedSurface draws it, from its own map.
@@ -394,6 +535,18 @@ public sealed partial class OuroScreen : UserControl
     private static string Text(JsonObject props, string key) => props[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
 
     private static bool Flag(JsonObject props, string key) => props[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    private static HashSet<string> TextFieldIds(JsonObject tree)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        void Visit(JsonObject node)
+        {
+            if (Text(node, "component") == "Screen.TextField") ids.Add(Text(node, "id"));
+            foreach (var child in node["children"]!.AsArray().OfType<JsonObject>()) Visit(child);
+        }
+        Visit(tree);
+        return ids;
+    }
 
     private static string? FirstHeading(JsonObject n) =>
         n["component"]!.GetValue<string>() == "Heading" ? Text(n["props"]!.AsObject(), "text") : n["children"]!.AsArray().OfType<JsonObject>().Select(FirstHeading).FirstOrDefault(h => h is not null);
