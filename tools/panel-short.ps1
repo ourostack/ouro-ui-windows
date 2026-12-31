@@ -1,5 +1,5 @@
-# Opens a ConfirmDialog and a Sheet in a window 400 high with text at 225%, where the title and the footer alone are taller than the window, and checks that a person can
-# read the title first and reach the last button, with the keyboard and with a finger. Set the text size with a11y.ps1 before this.
+# Opens a ConfirmDialog, a Dialog and a Sheet in a window too short for them with text at 225%, and checks that a person can read the title first and reach the last button,
+# with the keyboard and with a finger. Set the text size with a11y.ps1 before this.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Shots)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
@@ -28,8 +28,9 @@ function Save-Shot([string]$Name) {
 function Send-Key([string]$Key) { [System.Windows.Forms.SendKeys]::SendWait($Key); Start-Sleep -Milliseconds 900 }
 
 $cases = @(
-  @{ id = "confirm-dialog.consequential-action"; title = "Share list?"; last = "Share" },
-  @{ id = "sheet.save-to-cookbook"; title = "Save to cookbook"; last = "Save" }
+  @{ id = "confirm-dialog.consequential-action"; title = "Share list?"; last = "Share"; height = 400 },
+  @{ id = "dialog.edit-recipe"; title = "Edit recipe"; last = "Save"; height = 400 },
+  @{ id = "sheet.save-to-cookbook"; title = "Save to cookbook"; last = "Save"; height = 260 }
 )
 $result = [ordered]@{}
 foreach ($case in $cases) {
@@ -39,7 +40,7 @@ foreach ($case in $cases) {
   $open = Wait-OuroElement $ProcessName "open.$($case.id)"
   Start-Sleep -Milliseconds 1500
   $window = [IntPtr](Get-OuroWindow $ProcessName).Current.NativeWindowHandle
-  [void][OuroShortWindow]::MoveWindow($window, 0, 0, 700, 400, $true)
+  [void][OuroShortWindow]::MoveWindow($window, 0, 0, 320, $case.height, $true)
   Start-Sleep -Milliseconds 800
   [void][OuroTouch]::SetForegroundWindow($window)
   Invoke-OuroButton $open
@@ -53,6 +54,8 @@ foreach ($case in $cases) {
   Save-Shot "$kind-short-opened"
   # A line of the title at this size is over 40 high, and a button at least 44.
   $opensAtTitle = (Get-Shown $title) -ge 40
+  # Otherwise it all fits, and the rest would pass whatever the panel does.
+  $startsTooTall = (Get-Shown $last) -lt 44
   Send-Key "{END}"
   $said.end = "title $(Get-Shown $title), $($case.last) $(Get-Shown $last)"
   Save-Shot "$kind-short-end"
@@ -61,14 +64,14 @@ foreach ($case in $cases) {
   $said.home = "title $(Get-Shown $title), $($case.last) $(Get-Shown $last)"
   $homeShowsTitle = (Get-Shown $title) -ge 40
   $r = $title.Current.BoundingRectangle
-  foreach ($i in 1..3) { [OuroTouch]::Play([string[]]@("0 down $([int]($r.X + 40)) 340", "0 move 0 -270", "0 up")); Start-Sleep -Milliseconds 1200 }
+  foreach ($i in 1..3) { [OuroTouch]::Play([string[]]@("0 down $([int]($r.X + 40)) $($case.height - 60)", "0 move 0 $(130 - $case.height)", "0 up")); Start-Sleep -Milliseconds 1200 }
   $said.touch = "title $(Get-Shown $title), $($case.last) $(Get-Shown $last)"
   $scrolls = $homeShowsTitle -and (Get-Shown $last) -ge 44
   Send-Key "{HOME}"
   foreach ($i in 1..6) { if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq $case.last) { break }; Send-Key "{TAB}" }
   $said.tab = "focus on $([System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name), $($case.last) $(Get-Shown $last)"
   $result[$kind] = [ordered]@{
-    said = $said; opensAtTitle = $opensAtTitle; endShowsLast = $endShowsLast; homeShowsTitle = $homeShowsTitle; aFingerScrollsToTheLast = $scrolls
+    said = $said; startsTooTall = $startsTooTall; opensAtTitle = $opensAtTitle; endShowsLast = $endShowsLast; homeShowsTitle = $homeShowsTitle; aFingerScrollsToTheLast = $scrolls
     tabShowsTheLast = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq $case.last -and (Get-Shown $last) -ge 44
   }
 }
