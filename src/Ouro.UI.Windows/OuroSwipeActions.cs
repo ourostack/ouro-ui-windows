@@ -94,7 +94,7 @@ public sealed partial class OuroSwipeActions : Control
         };
         Unloaded += (_, _) => Rest();
         button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPressedProperty, (_, _) => Press());
-        button.RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => Refresh());
+        button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPointerOverProperty, (_, _) => Refresh());
         button.GotFocus += (_, _) =>
         {
             Show(true);
