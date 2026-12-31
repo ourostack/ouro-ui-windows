@@ -180,14 +180,16 @@ public static class OuroUI
             uint window = System(UIElementType.Window), text = System(UIElementType.WindowText), highlight = System(UIElementType.Highlight);
             return new OuroSurfacePaint(window, window, text, text, text, text, text, highlight, text, highlight, System(UIElementType.HighlightText));
         }
-        return FillContext(e) is { } row ? OuroPaint.SurfaceInFill(row.Colors, row.Reversed) : PagePaint(e);
+        return FillContext(e) is { } row ? OuroPaint.SurfaceInFill(row.Colors, row.Reversed) : ThemePaint(e, Behind(e));
     }
 
     /// <summary>The theme's surface, whatever filled row the element is in: for what opens over the page. Not for a contrast theme.</summary>
-    internal static OuroSurfacePaint PagePaint(FrameworkElement e)
+    internal static OuroSurfacePaint PagePaint(FrameworkElement e) => ThemePaint(e, Argb(Colors(e).Background));
+
+    private static OuroSurfacePaint ThemePaint(FrameworkElement e, uint behind)
     {
         var c = Colors(e);
-        return OuroPaint.Surface(new OuroSurfaceSource(Behind(e), Argb(c.Background), Argb(c.Foreground), Argb(c.MutedForeground), Argb(c.Border), Argb(c.Input), Argb(c.Ring), Argb(c.Primary), Argb(c.PrimaryForeground), Argb(c.Destructive)));
+        return OuroPaint.Surface(new OuroSurfaceSource(behind, Argb(c.Background), Argb(c.Foreground), Argb(c.MutedForeground), Argb(c.Border), Argb(c.Input), Argb(c.Ring), Argb(c.Primary), Argb(c.PrimaryForeground), Argb(c.Destructive)));
     }
 
     /// <summary>Paint for the element: the theme's, or the system's under a contrast theme.</summary>

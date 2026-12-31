@@ -33,6 +33,12 @@ function Count($B, [int]$Argb) {
   for ($y = 0; $y -lt $B.Height; $y++) { for ($x = 0; $x -lt $B.Width; $x++) { if ($B.GetPixel($x, $y).ToArgb() -eq $Argb) { $n++ } } }
   return $n
 }
+# How many pixels of one line of a picture, from (X, Y) for Length across or down, are exactly a colour.
+function Line($B, [int]$X, [int]$Y, [int]$Length, [switch]$Down, [int]$Argb) {
+  $n = 0
+  for ($i = 0; $i -lt $Length; $i++) { if ($B.GetPixel($(if ($Down) { $X } else { $X + $i }), $(if ($Down) { $Y + $i } else { $Y })).ToArgb() -eq $Argb) { $n++ } }
+  return $n
+}
 function Light($C) {
   $l = foreach ($v in $C.R, $C.G, $C.B) { $s = $v / 255; if ($s -le 0.04045) { $s / 12.92 } else { [Math]::Pow(($s + 0.055) / 1.055, 2.4) } }
   return 0.2126 * $l[0] + 0.7152 * $l[1] + 0.0722 * $l[2]
@@ -75,6 +81,15 @@ foreach ($theme in "light", "dark") {
       $result["$theme.$row.$part.edgePixels"] = $n
       # A 2-point edge adds at least a line along the top and the bottom of the smallest control here, a 20-point box.
       if ($part -eq "disabled") { $result["$theme.$row.$part.noEdge"] = [Math]::Abs($n) -lt 10 } else { $result["$theme.$row.$part.edge"] = $n -ge 40 }
+      $result["$theme.$row.$part.staysPut"] = (Box "filled.$row.$part") -eq $r
+      if ($part -in "field", "select", "composer") {
+        # Down the middle, clear of the words: 1 point of edge at the top and the bottom at rest, 2 under the pointer. Then each side, and the box's own colour.
+        $w = $wide.Width; $h = $wide.Height; $mid = [int]($h - 26)
+        $edges = foreach ($shot in $before, $after) { Line $shot ($w / 2) ($h - 62) 62 -Down -Argb $ink; Line $shot 0 $mid 10 -Argb $ink; Line $shot ($w - 10) $mid 10 -Argb $ink }
+        $result["$theme.$row.$part.edges"] = $edges -join " "
+        $result["$theme.$row.$part.edgeOnEverySide"] = ($edges -join " ") -eq "2 1 1 4 2 2"
+        $result["$theme.$row.$part.keepsItsColour"] = $before.GetPixel($w / 2, $mid) -eq $after.GetPixel($w / 2, $mid)
+      }
       [OuroMouse]::Press(); Start-Sleep -Milliseconds 500
       if ($part -eq "select") { [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep -Milliseconds 500 }
       if ($part -eq "field") {

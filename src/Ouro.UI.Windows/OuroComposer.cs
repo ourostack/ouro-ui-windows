@@ -211,14 +211,17 @@ public sealed partial class OuroComposer : Control
         frame.Background = OuroUI.Brush(p.Field);
         frame.BorderBrush = OuroUI.Brush(focused ? p.Focus : p.Edge);
         frame.BorderThickness = new Thickness(thickness);
+        // In a filled row nothing moves when the edge thickens.
+        var inset = row is null ? 0 : 2 - thickness;
+        frame.Padding = new Thickness(inset);
         frame.CornerRadius = new CornerRadius(OuroUI.Theme.Radius);
         frame.MinHeight = OuroButton.MinTarget;
         box.Background = OuroUI.Brush(0);
         box.BorderThickness = new Thickness(0);
         box.Foreground = OuroUI.Brush(p.Text);
-        box.Padding = new Thickness(OuroTextField.PaddingX - thickness, PadY - thickness, 4, PadY - thickness);
+        box.Padding = new Thickness(OuroTextField.PaddingX - thickness - inset, PadY - thickness - inset, 4, PadY - thickness - inset);
         box.VerticalAlignment = VerticalAlignment.Center;
-        box.MaxHeight = OuroChatRules.BoxMaxHeight(maxRows, box.FontSize * 1.4, (PadY - thickness) * 2);
+        box.MaxHeight = OuroChatRules.BoxMaxHeight(maxRows, box.FontSize * 1.4, (PadY - thickness - inset) * 2);
         AutomationProperties.SetName(box, label);
         AutomationProperties.SetHelpText(box, reason);
         placeholderText.Text = placeholder;
