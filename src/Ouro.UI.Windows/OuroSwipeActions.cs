@@ -15,6 +15,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Hx.Tokens;
 using Windows.Foundation;
+using Windows.UI.ViewManagement;
 
 namespace Ouro.UI.Windows;
 
