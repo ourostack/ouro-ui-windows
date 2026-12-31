@@ -31,6 +31,25 @@ public class RuntimeTests
     }
 
     [Fact]
+    public async Task Add_to_list_puts_the_item_on_the_list_with_its_quantity()
+    {
+        var outcome = await Runtime().InvokeAsync(Call("add_shopping_list_item", """{"name":" oat milk ","quantity":2}""", OuroDoor.Mcp));
+        var added = Assert.Single(ShoppingHandler.Items, item => item.Id == outcome.Body["id"]!.GetValue<string>());
+        Assert.Equal(("oat milk", "2"), (added.Name, added.Detail));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Add_to_list_with_no_name_adds_nothing_and_says_what_to_give(string name)
+    {
+        var outcome = await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", new JsonObject { ["name"] = name }, OuroDoor.Person));
+        Assert.Equal(OuroOutcomeState.Failed, outcome.State);
+        Assert.Equal("add_shopping_list_item: Give the item a name, such as oat milk.", outcome.Summary);
+        Assert.DoesNotContain(ShoppingHandler.Items, item => item.Name.Trim() == "");
+    }
+
+    [Fact]
     public async Task A_person_only_action_is_refused_at_every_agent_door_with_cores_refusal_byte_for_byte()
     {
         var runtime = Runtime();

@@ -21,7 +21,7 @@ An agent can put a card on a person's screen: a recipe, a shopping list, a form 
 | Ouro's composed tree, the source of truth | `structuredContent.ouro` (core's `mcpAppTreeResult`), or `structuredContent.ouro.update` for a change to the card shown (`mcpAppTreeUpdateResult`) | `surface.Show(catalog, OuroComposedResult.From(toolResult)!)` |
 | [A2UI](https://a2ui.org/) v1.0 messages (`createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`) | `structuredContent.a2ui.messages` (core's A2UI `mcpAppToolResult`) | `OuroA2UI.TryReadToolResult(toolResult, out var messages)`, then `surface.ShowA2UI(catalog, messages)` |
 
-One catalog serves both: generate it from your actions with core's `ouro-a2ui-catalog.mts catalog`. A2UI is an adapter onto Ouro's tree, as on web and Apple ([core's decision](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-14-composed-ui-own-tree.md)): `OuroA2UI` (in `Ouro.Actions`) is core's `a2ui.mts` in C#. It validates the messages, resolves them into the composed tree and its data model, and the tree must then pass the same checks as one the agent sends itself.
+One catalog serves both: once you've [declared your actions](#declare-your-actions), `node ouro/ouro-a2ui-catalog.mts catalog my.actions.mts catalog.json` generates it. A2UI is an adapter onto Ouro's tree, as on web and Apple ([core's decision](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-14-composed-ui-own-tree.md)): `OuroA2UI` (in `Ouro.Actions`) is core's `a2ui.mts` in C#. It validates the messages, resolves them into the composed tree and its data model, and the tree must then pass the same checks as one the agent sends itself.
 
 ```csharp
 var catalog = OuroComposedCatalog.Load(JsonNode.Parse(File.ReadAllText("catalog.json")));
@@ -95,25 +95,158 @@ The same packages go to GitHub Packages (`https://nuget.pkg.github.com/ourostack
 
 From v0.4.1 on, [the release workflow](.github/workflows/release.yml) gives each file it attaches a GitHub build attestation, so you can check that a package was built from its tag: `gh attestation verify Ouro.UI.Windows.0.4.1.nupkg --repo ourostack/ouro-ui-windows`.
 
-Declare actions once in TypeScript with core's `defineAction` and generate the Windows files:
+Your app needs .NET 10 and Windows 10 version 2004 (build 19041) or later. These are the project settings for a WinUI 3 app with no installer package:
+
+```xml
+<!-- HelloOuro.csproj -->
+<PropertyGroup>
+  <OutputType>WinExe</OutputType>
+  <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+  <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+  <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  <UseWinUI>true</UseWinUI>
+  <WindowsPackageType>None</WindowsPackageType>
+  <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  <Nullable>enable</Nullable>
+  <ImplicitUsings>enable</ImplicitUsings>
+</PropertyGroup>
+```
+
+`TargetFramework` has to be that one or a later Windows version. With an older one, `dotnet add package` says the package isn't compatible.
+
+### Declare your actions
+
+An action is something a person can press and an agent can ask for, declared once. Put this beside your project file:
+
+```ts
+// my.actions.mts
+import { defineAction, defineActions, field } from "./ouro/ouro-actions.mts";
+
+export const addShoppingListItem = defineAction({
+  id: "add_shopping_list_item",
+  consent: "write",
+  label: "Add to list",
+  description: "Add an item to your shopping list.",
+  agent: "Add one item to the person's shopping list. Give the name as the person said it.",
+  input: {
+    name: field.string({ label: "Item", description: "What to buy, such as \"oat milk\".", maxLength: 80 }),
+  },
+  output: {},
+});
+
+export default defineActions("shopping", [addShoppingListItem]);
+
+/** Your app's URI scheme, the name of its MCP server if it ships one, its version, and the namespace of the generated C#. */
+export const windows = { scheme: "hello-ouro", server: "HelloOuro.Mcp", version: "1.0.0", namespace: "HelloOuro.Actions" };
+```
+
+Then generate the Windows files, which needs [Node.js](https://nodejs.org) 22.18 or later:
 
 ```sh
-node vendor/core/ouro-actions-windows.mts generate my.actions.mts Generated
+dotnet build -t:OuroActions
 ```
 
-That writes `OuroActions.g.cs` (the catalog), `app-actions.json` (App Actions), `mcpb.manifest.json` (the MCP bundle for the Agent Registry) and `doors.json` (which door carries which action, and why not). Then:
+It copies the generator from the package to `ouro/`, where your actions file imports it from, and writes four files to `Generated/`: `OuroActions.g.cs` (the catalog, which your next build compiles), `app-actions.json` (App Actions), `mcpb.manifest.json` (the MCP bundle for the Agent Registry) and `doors.json` (which door carries which action, and why not). Commit both folders, and run it again when you change an action or update the package. If the folder has more than one actions file, name yours with `-p:OuroActionsFile=my.actions.mts`. In your CI, `node ouro/ouro-actions-windows.mts check my.actions.mts Generated` fails when the generated files are out of date.
+
+Every door runs your one handler. Its input already matches the declaration, except that a required text can still be empty, so check for that yourself. The message you throw is what the person or agent reads:
 
 ```csharp
-var runtime = new OuroActionRuntime(OuroActions.Catalog, MyHandler.Handle, new OuroJsonlAudit(auditPath))
+// ShoppingHandler.cs
+using System.Text.Json.Nodes;
+using Ouro.Actions;
+
+namespace HelloOuro;
+
+public static class ShoppingHandler
 {
-    Confirm = OuroPerson.Dialog(() => window.Content.XamlRoot),
-};
-var add = new OuroButton { Action = OuroActions.AddShoppingListItem, Runtime = runtime, Input = () => new() { ["name"] = field.Text } };
+    public static List<string> Items { get; } = [];
+
+    public static Task<JsonObject> Handle(OuroActionInfo action, JsonObject input, CancellationToken cancellation)
+    {
+        switch (action.Id)
+        {
+            case "add_shopping_list_item":
+                var name = input["name"]!.GetValue<string>().Trim();
+                if (name == "") throw new ArgumentException("Give the item a name, such as oat milk.");
+                Items.Add(name);
+                return Task.FromResult(new JsonObject());
+            default:
+                throw new ArgumentException($"{action.Id}: the handler has no case for it.");
+        }
+    }
+}
 ```
+
+### Put a button on a window
+
+```xml
+<!-- MainWindow.xaml -->
+<Window
+    x:Class="HelloOuro.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ouro="using:Ouro.UI.Windows"
+    Title="Hello Ouro">
+    <StackPanel Padding="32" Spacing="16">
+        <ouro:OuroTextField x:Name="ItemName" Label="Item" Placeholder="oat milk" />
+        <ouro:OuroButton x:Name="AddButton" />
+        <TextBlock x:Name="Result" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+</Window>
+```
+
+The button takes its label, its description and its UI Automation id from the action:
+
+```csharp
+// MainWindow.xaml.cs
+using HelloOuro.Actions;
+using Microsoft.UI.Xaml;
+using Ouro.Actions;
+using Ouro.UI.Windows;
+
+namespace HelloOuro;
+
+public sealed partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+        AddButton.Runtime = new OuroActionRuntime(OuroActions.Catalog, ShoppingHandler.Handle)
+        {
+            Confirm = OuroPerson.Dialog(() => Content.XamlRoot),
+        };
+        AddButton.Action = OuroActions.AddShoppingListItem;
+        AddButton.Input = () => new() { ["name"] = ItemName.Text };
+        AddButton.Ran += (_, outcome) => Result.Text = outcome.State == OuroOutcomeState.Done
+            ? $"Added {ShoppingHandler.Items[^1]}. {ShoppingHandler.Items.Count} on your list."
+            : outcome.Summary;
+    }
+}
+```
+
+`Confirm` asks the person before a consequential action an agent prepared. To keep a record of every call, give the runtime `new OuroJsonlAudit(path)` as its third argument.
+
+### Try the sample
+
+Ouro Shop is the kit's sample app. To install it, download the `.msix` and the `.cer` from the [newest release](https://github.com/ourostack/ouro-ui-windows/releases/latest). It needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64). The package is signed with a certificate made for that release alone, so Windows installs it only after you trust that certificate. In PowerShell as an administrator, in the folder you downloaded them to:
+
+```powershell
+$cert = Get-Item OuroShop-*.cer | Import-Certificate -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage (Get-Item OuroShop-*.msix)
+```
+
+To remove the app and the certificate, in the same window:
+
+```powershell
+Get-AppxPackage Ouro.Shop | Remove-AppxPackage
+$cert | Remove-Item
+```
+
+The list lives in memory. The app and its MCP server are two processes, so each has its own list, and Ouro Shop never sends or orders anything.
 
 ### Draw an agent's card: Ouro's composed tree
 
-Windows draws Ouro's composed tree natively, as web and Apple do: the interface an agent composes for a person, as validated data, limited to your catalog, where every button is one of your declared actions with its consent class. Generate your catalog from your actions with core's `ouro-a2ui-catalog.mts catalog`. The agent sends the tree in an MCP tool result's `structuredContent.ouro` (core's `mcpAppTreeResult`). Read it with `OuroJson.Read`; `OuroComposedSurface` draws it only once it validates against that catalog:
+Windows draws Ouro's composed tree natively, as web and Apple do: the interface an agent composes for a person, as validated data, limited to your catalog, where every button is one of your declared actions with its consent class. Generate your catalog from your actions with `node ouro/ouro-a2ui-catalog.mts catalog my.actions.mts catalog.json`. The agent sends the tree in an MCP tool result's `structuredContent.ouro` (core's `mcpAppTreeResult`). Read it with `OuroJson.Read`; `OuroComposedSurface` draws it only once it validates against that catalog:
 
 ```csharp
 var catalog = OuroComposedCatalog.Load(JsonNode.Parse(File.ReadAllText("catalog.json")));
@@ -155,9 +288,9 @@ The MCP server is three lines (`samples/OuroShop/OuroShop.Mcp/Program.cs`). An A
 
 CI runs on the free `windows-latest` runner (`.github/workflows/ci.yml`):
 
-- `actions` (Ubuntu): the runtime and both doors; the A2UI adapter against core's 21 A2UI conformance cases, each giving exactly its expected trees or problems; the composed tree against core's conformance cases, which every valid tree must pass and every forged one (a relabelled button, a loosened consent, a dropped confirm sheet, input on a person-only action, an unknown component) must fail, and core's tree update cases, each giving its tree and data or its problems; and the colour rules over every theme core ships: every tone and variant reads at 4.5:1 or better in all 6 themes, light and dark.
+- `actions` (Ubuntu): what [Declare your actions](#declare-your-actions) says, with its own files and the package alone (`tools/newcomer`); the runtime and both doors; the A2UI adapter against core's 21 A2UI conformance cases, each giving exactly its expected trees or problems; the composed tree against core's conformance cases, which every valid tree must pass and every forged one (a relabelled button, a loosened consent, a dropped confirm sheet, input on a person-only action, an unknown component) must fail, and core's tree update cases, each giving its tree and data or its problems; and the colour rules over every theme core ships: every tone and variant reads at 4.5:1 or better in all 6 themes, light and dark.
 - `nvda`: starts NVDA through Guidepup on windows-latest, opens Ouro Shop's tables page and prints one `NVDA case` line each for what NVDA says on a sortable column header ("Serves, header item"), the sorted column ("Serves, sorted descending, header item") and linked rows, including their positions ("Braised short ribs, button, 1 of 2" and "Herb salad, button, 2 of 2"). It then opens a dialog and listens for its title, its description and the control focus lands on, in that order, at a select for its chosen option, and at a list for each row's title, once, as Tab reaches it. A case that doesn't hear its phrase fails the job. The linked-row check does not prove individual cells' row and column coordinates.
-- `windows`: builds, packages and installs the MSIX, checks that UI Automation is loaded as soon as an app uses the kit (`tools/startup`), then reads the window through UI Automation in light, dark, a contrast theme, with animations off and with text at 225%. It opens every case in the specs of the components the kit ships (`--page cases`), presses each key the specs name and walks the page with Tab and Shift+Tab, and reads its tree in every theme and mode (`tools/walk`). It replays core's behaviour cases for Button, Switch, Select and Dialog with real keys, clicks and UI Automation, and prints a `behaviour <component>/<case>: pass` line for each (`tools/replay.mts`). It runs core's list journey (`--page journey`), reads the screen after each step, and fails on any difference from web's reading that the journey doesn't list as a Windows convention ([a native screen reads as its web version](https://github.com/ourostack/ouro-ui-core/blob/main/standard/hx/same-screen.md)), and on any change from the reading accepted before (`tools/journey.mts`). It checks every claim core makes for each component (`tools/claims.mts`), draws Ouro Shop's composed card and presses it as a person would (`tools/composed.ps1` and `tools/composed.mts`: what UI Automation reads for every component, fields writing the data model, a run, a confirm and its Cancel, a handoff that sends nothing, and the agent's updates: one that keeps what the person typed, one refused with the short alert, and the good one again), then draws the same card from A2UI messages and checks that UI Automation reads it exactly as the composed card and that its presses send A2UI's action message (`tools/a2ui.ps1`), samples pixels against what each control reports it drew, runs the X-ray (`tools/xray.mts`) that agents and people see the same actions, answers the MCP server's confirmation dialog, and measures launch time, memory and press latency. The run's `windows-evidence` artifact holds the screenshots and tables.
+- `windows`: builds, packages and installs the MSIX, builds and presses the window in [Use it](#use-it) from the packages alone (`tools/newcomer`), checks that UI Automation is loaded as soon as an app uses the kit (`tools/startup`), then reads the window through UI Automation in light, dark, a contrast theme, with animations off and with text at 225%. It opens every case in the specs of the components the kit ships (`--page cases`), presses each key the specs name and walks the page with Tab and Shift+Tab, and reads its tree in every theme and mode (`tools/walk`). It replays core's behaviour cases for Button, Switch, Select and Dialog with real keys, clicks and UI Automation, and prints a `behaviour <component>/<case>: pass` line for each (`tools/replay.mts`). It runs core's list journey (`--page journey`), reads the screen after each step, and fails on any difference from web's reading that the journey doesn't list as a Windows convention ([a native screen reads as its web version](https://github.com/ourostack/ouro-ui-core/blob/main/standard/hx/same-screen.md)), and on any change from the reading accepted before (`tools/journey.mts`). It checks every claim core makes for each component (`tools/claims.mts`), draws Ouro Shop's composed card and presses it as a person would (`tools/composed.ps1` and `tools/composed.mts`: what UI Automation reads for every component, fields writing the data model, a run, a confirm and its Cancel, a handoff that sends nothing, and the agent's updates: one that keeps what the person typed, one refused with the short alert, and the good one again), then draws the same card from A2UI messages and checks that UI Automation reads it exactly as the composed card and that its presses send A2UI's action message (`tools/a2ui.ps1`), samples pixels against what each control reports it drew, runs the X-ray (`tools/xray.mts`) that agents and people see the same actions, answers the MCP server's confirmation dialog, and measures launch time, memory and press latency. The run's `windows-evidence` artifact holds the screenshots and tables.
 
 **What the free runner can't show.** It is Windows Server: no App Actions runtime, no On-device Agent Registry and no Mica. CI proves the package registers both doors and that they behave; it can't prove Windows lists them to agents. A Windows 11 client check (build 26220.7262 or later) would add the system App Actions catalog, `odr.exe mcp list`, an agent calling through the registry, and Mica in the screenshots.
 

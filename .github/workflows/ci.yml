@@ -76,7 +76,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: dotnet test tests/Ouro.Tests -c Release --logger "console;verbosity=normal"
+      - name: Somebody who installed the package can generate and run their actions as the README says
+        run: tools/newcomer/console.sh
 
   nvda:
     # NVDA, through Guidepup, reading Ouro Shop's tables page, a dialog as it opens, a select and a list's rows, the way ourostack/ouro-ui's screen-reader lane reads the web
@@ -199,6 +204,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $size = { param($d) [math]::Round(((Get-ChildItem -Recurse $d | Measure-Object Length -Sum).Sum / 1MB), 1) }
           [ordered]@{ buildSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1); appOutputMB = (& $size out/app); mcpOutputMB = (& $size out/mcp) } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:EV\build.json"; Get-Content "$env:EV\build.json"
+      - name: Somebody who installed the package can build and use the README's window
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/newcomer/app.ps1 -Work out\newcomer -Evidence $env:EV
+          exit $LASTEXITCODE
       - name: UI Automation is loaded as soon as an app uses the kit
         # Without it, some windows opened with nothing for a screen reader or an agent to read (#158).
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

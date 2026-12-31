@@ -40,6 +40,8 @@ for ($i = 1; $i -le $Runs; $i++) {
     $button = Find-ByAutomationId $w $ready
     $status = Find-ByAutomationId $w "status"
     for ($k = 0; $k -lt $Presses; $k++) {
+      # The box empties after each item, and Add with nothing typed adds nothing.
+      (Find-ByAutomationId $w "input.name").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue("oat milk")
       $before = $status.Current.Name
       $t = [Diagnostics.Stopwatch]::StartNew()
       Invoke-OuroButton $button

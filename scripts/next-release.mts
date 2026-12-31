@@ -10,8 +10,10 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+/** Core's generators, which the Ouro.Actions package carries. */
+const GENERATORS = ["ouro-actions", "ouro-actions-windows", "ouro-a2ui-catalog", "ouro-a2ui", "ouro-composed", "ouro-mcp-app"].map((name) => `vendor/core/${name}.mts`);
 /** What an app gets from a release: the two packages, and the specs attached to it. */
-export const SHIPPED = ["src", "Directory.Build.props", "vendor/core/components", ...["ouro-actions", "ouro-actions-windows", "ouro-a2ui-catalog", "ouro-a2ui", "ouro-composed", "ouro-mcp-app"].map((name) => `vendor/core/${name}.mts`)];
+export const SHIPPED = ["src", "Directory.Build.props", "vendor/core/components", ...GENERATORS];
 /** How long merged work, or a release nuget.org doesn't list, may wait before an issue says so. A judgment: CI on main and the release take under
  * an hour together, and nuget.org has taken 5 to 35 minutes to list one. */
 export const OVERDUE_HOURS = 3;

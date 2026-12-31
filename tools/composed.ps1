@@ -164,6 +164,7 @@ Start-Process -FilePath $Command -ArgumentList "--page list" | Out-Null
 Start-Sleep -Milliseconds 1500
 $direct = New-Object System.Collections.ArrayList
 foreach ($way in @("pointer", "keyboard", "assistive-technology")) {
+  Set-Field "input.name" "oat milk"
   $beforeAudit = Get-AuditLines
   switch ($way) {
     "pointer" { Press-Pointer "action.add_shopping_list_item" }

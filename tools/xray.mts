@@ -64,7 +64,7 @@ for (const a of set.actions) {
     const retry = mcp?.calls?.[`${a.id}_retry`];
     if (retry) row("a retry with the same key runs once", a.id, isDeepStrictEqual(retry.structuredContent, answer?.structuredContent), `${JSON.stringify(answer?.structuredContent)} then ${JSON.stringify(retry.structuredContent)}`);
     const shown = statusOf(uriRan);
-    if (a.id === "add_shopping_list_item") row("App Action launch runs it", a.id, uriRan ? typeof shown === "string" && shown.includes("through the AppAction door") : null, shown ?? "no status");
+    if (a.id === "add_shopping_list_item") row("App Action launch runs it", a.id, uriRan ? typeof shown === "string" && /^An agent asked: Add to list\. Added .+\. \d+ things to pick up\.$/.test(shown) : null, shown ?? "no status");
   }
 }
 for (const b of buttons) if (!set.actions.some((a) => `action.${a.id}` === b.automationId)) row("no undeclared button", b.automationId, false, b.name);
