@@ -68,8 +68,10 @@ foreach ($case in $cases) {
   $said.touch = "title $(Get-Shown $title), $($case.last) $(Get-Shown $last)"
   $scrolls = $homeShowsTitle -and (Get-Shown $last) -ge 44
   Send-Key "{HOME}"
-  foreach ($i in 1..6) { if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq $case.last) { break }; Send-Key "{TAB}" }
-  $said.tab = "focus on $([System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name), $($case.last) $(Get-Shown $last)"
+  # The drags can leave focus on the last button, and only moving to it scrolls. So Tab leaves it first and comes round.
+  $tabs = 0
+  do { Send-Key "{TAB}"; $tabs++ } until ($tabs -eq 8 -or [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq $case.last)
+  $said.tab = "$tabs presses, focus on $([System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name), $($case.last) $(Get-Shown $last)"
   $result[$kind] = [ordered]@{
     said = $said; startsTooTall = $startsTooTall; opensAtTitle = $opensAtTitle; endShowsLast = $endShowsLast; homeShowsTitle = $homeShowsTitle; aFingerScrollsToTheLast = $scrolls
     tabShowsTheLast = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq $case.last -and (Get-Shown $last) -ge 44
