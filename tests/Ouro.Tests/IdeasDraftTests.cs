@@ -111,9 +111,38 @@ public sealed class IdeasDraftTests
         Assert.Null(paper.Problem);
     }
 
+    [Fact]
+    public async Task A_send_in_flight_cannot_repeat_or_erase_words_typed_after_it()
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new Service { WaitForSend = completion.Task };
+        var paper = new OuroIdeasDraft { Words = "first idea" };
+        var sending = paper.SendAsync(service, true);
+        paper.Words = "next idea";
+        Assert.False(await paper.SendAsync(service, true));
+        completion.SetResult();
+        Assert.True(await sending);
+        Assert.Single(service.Sends);
+        Assert.Equal("next idea", paper.Words);
+    }
+
+    [Fact]
+    public async Task A_definitely_refused_send_gets_a_new_identity_next_time()
+    {
+        var service = new Service { RefuseSend = true };
+        var paper = new OuroIdeasDraft { Words = "a list" };
+        Assert.False(await paper.SendAsync(service, true));
+        Assert.True(paper.IsRefusal);
+        service.RefuseSend = false;
+        Assert.True(await paper.SendAsync(service, true));
+        Assert.NotEqual(service.Sends[0].Id, service.Sends[1].Id);
+        Assert.False(paper.IsRefusal);
+    }
+
     private sealed class Service : IOuroIdeasService
     {
-        public bool FailSend, RefuseChange, FailChange;
+        public bool FailSend, RefuseChange, FailChange, RefuseSend;
+        public Task? WaitForSend;
         public List<OuroIdeaSubmission> Sends { get; } = [];
         public List<(string, string)> Changes { get; } = [];
         public List<string> TakenDown { get; } = [];
@@ -121,7 +150,8 @@ public sealed class IdeasDraftTests
         public Task SendAsync(OuroIdeaSubmission idea)
         {
             Sends.Add(idea);
-            return FailSend ? Task.FromException(new IOException("Lost reply")) : Task.CompletedTask;
+            return RefuseSend ? Task.FromException(new OuroIdeasRefusal("Not this one."))
+                : FailSend ? Task.FromException(new IOException("Lost reply")) : WaitForSend ?? Task.CompletedTask;
         }
         public Task ChangeAsync(string id, string words)
         {

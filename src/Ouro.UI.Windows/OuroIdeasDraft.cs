@@ -46,6 +46,7 @@ public sealed class OuroIdeasDraft
     public bool Busy { get; private set; }
     public bool IsEditing => editing is not null;
     public string? LastSubmissionId { get; private set; }
+    public string? PendingSubmissionId => pending?.Id;
     public bool WasObserved { get; private set; }
     public string? EditingId => editing;
     public bool HasContent => Words.Length > 0 || Picture is not null;

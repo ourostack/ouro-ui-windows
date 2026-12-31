@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Windows;
@@ -27,6 +28,18 @@ internal static class IdeasGallery
                 await ideas.ReloadAsync();
                 results["configured-visible"] = ideas.Visibility == Visibility.Visible;
                 results["page-has-own-and-others"] = ideas.AgentRead()["ideas"]!.AsArray().Count == 5;
+                var spotted = service.Saw.Count;
+                var spot = ideas.Spot("recipes");
+                results["spot-says-what-is-new"] = spot is TextBlock { Text: "New: Recipe ingredients" };
+                results["creating-spot-marks-nothing-seen"] = service.Saw.Count == spotted;
+                if (spot is not null)
+                {
+                    root.Children.Add(spot);
+                    await Task.Delay(300);
+                    results["visible-spot-is-seen"] = service.Saw.Contains(("new-feature", "in"));
+                    root.Children.Remove(spot);
+                    results["leaving-spot-retires-its-line"] = ideas.Spot("recipes") is null;
+                }
                 service.LoseNextSend = true;
                 var failed = await ideas.RunAgentActionAsync("send", words: "Keep my recipes together");
                 results["lost-reply-is-not-success"] = failed == OuroIdeasRules.Words["didNotSend"];
@@ -39,10 +52,14 @@ internal static class IdeasGallery
                 results["question-answers-once"] = service.State("aisles") == "yes";
                 await ideas.RunAgentActionAsync("answer", "aisles");
                 results["stale-question-is-not-answered"] = service.Answers == 1;
+                service.LoseNextSend = true;
+                await ideas.RunAgentActionAsync("send", words: "An idea awaiting its reply");
+                var retiredBefore = service.TakenDown.Count;
                 await ideas.RunAgentActionAsync("take-back");
                 results["take-back-waits-for-confirmation"] = service.IdeasWithWords("Keep my recipes together") == 1;
                 await ideas.RunAgentActionAsync("take-back-confirm");
                 results["take-back-removes-own-and-wants"] = service.OwnCount == 0 && !service.HasWants;
+                results["take-back-retires-ambiguous-sends"] = service.TakenDown.Count > retiredBefore;
                 ideas.Service = null;
                 results["removing-service-removes-entry"] = ideas.Visibility == Visibility.Collapsed;
             }
@@ -62,24 +79,19 @@ internal static class IdeasGallery
             ReadBy = new[] { "Example" },
             Service = mode == "ideas-off" ? null : service,
         };
-        return new Grid
+        var scroll = new ScrollViewer
         {
-            Background = background,
-            Children =
+            Content = new StackPanel
             {
-                new ScrollViewer
-                {
-                    Content = new StackPanel
-                    {
-                        Padding = new Thickness(24),
-                        Spacing = 16,
-                        MaxWidth = 720,
-                        HorizontalAlignment = HorizontalAlignment.Stretch,
-                        Children = { ideas },
-                    },
-                },
+                Padding = new Thickness(24),
+                Spacing = 16,
+                MaxWidth = 720,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Children = { ideas },
             },
         };
+        AutomationProperties.SetAutomationId(scroll, "ideas.scroll");
+        return new Grid { Background = background, Children = { scroll } };
     }
 
     internal sealed class IdeasService : IOuroIdeasService
@@ -103,6 +115,8 @@ internal static class IdeasGallery
         private readonly HashSet<string> retired = [];
         internal bool Open { get; set; } = true;
         internal int Loads, Sends, Answers;
+        internal List<(string, string)> Saw { get; } = [];
+        internal List<string> TakenDown { get; } = [];
         internal bool LoseNextSend;
         internal int OwnCount => yours.Count;
         internal bool HasWants => others.Any(x => x!["wanted"]?.GetValue<bool>() == true);
@@ -114,6 +128,7 @@ internal static class IdeasGallery
             return Task.FromResult<JsonNode?>(new JsonObject
             {
                 ["open"] = Open, ["yours"] = yours.DeepClone(), ["others"] = others.DeepClone(), ["readBy"] = new JsonArray(),
+                ["new"] = new JsonObject { ["id"] = "new-feature", ["spot"] = "recipes", ["name"] = "Recipe ingredients" },
             });
         }
         public Task SendAsync(OuroIdeaSubmission idea)
@@ -136,6 +151,7 @@ internal static class IdeasGallery
         }
         public Task TakeDownAsync(string id)
         {
+            TakenDown.Add(id);
             retired.Add(id);
             if (Find(yours, id) is { } idea) yours.Remove(idea);
             return Task.CompletedTask;
@@ -163,6 +179,7 @@ internal static class IdeasGallery
         public Task ReportAsync(string id) => Task.CompletedTask;
         public Task SawAsync(string id, string given)
         {
+            Saw.Add((id, given));
             if ((Find(yours, id) ?? Find(others, id)) is { } idea) idea["unseen"] = false;
             return Task.CompletedTask;
         }

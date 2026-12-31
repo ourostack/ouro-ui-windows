@@ -102,7 +102,7 @@ the app leaves that place, and the service is told it was seen only when that vi
 
 An app can connect `AgentRead()` and `RunAgentActionAsync(action, id, words)` to its existing agent door.
 Actions are `read`, `send`, `change`, `answer`, `want`, `report`, `take-down`, `show`, `take-back` and
-`take-back-confirm`; taking back everything requires the separate confirmation. The board does not register
+`take-back-confirm` and `keep`; taking back everything requires the separate confirmation. The board does not register
 another door or grant permission to an agent. The app must apply its existing consent and person-only rules.
 The snapshot contains only the parsed page, not arbitrary fields from the service.
 

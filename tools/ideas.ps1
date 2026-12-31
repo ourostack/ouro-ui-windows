@@ -11,6 +11,7 @@ public static class IdeasWindow {
 }
 '@
 $results = [ordered]@{}
+$shots = [IO.Path]::ChangeExtension($Out, $null)
 $app = $null
 function Window {
   $condition = New-Object System.Windows.Automation.PropertyCondition($script:Uia::ProcessIdProperty, $script:app.Id)
@@ -20,6 +21,10 @@ function Find([string]$Id) {
   $window = Window
   if ($window) { return Find-ByAutomationId $window $Id }
   return $null
+}
+function Has-Words([string]$Words) {
+  $condition = New-Object System.Windows.Automation.PropertyCondition($script:Uia::NameProperty, $Words)
+  return [bool]((Window).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition))
 }
 function Wait-Id([string]$Id) {
   $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -46,7 +51,7 @@ function Start-Board([string]$Mode = "ideas", [string]$Theme = "light") {
   [void][IdeasWindow]::SetForegroundWindow($script:app.MainWindowHandle)
 }
 try {
-  $proof = Join-Path (Split-Path -Parent $Out) "ideas-agent.json"
+  $proof = "$shots-agent.json"
   $app = Start-Process -FilePath $Command -ArgumentList "--ideas-proof `"$proof`"" -PassThru
   if (-not $app.WaitForExit(60000)) { throw "The idea board's agent cases didn't finish." }
   if ($app.ExitCode -ne 0 -or -not (Test-Path $proof)) { throw "The idea board's agent cases failed." }
@@ -54,19 +59,28 @@ try {
   foreach ($property in $agent.PSObject.Properties) { $results["agent-$($property.Name)"] = $property.Value }
 
   Start-Board
+  [void][IdeasWindow]::MoveWindow($app.MainWindowHandle, 0, 0, 360, 740, $true)
   Key-Press "ideas.entry"
   $results.question = (Wait-Id "ideas.answer").Current.Name -eq "Yes, that!: Group my groceries by aisle"
-  & "$PSScriptRoot\screenshot.ps1" -Out (Join-Path (Split-Path -Parent $Out) "ideas-question.png") -ProcessName OuroShop.WinUI | Out-Null
+  & "$PSScriptRoot\screenshot.ps1" -Out "$shots-question.png" -ProcessName OuroShop.WinUI | Out-Null
   Key-Press "ideas.detail-back"
+  $results.privacyBeforeSend = Has-Words "Everyone can see your idea, without your name."
+  $results.pageReadersOverrideApp = -not (Has-Words "Everyone can see your idea, without your name. Example's AI reads it first.")
   $paper = Wait-Id "ideas.paper"
   $paper.SetFocus()
   [System.Windows.Forms.SendKeys]::SendWait("Remember my usual groceries")
   Key-Press "ideas.send"
-  $results.keyboardSend = (Wait-Id "ideas.open.aisles").Current.IsEnabled
+  $results.keyboardSend = Has-Words "Remember my usual groceries"
   $results.paperCleared = (Wait-Id "ideas.paper").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq ""
   Key-Press "ideas.open.aisles"
   Key-Press "ideas.answer" " "
   $results.keyboardAnswer = -not [bool](Find "ideas.answer")
+  Key-Press "ideas.detail-back"
+  Key-Press "ideas.open.recipes"
+  $results.wantNamesItsIdea = (Wait-Id "ideas.want").Current.Name -eq "I want this: Add ingredients from a recipe"
+  Key-Press "ideas.want"
+  $results.keyboardWant = -not [bool](Find "ideas.want") -and (Has-Words "We'll tell you when it's in the app.")
+  $results.reportNamesItsIdea = (Wait-Id "ideas.report").Current.Name -eq "Report this: Add ingredients from a recipe"
   Key-Press "ideas.detail-back"
   Key-Press "ideas.take-back"
   $results.inlineConfirmation = [bool](Wait-Id "ideas.keep")
@@ -78,14 +92,22 @@ try {
 
   foreach ($theme in "light", "dark") {
     Start-Board -Theme $theme
+    [void][IdeasWindow]::MoveWindow($app.MainWindowHandle, 0, 0, 360, 740, $true)
     Key-Press "ideas.entry"
     Key-Press "ideas.detail-back"
-    [void][IdeasWindow]::MoveWindow($app.MainWindowHandle, 0, 0, 360, 740, $true)
     Start-Sleep -Milliseconds 500
-    & "$PSScriptRoot\screenshot.ps1" -Out (Join-Path (Split-Path -Parent $Out) "ideas-$theme-phone.png") -ProcessName OuroShop.WinUI | Out-Null
+    & "$PSScriptRoot\screenshot.ps1" -Out "$shots-$theme-phone.png" -ProcessName OuroShop.WinUI | Out-Null
     $results["phone-$theme-paper"] = (Wait-Id "ideas.paper").Current.BoundingRectangle.Width -le 360
+    $scroll = (Wait-Id "ideas.scroll").GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $results["phone-$theme-no-horizontal-scroll"] = -not $scroll.Current.HorizontallyScrollable
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+    Start-Sleep -Milliseconds 300
+    $last = (Wait-Id "ideas.take-back").Current.BoundingRectangle
+    $viewport = (Wait-Id "ideas.scroll").Current.BoundingRectangle
+    $results["phone-$theme-reaches-bottom"] = $last.Y -ge $viewport.Y -and $last.Bottom -le $viewport.Bottom + 1
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
     [void][IdeasWindow]::MoveWindow($app.MainWindowHandle, 0, 0, 1000, 740, $true)
-    & "$PSScriptRoot\screenshot.ps1" -Out (Join-Path (Split-Path -Parent $Out) "ideas-$theme.png") -ProcessName OuroShop.WinUI | Out-Null
+    & "$PSScriptRoot\screenshot.ps1" -Out "$shots-$theme.png" -ProcessName OuroShop.WinUI | Out-Null
   }
   Start-Board "ideas-shut"
   Key-Press "ideas.entry"

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -137,8 +138,9 @@ public sealed partial class OuroIdeas : UserControl
             failedSeen.Clear();
             agentSends.Clear();
             agentChanges.Clear();
+            confirmation.Children.Clear();
             opened = null;
-            showing = busy = false;
+            showing = busy = selectingPicture = false;
             notice.Text = "";
             Refresh();
             if (IsLoaded && service is not null) _ = ReloadAsync();
@@ -227,6 +229,7 @@ public sealed partial class OuroIdeas : UserControl
         var mine = page.Yours.FirstOrDefault(x => x.State == "in" && !x.Update && x.Spot == spot);
         var wanted = page.Others.FirstOrDefault(x => x.Place == "in" && !x.Update && x.Wanted && x.Spot == spot);
         var made = page.New?.Spot == spot ? page.New : null;
+        if (mine is null && wanted is null && made is not null && seen.Contains(made.Id + "\nin")) return null;
         var id = mine?.Id ?? wanted?.Id ?? made?.Id;
         if (id is null) return null;
         var words = mine is not null ? mine.Answer ?? "It's in: " + mine.Words
@@ -246,7 +249,8 @@ public sealed partial class OuroIdeas : UserControl
         result["problem"] = draft.Problem ?? (notice.Text.Length > 0 ? notice.Text : null);
         result["draft"] = draft.Words;
         result["actions"] = Strings(new[] { "read" }.Concat(page?.Open == true ? ["send"] : Array.Empty<string>())
-            .Concat(page?.Yours.Count > 0 ? ["take-back"] : Array.Empty<string>()));
+            .Concat(page?.Yours.Count > 0 ? ["take-back"] : Array.Empty<string>())
+            .Concat(confirmation.Children.Count > 0 ? ["take-back-confirm", "keep"] : Array.Empty<string>()));
         var ideas = new JsonArray();
         if (page is not null)
         {
@@ -254,16 +258,16 @@ public sealed partial class OuroIdeas : UserControl
                 ideas.Add(new JsonObject { ["id"] = idea.Id, ["words"] = idea.Words, ["state"] = idea.State,
                     ["answer"] = OuroIdeasRules.ComeBack(idea), ["line"] = id is null ? null : idea.Line,
                     ["drawing"] = id is null ? null : idea.Drawing?.Says,
-                    ["actions"] = Strings(new[] { "take-down" }.Concat(idea.CanChange ? ["change"] : Array.Empty<string>())
+                    ["actions"] = AgentActions(new[] { "take-down" }.Concat(idea.CanChange ? ["change"] : Array.Empty<string>())
                         .Concat(idea.State == "asked" ? ["answer"] : Array.Empty<string>())
-                        .Concat(idea.Spot is not null && Navigate is not null && !idea.Update ? ["show"] : Array.Empty<string>())) });
+                        .Concat(idea.Spot is not null && Navigate is not null && !idea.Update ? ["show"] : Array.Empty<string>()), idea) });
             foreach (var idea in page.Others.Where(x => (id is null || x.Id == id) && (x.Place != "no" || x.Wanted)))
                 ideas.Add(new JsonObject { ["id"] = idea.Id, ["words"] = idea.Words ?? "An idea", ["state"] = idea.Place,
                     ["answer"] = id is not null && !(idea.Place == "in" && idea.Update) ? idea.Answer ?? OuroIdeasRules.Status(idea) : OuroIdeasRules.Status(idea),
                     ["line"] = id is null ? null : idea.Line, ["drawing"] = id is null ? null : idea.Drawing?.Says,
-                    ["actions"] = Strings((idea.CanReport ? new[] { "report" } : [])
+                    ["actions"] = AgentActions((idea.CanReport ? new[] { "report" } : [])
                         .Concat(!idea.Wanted && idea.Place is "idea" or "building" ? ["want"] : Array.Empty<string>())
-                        .Concat(idea.Spot is not null && Navigate is not null && !idea.Update ? ["show"] : Array.Empty<string>())) });
+                        .Concat(idea.Spot is not null && Navigate is not null && !idea.Update ? ["show"] : Array.Empty<string>()), idea) });
         }
         result["ideas"] = ideas;
         return result;
@@ -274,6 +278,12 @@ public sealed partial class OuroIdeas : UserControl
     {
         if (service is null) return "There is no idea board in this app.";
         if (busy || draft.Busy) return "An idea action is still going through. Read the board again when it finishes.";
+        if (action == "keep")
+        {
+            if (confirmation.Children.Count == 0) return "There isn't a take-back waiting for confirmation. Read the board.";
+            confirmation.Children.Clear();
+            return "Kept your ideas.";
+        }
         if (action == "read") { await ReloadAsync(); return notice.Text.Length > 0 ? notice.Text : "Read the ideas."; }
         if (action == "change" && words is not null)
         {
@@ -298,10 +308,12 @@ public sealed partial class OuroIdeas : UserControl
             if (!agentSends.TryGetValue(words, out var agentPaper))
                 agentSends[words] = agentPaper = new OuroIdeasDraft { Words = words };
             if (!agentPaper.HasContent) return "That idea was already sent.";
+            var turn = generation;
             busy = true;
             bool sent;
             try { sent = await agentPaper.SendAsync(service, true); }
-            finally { busy = false; RefreshPaper(); }
+            finally { if (turn == generation) { busy = false; RefreshPaper(); } }
+            if (turn != generation) return "The app changed its idea service. Read the board again.";
             if (agentPaper.IsRefusal) agentSends.Remove(words);
             if (sent) await ReloadAsync();
             return sent ? "Sent. You'll usually get an answer in a few minutes." : agentPaper.Problem!;
@@ -334,6 +346,7 @@ public sealed partial class OuroIdeas : UserControl
         var current = draft;
         var turn = generation;
         selectingPicture = true;
+        RefreshPaper();
         try
         {
             var picture = await PickPicture();
@@ -343,7 +356,7 @@ public sealed partial class OuroIdeas : UserControl
         {
             if (turn == generation) notice.Text = "That picture didn't open. Try another.";
         }
-        finally { selectingPicture = false; if (turn == generation) RefreshPaper(); }
+        finally { if (turn == generation) { selectingPicture = false; RefreshPaper(); } }
     }
 
     private async Task<string> ActAsync(string action, string? id)
@@ -359,7 +372,16 @@ public sealed partial class OuroIdeas : UserControl
         }
         if (action == "take-back-confirm" && confirmation.Children.Count > 0 && page.Yours.Count > 0)
         {
-            if (!await RunAsync(target.TakeBackAsync)) return notice.Text;
+            if (!await RunAsync(async () =>
+            {
+                var pending = new[] { draft, waiting }.Concat(agentSends.Values).Select(x => x.PendingSubmissionId).OfType<string>().Distinct().ToArray();
+                foreach (var pendingId in pending)
+                {
+                    try { await target.TakeDownAsync(pendingId); }
+                    catch (OuroIdeasRefusal) { /* Take-back still removes the person's contributions in one service operation. */ }
+                }
+                await target.TakeBackAsync();
+            })) return notice.Text;
             draft = new(); waiting = new(); agentSends.Clear(); agentChanges.Clear(); confirmation.Children.Clear(); opened = null;
         }
         else if (action == "change" && mine?.CanChange == true)
@@ -434,8 +456,15 @@ public sealed partial class OuroIdeas : UserControl
         refreshing = true;
         paper.Text = draft.Words;
         refreshing = false;
-        send.IsEnabled = !busy && draft.CanSend(page?.Open == true);
-        send.IsBusy = draft.Busy;
+        var canSend = draft.CanSend(page?.Open == true);
+        var sending = draft.Busy || busy;
+        if (!sending && !canSend && OuroFocus.Within(send))
+        {
+            OuroFocus.First(paper)?.Focus(FocusState.Programmatic);
+            paperFocused = true;
+        }
+        send.IsBusy = sending;
+        send.IsEnabled = sending || canSend;
         paper.Error = draft.Problem ?? "";
         paperArea.Visibility = opened is null && (page?.Open == true || draft.HasContent || draft.IsEditing || paperFocused)
             ? Visibility.Visible : Visibility.Collapsed;
@@ -444,6 +473,7 @@ public sealed partial class OuroIdeas : UserControl
         var (add, remove) = ((OuroButton, OuroButton))pictureLine.Tag;
         add.Visibility = PickPicture is null ? Visibility.Collapsed : Visibility.Visible;
         add.IsEnabled = !busy && !draft.Busy;
+        add.IsBusy = selectingPicture;
         remove.Visibility = draft.Picture is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -480,16 +510,24 @@ public sealed partial class OuroIdeas : UserControl
             var other = page.Others.FirstOrDefault(x => x.Id == id);
             var words = mine?.Words ?? other?.Words ?? "An idea";
             var row = new StackPanel { Spacing = 8 };
-            row.Children.Add(Text(words));
+            var title = Text(words);
+            title.IsTextSelectionEnabled = false;
+            row.Children.Add(title);
             var line = mine is not null ? OuroIdeasRules.ComeBack(mine) : other is not null ? OuroIdeasRules.Status(other) : null;
-            if (!string.IsNullOrEmpty(line)) row.Children.Add(Text(line));
-            var expand = Button(mine?.State == "asked" ? "Is this what you meant?" : "An idea", () =>
+            if (mine?.State == "asked" && line is null) line = "We like it! Is this what you meant?";
+            if (!string.IsNullOrEmpty(line))
             {
-                opened = id; Refresh(); FocusId("ideas.detail-back"); AnnounceQuestion(); return Task.CompletedTask;
-            }, "ideas.open." + id);
-            AutomationProperties.SetName(expand, OuroIdeasRules.NameFor(expand.Label, words));
-            row.Children.Add(expand);
-            sections.Children.Add(new OuroCard { Content = row });
+                var answer = Text(line);
+                answer.IsTextSelectionEnabled = false;
+                row.Children.Add(answer);
+            }
+            var expand = new OuroIdeaRow(new OuroCard { Content = row }, () =>
+            {
+                opened = id; Refresh(); FocusId("ideas.detail-back"); AnnounceQuestion();
+            });
+            AutomationProperties.SetName(expand, OuroIdeasRules.NameFor(mine?.State == "asked" ? "Is this what you meant?" : "An idea", words));
+            AutomationProperties.SetAutomationId(expand, "ideas.open." + id);
+            sections.Children.Add(expand);
             if (mine?.Unseen == true && mine.State != "asked") TrackSeen(row, id, mine.Given);
             else if (other?.Unseen == true) TrackSeen(row, id, other.Place);
         }
@@ -518,7 +556,7 @@ public sealed partial class OuroIdeas : UserControl
         var drawing = mine?.Drawing ?? other?.Drawing;
         if (drawing is not null)
         {
-            var drawingArea = new Grid { Height = 200 };
+            var drawingArea = new Grid { MinHeight = 200 };
             drawingArea.Children.Add(Text(drawing.Says));
             detail.Children.Add(drawingArea);
             meaning = drawingArea;
@@ -559,9 +597,13 @@ public sealed partial class OuroIdeas : UserControl
             var bitmap = new BitmapImage();
             await bitmap.SetSourceAsync(stream);
             if (turn != generation || opened != id) return;
-            var image = new Image { Source = bitmap, Stretch = Stretch.Uniform };
+            var image = new Image { Source = bitmap, Stretch = Stretch.Uniform, MaxHeight = 200 };
             AutomationProperties.SetName(image, says);
-            area.Children.Clear();
+            if (area.Children.FirstOrDefault() is TextBlock fallback)
+            {
+                fallback.Opacity = 0;
+                AutomationProperties.SetAccessibilityView(fallback, AccessibilityView.Raw);
+            }
             area.Children.Add(image);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -634,6 +676,7 @@ public sealed partial class OuroIdeas : UserControl
     {
         void Apply(DependencyObject node)
         {
+            if (node is OuroIdeaRow row && row.Content is DependencyObject body) { Apply(body); return; }
             if (node is OuroCard card)
             {
                 if (card.Content is DependencyObject content) Apply(content);
@@ -648,6 +691,18 @@ public sealed partial class OuroIdeas : UserControl
 
     private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private static JsonArray Strings(IEnumerable<string> words) => new(words.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+    private static JsonArray AgentActions(IEnumerable<string> actions, OuroIdea idea) => new(actions.Select(action =>
+    {
+        var title = action switch
+        {
+            "take-down" => "Take it down", "change" => "Change my words", "answer" => "Yes, that!",
+            "report" => "Report this", "show" => "Show me",
+            _ => idea is OuroIdeaOther { Place: "building" } ? "Tell me when it's in" : "I want this",
+        };
+        var name = idea is OuroIdeaMine mine ? OuroIdeasRules.NameFor(title, mine)
+            : OuroIdeasRules.NameFor(title, (OuroIdeaOther)idea);
+        return (JsonNode?)new JsonObject { ["action"] = action, ["name"] = name };
+    }).ToArray());
     private static OuroButton Button(string label, Func<Task> action, string id)
     {
         var button = new OuroButton { Label = label, Variant = OuroVariant.Outline, HorizontalAlignment = HorizontalAlignment.Left };
@@ -656,7 +711,7 @@ public sealed partial class OuroIdeas : UserControl
         return button;
     }
 
-    private void FocusId(string id) => DispatcherQueue.TryEnqueue(() =>
+    private void FocusId(string id) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
     {
         Control? Find(DependencyObject node)
         {
@@ -684,7 +739,7 @@ public sealed partial class OuroIdeas : UserControl
     private void AnnounceQuestion()
     {
         if (page?.Yours.FirstOrDefault(x => x.Id == opened && x.State == "asked") is not { } question) return;
-        DispatcherQueue.TryEnqueue(() => FrameworkElementAutomationPeer.CreatePeerForElement(this)?.RaiseNotificationEvent(
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => FrameworkElementAutomationPeer.CreatePeerForElement(this)?.RaiseNotificationEvent(
             AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
             "Is this what you meant? " + (question.Drawing?.Says ?? question.Line ?? question.Words), "ouro-ideas-question"));
     }
@@ -694,4 +749,38 @@ internal sealed class IdeasPeer(OuroIdeas owner) : FrameworkElementAutomationPee
 {
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
     protected override string GetClassNameCore() => nameof(OuroIdeas);
+}
+
+internal sealed partial class OuroIdeaRow : UserControl
+{
+    private readonly Action open;
+
+    internal OuroIdeaRow(FrameworkElement content, Action open)
+    {
+        this.open = open;
+        Content = content;
+        IsTabStop = true;
+        UseSystemFocusVisuals = true;
+        Tapped += (_, e) => { Open(); e.Handled = true; };
+    }
+
+    internal void Open() { if (IsEnabled) open(); }
+
+    protected override void OnKeyDown(KeyRoutedEventArgs e)
+    {
+        if (e.Key is VirtualKey.Enter or VirtualKey.Space) { Open(); e.Handled = true; }
+        else base.OnKeyDown(e);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new IdeaRowPeer(this);
+}
+
+internal sealed class IdeaRowPeer(OuroIdeaRow owner) : FrameworkElementAutomationPeer(owner), IInvokeProvider
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
+    protected override string GetClassNameCore() => "Idea";
+    protected override bool IsKeyboardFocusableCore() => true;
+    protected override object GetPatternCore(PatternInterface patternInterface) =>
+        patternInterface == PatternInterface.Invoke ? this : base.GetPatternCore(patternInterface);
+    public void Invoke() => owner.Open();
 }
