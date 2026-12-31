@@ -83,6 +83,9 @@ public sealed partial class OuroTextField : Control
     /// <summary>The text in the field.</summary>
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
 
+    // TextChanged can still be queued when a form is submitted.
+    internal string CurrentText => (IsPassword ? secret?.Password : input?.Text) ?? Text;
+
     /// <summary>An example of what to type, shown while the field is empty.</summary>
     public string Placeholder { get => (string)GetValue(PlaceholderProperty); set => SetValue(PlaceholderProperty, value); }
 

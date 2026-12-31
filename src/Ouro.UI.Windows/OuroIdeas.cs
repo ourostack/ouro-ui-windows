@@ -328,7 +328,9 @@ public sealed partial class OuroIdeas : UserControl
 
     private async Task<bool> SendAsync()
     {
-        if (service is null || busy || !draft.CanSend(page?.Open == true)) return false;
+        if (service is null || busy) return false;
+        draft.Words = paper.CurrentText;
+        if (!draft.CanSend(page?.Open == true)) { RefreshPaper(); return false; }
         var current = draft;
         var turn = generation;
         var task = current.SendAsync(service, page?.Open == true);
@@ -621,15 +623,18 @@ public sealed partial class OuroIdeas : UserControl
     private void ShowConfirmation()
     {
         confirmation.Children.Clear();
-        confirmation.Children.Add(Text("This takes down everything you've sent, and everything you said you want."));
+        const string consequence = "This takes down everything you've sent, and everything you said you want.";
+        confirmation.Children.Add(Text(consequence));
         confirmation.Children.Add(Button("Take them back", async () =>
         {
             notice.Text = await ActAsync("take-back-confirm", null); Refresh(); FocusId("ideas.paper");
         }, "ideas.take-back-confirm"));
-        confirmation.Children.Add(Button("Keep them", () =>
+        var keep = Button("Keep them", () =>
         {
             confirmation.Children.Clear(); FocusId("ideas.take-back"); return Task.CompletedTask;
-        }, "ideas.keep"));
+        }, "ideas.keep");
+        AutomationProperties.SetHelpText(keep, consequence);
+        confirmation.Children.Add(keep);
         FocusId("ideas.keep");
     }
 
