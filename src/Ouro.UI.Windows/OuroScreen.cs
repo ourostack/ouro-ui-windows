@@ -454,7 +454,7 @@ public sealed partial class OuroScreen : UserControl
     private static bool Flag(JsonObject props, string key) => props[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 
     // The ids a slot's prop names, one or a list of them.
-    private static IEnumerable<string> Ids(JsonNode? named) => (named is JsonArray list ? list.AsEnumerable() : [named]).OfType<JsonValue>().Select(v => v.GetValue<string>());
+    private static IEnumerable<string> Ids(JsonNode? named) => (named as IEnumerable<JsonNode?> ?? new[] { named }).OfType<JsonValue>().Select(v => v.GetValue<string>());
 
     private static string? FirstHeading(JsonObject n) =>
         n["component"]!.GetValue<string>() == "Heading" ? Text(n["props"]!.AsObject(), "text") : n["children"]!.AsArray().OfType<JsonObject>().Select(FirstHeading).FirstOrDefault(h => h is not null);
