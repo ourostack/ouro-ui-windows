@@ -97,6 +97,11 @@ public sealed class MainWindow : Window
         AutomationProperties.SetAutomationId(gallery, "card.gallery");
 
         var behind = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(global::Windows.UI.ViewManagement.UIElementType.Window) : OuroUI.Argb(OuroUI.Theme.Colors(Application.Current.RequestedTheme == ApplicationTheme.Dark).Background));
+        if (page is "ideas" or "ideas-shut" or "ideas-off")
+        {
+            Content = IdeasGallery.Page(behind, page);
+            return;
+        }
         if (page == "cases")
         {
             Content = SpecCases.Page(behind);

@@ -26,6 +26,8 @@
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroChatRules.cs" Link="Kit\OuroChatRules.cs" />
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroTableRules.cs" Link="Kit\OuroTableRules.cs" />
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroUpdateRules.cs" Link="Kit\OuroUpdateRules.cs" />
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroIdeasRules.cs" Link="Kit\OuroIdeasRules.cs" />
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroIdeasDraft.cs" Link="Kit\OuroIdeasDraft.cs" />
     <!-- Core's Turn rule, run against the cases core ships. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroTurn.cs" Link="Kit\OuroTurn.cs" />
     <!-- OuroScreen's turns: each event checked when its turn comes, after the app answered the one before. -->

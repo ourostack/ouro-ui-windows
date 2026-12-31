@@ -66,6 +66,28 @@ try {
     judge("Tab to the ring says its name and the chosen size", said(entered, "M") && entered.some((p) => p.includes("Size")), '"Size" and "M"');
     judge("Down chooses the next size and says it", said(await press("Down"), "L"), '"L"');
     judge("Up chooses the one before and says it", said(await press("Up"), "M"), '"M"');
+  } else if (page === "ideas") {
+    const question = (await press("Enter")).concat(await listen()).join(" | ");
+    judge("idea question says what it means", question.includes("Is this what you meant") && question.includes("shopping list grouped by aisle"), "the question and the drawing's words");
+    const paper = await press("Escape");
+    judge("idea paper is named", paper.some((p) => p.includes("Your idea")), '"Your idea"');
+    const action = await press("Tab");
+    judge("idea row action names its idea", action.some((p) => p.includes("Is this what you meant") && p.includes("Group my groceries by aisle")), "the question and its idea");
+    let row = action;
+    for (let i = 0; i < 8 && !row.some((p) => p.includes("Add ingredients from a recipe") && p.includes("button")); i++)
+      row = await press("Tab");
+    await press("Enter");
+    const detail: string[] = [];
+    for (let i = 0; i < 8 && !detail.some((p) => p.includes("Report this")); i++) detail.push(...await press("Tab"));
+    judge("another idea names its actions", ["I want this", "Report this"].every((name) =>
+      detail.some((p) => p.includes(name) && p.includes("Add ingredients from a recipe"))), "want and report, each with its idea");
+    await press("Escape");
+    let takeBack: string[] = [];
+    for (let i = 0; i < 10 && !takeBack.some((p) => p.includes("Take back my ideas")); i++) takeBack = await press("Tab");
+    const confirmation = (await press("Enter")).concat(await listen()).join(" | ");
+    judge("taking back says what it removes", confirmation.includes("Keep them") && confirmation.includes("everything you've sent") &&
+      confirmation.includes("everything you said you want"), "the consequence and the safe choice");
+    judge("Escape leaves ideas in place", (await press("Escape")).some((p) => p.includes("Take back my ideas")), "the original action");
   } else if (page === "list") {
     // A row is a list item, a button and its words to UI Automation, all with the same name; a person who presses Tab to it hears that name once.
     for (let i = 0; i < 10 && !heard.some((p) => p.includes("Braised short ribs")); i++) heard.splice(0, heard.length, ...(await press("Tab")));

@@ -132,11 +132,16 @@ jobs:
             dialog = "$behaviour dialog/escape-closes-it-and-focus-returns"
             select = "$behaviour select/escape-keeps-the-choice"
             list = "--page journey --journey `"$env:GITHUB_WORKSPACE\vendor\core\journeys\list.journey.json`""
+            ideas = "--page ideas"
           }
           foreach ($page in $pages.Keys) {
             Get-Process -Name OuroShop.WinUI -ErrorAction SilentlyContinue | Stop-Process -Force
             Start-Process -FilePath $env:APP -ArgumentList "$($pages[$page]) --theme light" | Out-Null
-            [void](Wait-OuroElement OuroShop.WinUI end)
+            if ($page -eq "ideas") {
+              (Wait-OuroElement OuroShop.WinUI ideas.entry).SetFocus()
+            } else {
+              [void](Wait-OuroElement OuroShop.WinUI end)
+            }
             Start-Sleep -Seconds 3
             cmd /c "node tools/nvda/read.mts $page >> ""$env:EV\nvda.log"" 2>&1"
             if ($LASTEXITCODE) { $code = $LASTEXITCODE }
@@ -212,6 +217,20 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           out\startup\OuroStartupCheck.exe
           exit $LASTEXITCODE
+      - name: The optional idea board, by keyboard and through the app's agent interface
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/ideas.ps1 -Command $env:APP -Out "$env:EV\ideas.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          try {
+            & tools/a11y.ps1 -TextScale 225
+            & tools/ideas.ps1 -Command $env:APP -Out "$env:EV\ideas-text225.json"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            & tools/a11y.ps1 -TextScale 100 -Contrast on
+            & tools/ideas.ps1 -Command $env:APP -Out "$env:EV\ideas-contrast.json"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally { & tools/a11y.ps1 -TextScale 100 -Contrast off }
+          '```json' + "`n" + (Get-Content "$env:EV\ideas.json" -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
       - name: Package, sign and install the MSIX
         run: |
           & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix

@@ -49,6 +49,12 @@ public partial class App : Application
 
     private void Launch()
     {
+        if (Arg("--ideas-proof") is { } ideasProof)
+        {
+            window = IdeasGallery.Proof(ideasProof);
+            window.Activate();
+            return;
+        }
         if (Arg("--time-scroll") is { } times)
         {
             window = ScrollTiming.Start(times);
