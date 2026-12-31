@@ -24,7 +24,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "updates", "updates-2", "updates-3", "updates-4", "updates-5", "updates-6", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "confirmation", the notice after an update restarts the app; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "fills", "overlays", "confirms", "forms", "chat", "tables", "updates", "updates-2", "updates-3", "updates-4", "updates-5", "updates-6", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "confirmation", the notice after an update restarts the app; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -128,6 +128,7 @@ public sealed class MainWindow : Window
             "fields" => Column(16, Fields(), status),
             "nav" => Column(16, Navigation(), status),
             "lists" => Column(16, Lists(), status),
+            "fills" => Column(16, Fills(), status),
             "overlays" => Column(16, Overlays(), status),
             "confirms" => Column(16, Confirms(), status),
             "forms" => Column(16, Forms(), status),
@@ -400,18 +401,13 @@ public sealed class MainWindow : Window
             return e;
         }
         OuroItem Row(string title) => new() { Title = title };
-        OuroItem Filled(string title, string fill) => new() { Title = title, Description = "6 minutes ago", Fill = fill, Actions = new OuroBadge { Text = "New" } };
         var groups = Column(24,
             Id(new OuroItemGroup { Label = "Recipes", Items = new FrameworkElement[] { Row("Braised short ribs"), Row("Lemon orzo"), Row("Miso soup") } }, "gallery.item-group.divided-three-rows"),
             Id(new OuroItemGroup { Label = "Recipes", Empty = "No recipes yet" }, "gallery.item-group.empty-message"));
         TextBlock Words() => new() { Text = "Lunch plans", TextWrapping = TextWrapping.Wrap, IsTextScaleFactorEnabled = true };
         var swipes = Column(24,
             Id(new OuroSwipeActions { Label = "Lunch plans", Trailing = "Delete, Archive", Tone = OuroTone.Destructive, Content = Words() }, "gallery.swipe-actions.trailing-delete"),
-            Id(new OuroSwipeActions { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Words() }, "gallery.swipe-actions.named-actions-button"),
-            Id(new OuroSwipeActions { Label = "Maya", Trailing = "Mute", Content = Filled("Maya", "#4eac63") }, "gallery.swipe-actions.filled-row"));
-        var filled = Column(24,
-            Id(new OuroItemGroup { Label = "Friends", Items = new FrameworkElement[] { Row("Leo"), Filled("Maya", "#4eac63"), Row("Sam") } }, "gallery.item-group.filled-row"),
-            Id(new OuroItemGroup { Label = "Close friends", Variant = OuroItemGroupVariant.Outline, Items = new FrameworkElement[] { Filled("Maya", "#4eac63"), Filled("Leo", "#51554d") } }, "gallery.item-group.filled-outline"));
+            Id(new OuroSwipeActions { Label = "Lunch plans", ActionsLabel = "More for lunch", Leading = "Pin", Content = Words() }, "gallery.swipe-actions.named-actions-button"));
         OuroReorderableRow Step(string name) => new(name, name, new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap, IsTextScaleFactorEnabled = true });
         var orders = Column(24,
             Id(new OuroReorderable { Label = "Playlist", Rows = new[] { Step("Intro"), Step("Verse"), Step("Chorus") } }, "gallery.reorderable.three-rows"),
@@ -427,10 +423,30 @@ public sealed class MainWindow : Window
         var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition(), new ColumnDefinition() } };
         Grid.SetColumn(orders, 1);
         Grid.SetColumn(chats, 2);
-        both.Children.Add(Column(24, groups, swipes, filled));
+        both.Children.Add(Column(24, groups, swipes));
         both.Children.Add(orders);
         both.Children.Add(chats);
         return Id(new OuroCard { Title = "Lists", Description = "ItemGroup, SwipeActions, Reorderable, ConversationList", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = both }, "card.lists");
+    }
+
+    /// <summary>The gallery's fills page: rows filled with an app's own colours, in lists and in SwipeActions. They have a page of their own so that every row is in view at the largest text size.</summary>
+    private static OuroCard Fills()
+    {
+        T Id<T>(T e, string id) where T : FrameworkElement
+        {
+            AutomationProperties.SetAutomationId(e, id);
+            return e;
+        }
+        OuroItem Row(string title) => new() { Title = title };
+        OuroItem Filled(string title, string fill) => new() { Title = title, Description = "6 minutes ago", Fill = fill, Actions = new OuroBadge { Text = "New" } };
+        var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
+        var others = Column(24,
+            Id(new OuroItemGroup { Label = "Close friends", Variant = OuroItemGroupVariant.Outline, Items = new FrameworkElement[] { Filled("Maya", "#4eac63"), Filled("Leo", "#51554d") } }, "gallery.item-group.filled-outline"),
+            Id(new OuroSwipeActions { Label = "Maya", Trailing = "Mute", Content = Filled("Maya", "#ffd166") }, "gallery.swipe-actions.filled-row"));
+        Grid.SetColumn(others, 1);
+        both.Children.Add(Id(new OuroItemGroup { Label = "Friends", Items = new FrameworkElement[] { Row("Leo"), Filled("Maya", "#4eac63"), Row("Sam") } }, "gallery.item-group.filled-row"));
+        both.Children.Add(others);
+        return Id(new OuroCard { Title = "Fills", Description = "Rows in an app's own colours", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = both }, "card.fills");
     }
 
     /// <summary>The gallery's fourth page: Dialog and Sheet, already open and drawn in the page, in core's spec cases.</summary>

@@ -1,5 +1,5 @@
 // Ouro Shop's start: one action runtime for the app, a window, and an App Action launch when there is one.
-// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen|filled, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
+// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|fills|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen|filled, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
 // Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;

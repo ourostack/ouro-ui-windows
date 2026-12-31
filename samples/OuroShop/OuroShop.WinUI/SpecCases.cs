@@ -130,15 +130,20 @@ internal sealed class SpecCases
         var words = new OuroItem { Title = "Lentil soup", Description = "30 minutes", Content = new OuroBadge { Text = "Vegan", Tone = OuroTone.Success, Variant = OuroVariant.Soft } };
         words.Click += (_, _) => Hear("item.pressable-with-words", "press");
         Case("item", "pressable-with-words", words);
+        OuroButton Heard(OuroButton slot, string id, string what)
+        {
+            slot.Click += (_, _) => Hear($"item.{id}", what);
+            return slot;
+        }
         Case("item", "static-with-content", new OuroItem
         {
             Title = "Leo",
             Description = "2 hours ago",
-            Content = Slot("content", "Like"),
-            Actions = Slot("actions", "React"),
+            Content = Heard(Slot("content", "Like"), "static-with-content", "content"),
+            Actions = Heard(Slot("actions", "React"), "static-with-content", "action"),
         });
-        var ring = Id(new OuroButton { Label = "\u263A\uFE0E", CornerRadius = new CornerRadius(OuroButton.MinTarget / 2) }, "slot.actions");
-        AutomationProperties.SetName(ring, "React");
+        // The spec draws a ReactionRing here. The kit has none yet, so its button says the ring's name.
+        var react = Heard(Id(new OuroButton { Label = "React", CornerRadius = new CornerRadius(OuroButton.MinTarget / 2) }, "slot.actions"), "filled", "action");
         Case("item", "filled", new OuroItem
         {
             Title = "Maya",
@@ -146,12 +151,12 @@ internal sealed class SpecCases
             MediaSize = OuroMediaSize.Icon,
             Media = new FontIcon { Glyph = "\uE77B", FontSize = 18 },
             Fill = "#4eac63",
-            Actions = ring,
+            Actions = react,
         });
         var quote = new StackPanel
         {
             Spacing = 8,
-            Children = { new OuroBadge { Text = "Lemon orzo" }, Slot("content", "Like") },
+            Children = { new OuroBadge { Text = "Lemon orzo" }, Heard(Slot("content", "Like"), "filled-with-card", "content") },
         };
         Case("item", "filled-with-card", new OuroItem
         {

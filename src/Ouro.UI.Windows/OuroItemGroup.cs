@@ -155,8 +155,8 @@ public sealed partial class OuroItemGroup : Control
         heading.Text = label;
         heading.Foreground = OuroUI.Brush(p.Text);
         heading.Visibility = label.Length > 0 && !showsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        // Lined up with the words of rows that have room at their sides.
-        var inset = variant == OuroItemGroupVariant.Outline ? 0 : items.Any(IsFilled) ? OuroItem.Gap : items.Any(i => ItemIn(i) is { IsPressable: true }) ? OuroItem.PressableInset : 0;
+        // Lined up with the words of rows that have room at their sides. Beside one filled row among others it stays at the edge, where the others' words are.
+        var inset = variant == OuroItemGroupVariant.Outline ? 0 : items.Count > 0 && items.All(IsFilled) ? OuroItem.Gap : items.Any(i => ItemIn(i) is { IsPressable: true }) ? OuroItem.PressableInset : 0;
         heading.Margin = new Thickness(inset, 0, inset, 8);
         message.Text = empty;
         message.Foreground = OuroUI.Brush(p.Muted);
