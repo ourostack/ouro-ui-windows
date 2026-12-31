@@ -82,7 +82,7 @@ var ideas = new OuroIdeas
 {
     AppName = "My app",
     EveryoneCanSee = true,
-    ReadBy = ["Company whose AI reads ideas"],
+    ReadBy = new[] { "Company whose AI reads ideas" },
     Service = myIdeasService, // implements IOuroIdeasService
 };
 ```
@@ -97,6 +97,8 @@ taking down an unknown id must retire a late send; changing an unknown id must r
 Throw `OuroIdeasRefusal` only for a definite refusal with a reason safe to show. Any other exception means the
 call may have arrived: the paper and its identity stay available for a safe retry. `PickPicture`, `Drawing`
 and `Navigate` are optional app callbacks. Pictures are app-supplied bytes, never addresses opened from the page.
+At a real navigation destination, insert `ideas.Spot(spotName)` when it returns a view. Its line stays until
+the app leaves that place, and the service is told it was seen only when that view is on screen.
 
 An app can connect `AgentRead()` and `RunAgentActionAsync(action, id, words)` to its existing agent door.
 Actions are `read`, `send`, `change`, `answer`, `want`, `report`, `take-down`, `show`, `take-back` and

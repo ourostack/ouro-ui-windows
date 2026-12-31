@@ -36,6 +36,7 @@ public sealed class OuroIdeasDraft
 {
     private OuroIdeaSubmission? pending;
     private string? editing;
+    private string? pendingEditWords;
     private bool refusedEdit;
 
     public string Words { get; set; } = "";
@@ -45,6 +46,7 @@ public sealed class OuroIdeasDraft
     public bool Busy { get; private set; }
     public bool IsEditing => editing is not null;
     public string? LastSubmissionId { get; private set; }
+    public bool WasObserved { get; private set; }
     public string? EditingId => editing;
     public bool HasContent => Words.Length > 0 || Picture is not null;
     public bool CanSend(bool open) => !Busy && !string.IsNullOrWhiteSpace(Words) && (open || editing is not null && !refusedEdit);
@@ -54,8 +56,17 @@ public sealed class OuroIdeasDraft
     /// <summary>A page is proof that a possibly lost send arrived, even when its words were changed elsewhere.</summary>
     public void Observe(IEnumerable<(string Id, string Words)> yours)
     {
+        var arrived = yours.ToArray();
+        if (LastSubmissionId is { } id && arrived.Any(x => x.Id == id)) WasObserved = true;
+        if (editing is not null && pendingEditWords is { } changed &&
+            arrived.Any(x => x.Id == editing && x.Words == changed))
+        {
+            if (Words == changed) { Words = ""; Picture = null; }
+            pendingEditWords = null;
+            if (!IsRefusal) ClearProblem();
+        }
         if (pending is not { } sent) return;
-        if (!yours.Any(x => x.Id == sent.Id)) return;
+        if (!arrived.Any(x => x.Id == sent.Id)) return;
         if (Words == sent.Words && Picture == sent.Picture)
         {
             Words = "";
@@ -78,13 +89,16 @@ public sealed class OuroIdeasDraft
             {
                 try
                 {
+                    pendingEditWords = words;
                     await service.ChangeAsync(id, words);
+                    pendingEditWords = null;
                     ClearIfUnchanged(words, picture);
                     ClearProblem();
                     return true;
                 }
                 catch (OuroIdeasRefusal refusal)
                 {
+                    pendingEditWords = null;
                     refusedEdit = true;
                     SetProblem(refusal.Message, true);
                     return false;
@@ -110,6 +124,7 @@ public sealed class OuroIdeasDraft
             }
             var submission = pending ?? new OuroIdeaSubmission(Guid.NewGuid().ToString("N"), words, picture);
             LastSubmissionId = submission.Id;
+            WasObserved = false;
             pending = submission;
             try { await service.SendAsync(submission); }
             catch (OuroIdeasRefusal)

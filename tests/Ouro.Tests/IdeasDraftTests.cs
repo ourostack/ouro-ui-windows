@@ -88,9 +88,32 @@ public sealed class IdeasDraftTests
         Assert.Empty(service.Sends);
     }
 
+    [Fact]
+    public async Task A_page_that_echoes_a_lost_edit_clears_the_failed_paper()
+    {
+        var service = new Service { FailChange = true };
+        var paper = OuroIdeasDraft.Edit("old", "new words");
+        Assert.False(await paper.SendAsync(service, false));
+        paper.Observe([("old", "new words")]);
+        Assert.False(paper.HasContent);
+        Assert.Null(paper.Problem);
+    }
+
+    [Fact]
+    public async Task New_words_typed_while_an_edit_was_away_survive_its_page_proof()
+    {
+        var service = new Service { FailChange = true };
+        var paper = OuroIdeasDraft.Edit("old", "new words");
+        await paper.SendAsync(service, false);
+        paper.Words = "even newer words";
+        paper.Observe([("old", "new words")]);
+        Assert.Equal("even newer words", paper.Words);
+        Assert.Null(paper.Problem);
+    }
+
     private sealed class Service : IOuroIdeasService
     {
-        public bool FailSend, RefuseChange;
+        public bool FailSend, RefuseChange, FailChange;
         public List<OuroIdeaSubmission> Sends { get; } = [];
         public List<(string, string)> Changes { get; } = [];
         public List<string> TakenDown { get; } = [];
@@ -103,7 +126,8 @@ public sealed class IdeasDraftTests
         public Task ChangeAsync(string id, string words)
         {
             Changes.Add((id, words));
-            return RefuseChange ? Task.FromException(new OuroIdeasRefusal("Those words can't change now.")) : Task.CompletedTask;
+            return RefuseChange ? Task.FromException(new OuroIdeasRefusal("Those words can't change now."))
+                : FailChange ? Task.FromException(new IOException("Lost reply")) : Task.CompletedTask;
         }
         public Task TakeDownAsync(string id) { TakenDown.Add(id); return Task.CompletedTask; }
         public Task AnswerAsync(string id) => Task.CompletedTask;

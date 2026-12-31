@@ -12,9 +12,12 @@ public static class IdeasWindow {
 '@
 $results = [ordered]@{}
 $app = $null
-function Find([string]$Id) {
+function Window {
   $condition = New-Object System.Windows.Automation.PropertyCondition($script:Uia::ProcessIdProperty, $script:app.Id)
-  $window = $script:Uia::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
+  return $script:Uia::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
+}
+function Find([string]$Id) {
+  $window = Window
   if ($window) { return Find-ByAutomationId $window $Id }
   return $null
 }
@@ -89,6 +92,11 @@ try {
   Key-Press "ideas.detail-back"
   $results.shutHasNoPaper = -not [bool](Find "ideas.paper")
   $results.shutKeepsIdeas = [bool](Wait-Id "ideas.open.aisles")
+  Stop-App
+  $app = Start-Process -FilePath $Command -ArgumentList "--page ideas-off" -PassThru
+  [void]$app.WaitForInputIdle(30000)
+  Start-Sleep -Seconds 2
+  $results.noConfigHasNoAccessibleEntry = -not $app.HasExited -and [bool](Window) -and -not [bool](Find "ideas.entry")
 } finally {
   Stop-App
   $results | ConvertTo-Json | Set-Content -Encoding utf8 $Out

@@ -59,7 +59,7 @@ internal static class IdeasGallery
         var ideas = new OuroIdeas
         {
             AppName = "Ouro Shop",
-            ReadBy = ["Example"],
+            ReadBy = new[] { "Example" },
             Service = mode == "ideas-off" ? null : service,
         };
         return new Grid

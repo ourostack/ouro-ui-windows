@@ -29,10 +29,11 @@ public sealed partial class OuroIdeas : UserControl
     private readonly StackPanel detail = new() { Spacing = 12 };
     private readonly StackPanel confirmation = new() { Spacing = 8 };
     private readonly OuroButton send = new() { Label = "Send", HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly OuroButton back = new() { Label = "Got an idea?", Variant = OuroVariant.Plain };
+    private readonly OuroButton back = new() { Label = "Not now", Variant = OuroVariant.Plain };
     private readonly HashSet<string> seen = [];
     private readonly HashSet<string> failedSeen = [];
     private readonly Dictionary<string, OuroIdeasDraft> agentSends = [];
+    private readonly Dictionary<string, string> agentChanges = [];
     private IOuroIdeasService? service;
     private OuroIdeasDraft draft = new(), waiting = new();
     private OuroIdeasPage? page;
@@ -115,7 +116,7 @@ public sealed partial class OuroIdeas : UserControl
 
     public string AppName { get; set; } = "";
     public bool EveryoneCanSee { get; set; } = true;
-    public IReadOnlyList<string> ReadBy { get; set; } = [];
+    public IReadOnlyList<string> ReadBy { get; set; } = Array.Empty<string>();
     public string Device { get; set; } = "computer";
     public Func<Task<OuroIdeaPicture?>>? PickPicture { get; set; }
     public Func<string, Task<ReadOnlyMemory<byte>?>>? Drawing { get; set; }
@@ -135,6 +136,7 @@ public sealed partial class OuroIdeas : UserControl
             seen.Clear();
             failedSeen.Clear();
             agentSends.Clear();
+            agentChanges.Clear();
             opened = null;
             showing = busy = false;
             notice.Text = "";
@@ -161,6 +163,10 @@ public sealed partial class OuroIdeas : UserControl
             draft.Observe(next.Yours.Select(x => (x.Id, x.Words ?? "")));
             waiting.Observe(next.Yours.Select(x => (x.Id, x.Words ?? "")));
             foreach (var paper in agentSends.Values) paper.Observe(next.Yours.Select(x => (x.Id, x.Words ?? "")));
+            foreach (var (id, changed) in agentChanges.ToArray())
+                if (next.Yours.Any(x => x.Id == id && x.Words == changed)) { ForgetAgentSend(id); agentChanges.Remove(id); }
+            foreach (var words in agentSends.Where(x => x.Value.WasObserved && !next.Yours.Any(y => y.Id == x.Value.LastSubmissionId))
+                .Select(x => x.Key).ToArray()) agentSends.Remove(words);
             notice.Text = "";
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -177,23 +183,27 @@ public sealed partial class OuroIdeas : UserControl
     {
         if (service is null) return;
         showing = true;
+        string? focusIdea = null;
         if (page is null) await ReloadAsync();
         if (draft.IsEditing || draft.HasContent) opened = null;
         else if (page is not null)
         {
             var news = OuroIdeasRules.NewsFor(page);
             opened = news?.Asked?.Id;
+            focusIdea = news?.Arrived?.Id ?? page.Yours.FirstOrDefault(x => x.Unseen)?.Id
+                ?? page.Others.FirstOrDefault(x => x.Wanted && x.Unseen)?.Id;
             var spot = news?.Arrived?.Id is { } id
                 ? page.Yours.FirstOrDefault(x => x.Id == id)?.Spot ?? page.Others.FirstOrDefault(x => x.Id == id)?.Spot
                 : null;
-            if (spot is not null && Navigate is not null)
+            var needsUpdate = news?.Arrived is OuroIdeaMine { Update: true } or OuroIdeaOther { Update: true };
+            if (spot is not null && Navigate is not null && !needsUpdate)
             {
                 await RunAsync(() => Navigate(spot));
                 return;
             }
         }
         Refresh();
-        FocusId(opened is null ? "ideas.paper" : "ideas.detail-back");
+        FocusId(opened is not null ? "ideas.detail-back" : focusIdea is not null ? "ideas.open." + focusIdea : "ideas.paper");
         if (opened is not null) AnnounceQuestion();
     }
 
@@ -205,6 +215,26 @@ public sealed partial class OuroIdeas : UserControl
         RestorePaperIfEmpty();
         Refresh();
         entry.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The line at an app's actual destination. Put it at that spot; it stays until removed and is
+    /// acknowledged only when it is on screen. Calling this method alone marks nothing seen.
+    /// </summary>
+    public FrameworkElement? Spot(string spot)
+    {
+        if (service is null || page is null) return null;
+        var mine = page.Yours.FirstOrDefault(x => x.State == "in" && !x.Update && x.Spot == spot);
+        var wanted = page.Others.FirstOrDefault(x => x.Place == "in" && !x.Update && x.Wanted && x.Spot == spot);
+        var made = page.New?.Spot == spot ? page.New : null;
+        var id = mine?.Id ?? wanted?.Id ?? made?.Id;
+        if (id is null) return null;
+        var words = mine is not null ? mine.Answer ?? "It's in: " + mine.Words
+            : wanted is not null ? "You wanted this too" : "New: " + made!.Name;
+        var line = Text(words);
+        OuroUI.Follow(line, () => line.Foreground = OuroUI.Brush(OuroUI.SurfacePaint(line).Text));
+        TrackSeen(line, id, mine?.Given ?? "in", atSpot: true);
+        return line;
     }
 
     /// <summary>A sanitized, app-local snapshot. An app may expose it through its existing agent door.</summary>
@@ -250,7 +280,13 @@ public sealed partial class OuroIdeas : UserControl
             if (page?.Yours.FirstOrDefault(x => x.Id == id && x.CanChange) is not { } mine)
                 return "Those words can't change now. Read the board again.";
             if (string.IsNullOrWhiteSpace(words)) return "Write your idea, then send it.";
-            if (!await RunAsync(() => service.ChangeAsync(mine.Id, words))) return notice.Text;
+            agentChanges[mine.Id] = words;
+            if (!await RunAsync(async () =>
+            {
+                try { await service.ChangeAsync(mine.Id, words); }
+                catch (OuroIdeasRefusal) { agentChanges.Remove(mine.Id); throw; }
+            })) return notice.Text;
+            agentChanges.Remove(mine.Id);
             ForgetAgentSend(mine.Id);
             await ReloadAsync();
             return "Changed your words.";
@@ -285,6 +321,7 @@ public sealed partial class OuroIdeas : UserControl
         var sent = await task;
         if (turn != generation) return false;
         if (sent && current.IsEditing && !current.HasContent) { draft = waiting; waiting = new(); }
+        if (sent && current.EditingId is { } changedId) ForgetAgentSend(changedId);
         notice.Text = sent ? "Sent. You'll usually get an answer in a few minutes." : current.Problem ?? "";
         Refresh();
         if (sent) await ReloadAsync();
@@ -311,6 +348,7 @@ public sealed partial class OuroIdeas : UserControl
 
     private async Task<string> ActAsync(string action, string? id)
     {
+        if (busy || draft.Busy) return "An idea action is still going through. Try again when it finishes.";
         if (service is not { } target || page is null) return "Read the ideas, then try again.";
         var mine = page.Yours.FirstOrDefault(x => x.Id == id);
         var other = page.Others.FirstOrDefault(x => x.Id == id && (x.Place != "no" || x.Wanted));
@@ -322,7 +360,7 @@ public sealed partial class OuroIdeas : UserControl
         if (action == "take-back-confirm" && confirmation.Children.Count > 0 && page.Yours.Count > 0)
         {
             if (!await RunAsync(target.TakeBackAsync)) return notice.Text;
-            draft = new(); waiting = new(); agentSends.Clear(); confirmation.Children.Clear(); opened = null;
+            draft = new(); waiting = new(); agentSends.Clear(); agentChanges.Clear(); confirmation.Children.Clear(); opened = null;
         }
         else if (action == "change" && mine?.CanChange == true)
         {
@@ -547,13 +585,13 @@ public sealed partial class OuroIdeas : UserControl
         FocusId("ideas.keep");
     }
 
-    private void TrackSeen(FrameworkElement element, string id, string given)
+    private void TrackSeen(FrameworkElement element, string id, string given, bool atSpot = false)
     {
         var turn = generation;
         element.EffectiveViewportChanged += (sender, e) =>
         {
             var key = id + "\n" + given;
-            if (turn != generation || !showing || service is null || busy || seen.Contains(key) ||
+            if (turn != generation || !showing && !atSpot || service is null || seen.Contains(key) ||
                 e.EffectiveViewport.Width <= 0 || e.EffectiveViewport.Height <= 0) return;
             seen.Add(key);
             _ = SawAsync(service, id, given, key, turn);
@@ -594,10 +632,15 @@ public sealed partial class OuroIdeas : UserControl
 
     private void Paint()
     {
-        var ink = OuroUI.Brush(OuroUI.SurfacePaint(this).Text);
         void Apply(DependencyObject node)
         {
-            if (node is TextBlock text) text.Foreground = ink;
+            if (node is OuroCard card)
+            {
+                if (card.Content is DependencyObject content) Apply(content);
+                return;
+            }
+            if (node is Control) return;
+            if (node is TextBlock text) text.Foreground = OuroUI.Brush(OuroUI.SurfacePaint(text).Text);
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Apply(VisualTreeHelper.GetChild(node, i));
         }
         Apply(root);
