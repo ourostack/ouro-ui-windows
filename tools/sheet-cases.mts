@@ -25,8 +25,9 @@ export function sheetCaseProblems(c: SheetCase, panel: Panel | undefined, defaul
   }
   const nodes = under(panel.tree);
   for (const [slot, words] of Object.entries(c.slots ?? {})) {
-    const found = nodes.filter((n) => n.automationId === `slot.${slot}`);
-    if (found.length !== 1 || found[0]!.name !== words)
+    // A slot of several controls, such as a list's rows, says its words across them: slot.content, slot.content.2 and on.
+    const found = nodes.filter((n) => n.automationId === `slot.${slot}` || n.automationId.startsWith(`slot.${slot}.`));
+    if (found.map((n) => n.name).join(", ") !== words)
       problems.push(`${slot} reads ${found.map((n) => JSON.stringify(n.name)).join(", ") || "nothing"}, expected ${JSON.stringify(words)}`);
   }
   return problems;
