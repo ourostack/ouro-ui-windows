@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using System.Text.Json.Nodes;
 using Ouro.Actions;
 using Ouro.UI.Windows;
 using OuroShop.Actions;
@@ -51,6 +52,7 @@ internal sealed class SpecCases
         page.Children.Add(Id(new OuroButton { Label = "Start" }, "start"));
         Buttons();
         Words();
+        Pages();
         Fields();
         Navigation();
         Lists();
@@ -125,6 +127,59 @@ internal sealed class SpecCases
             var row = Row(title);
             row.Click += (_, _) => changes.Items = press(row).ToArray();
             return row;
+        }
+
+        private void Pages()
+        {
+            static JsonObject Node(string id, string component, JsonObject props, params JsonNode[] children) =>
+                new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
+
+            OuroScreen Make(string id, string title, bool refreshable, bool refreshing, string? fill, string layout, string? refreshLabel, params JsonNode[] content)
+            {
+                var catalog = OuroScreenRules.Catalog();
+                var screen = new OuroScreen { Width = 600, Height = 300 };
+                var busy = refreshing;
+                JsonObject Tree()
+                {
+                    var props = new JsonObject
+                    {
+                        ["title"] = title,
+                        ["refreshable"] = refreshable,
+                        ["refreshing"] = busy,
+                        ["layout"] = layout,
+                        ["fill"] = fill,
+                    };
+                    if (refreshLabel is not null) props["refreshLabel"] = refreshLabel;
+                    return Node(id, "Screen.Page", props, content);
+                }
+                screen.OnEvent = async e =>
+                {
+                    Hear($"page.{id}", e.Event);
+                    if (e.Id != id || e.Event != "refresh") return;
+                    busy = true;
+                    screen.Show(catalog, Tree());
+                    await Task.Delay(100);
+                    busy = false;
+                    screen.Show(catalog, Tree());
+                };
+                screen.Show(catalog, Tree());
+                return screen;
+            }
+
+            Case("page", "plain", Make("plain", "Settings", false, false, null, "inset", null,
+                Node("words", "Text", new JsonObject { ["text"] = "Dark at night" }),
+                Node("content", "Screen.Button", new JsonObject { ["label"] = "Open settings" })));
+            Case("page", "button-keeps-its-width", Make("button-keeps-its-width", "Album", false, false, null, "inset", null,
+                Node("content", "Screen.Button", new JsonObject { ["label"] = "Share" })));
+            Case("page", "own-colour-refreshable", Make("own-colour-refreshable", "The Toilet", true, false, "#6b3f1d", "edge", "Look for new ones",
+                Node("maya", "Text", new JsonObject { ["text"] = "Maya" }),
+                Node("leo", "Text", new JsonObject { ["text"] = "Leo" }),
+                Node("content", "Screen.Button", new JsonObject { ["label"] = "See photos" })));
+            Case("page", "refreshing", Make("refreshing", "Orders", true, true, null, "inset", null,
+                Node("lemons", "Text", new JsonObject { ["text"] = "Lemons" }),
+                Node("content", "Screen.Button", new JsonObject { ["label"] = "Open orders" })));
+            Extra("page", "scrolling", Make("scrolling", "Long page", false, false, null, "inset", null,
+                [..Enumerable.Range(1, 20).Select(i => Node($"long-{i}", "Text", new JsonObject { ["text"] = $"Long page row {i}" }))]));
         }
         changes.Items = new FrameworkElement[]
         {

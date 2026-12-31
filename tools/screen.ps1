@@ -1,7 +1,7 @@
-# Presses the app's own screen on the gallery's screen page (OuroScreen drawing Screen.Buttons) by touch, by key and through UI Automation, and checks
-# that each press reaches the app once, with how it arrived; that a second tap on Send, landing before the app disabled it, is refused; that a tap on
-# "Delete 3 photos", landing before it said 5, is refused and a tap on the 5 counts; that the pressed button keeps focus when a new tree arrives; and
-# that an agent's card holding a Screen.Button is refused. The page's app takes a second to answer each press.
+# Presses the app's own screen on the gallery's screen page (OuroScreen drawing Screen.Buttons and Screen.Page) by touch, key and UI Automation.
+# Checks that each press reaches the app once, with how it arrived; stale Send and Delete presses are refused; focus stays with a pressed button;
+# the Page title, refresh button, live announcement, pull, keys, busy refusal and scroll anchor work; and an agent's card holding Screen.Button is refused.
+# The page's app takes a second to answer each press.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
@@ -44,6 +44,16 @@ public static class OuroScreenTouch {
     Thread.Sleep(60);
     Send(x, y, 0x40000);
   }
+  public static void Swipe(int x, int y, int toY) {
+    if (!ready) { if (!InitializeTouchInjection(1, 3)) throw new Win32Exception(Marshal.GetLastWin32Error()); ready = true; }
+    Send(x, y, 0x10006);
+    Thread.Sleep(60);
+    for (var i = 1; i <= 20; i++) {
+      Send(x, y + (toY - y) * i / 20, 0x20006);
+      Thread.Sleep(10);
+    }
+    Send(x, toY, 0x40000);
+  }
 }
 '@
 
@@ -62,7 +72,7 @@ function Report {
   foreach ($kv in ((Find "gallery.screen").Current.ItemStatus -replace '^.*ouro:screen;', '').Split(';')) { $k, $v = $kv.Split('=', 2); $r[$k] = $v }
   return $r
 }
-function Said { (Find "gallery.screen.said").Current.Name }
+function Said { (Find "screen.status").Current.Name }
 function Times([string]$Pattern) { ([regex]::Matches((Said), [regex]::Escape($Pattern))).Count }
 # Where a button's middle is, read before tapping, so two taps in a row need no UI Automation between them.
 function Spot([string]$Id) { $b = (Find $Id).Current.BoundingRectangle; return @([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) }
@@ -121,7 +131,61 @@ Settle
 $result.deleteOnFiveCounts = (Times "delete pressed, by pointer.") -eq 1
 
 # An agent's card can't hold a Screen.Button, though this app draws one on its own screen.
-$result.agentCardRefused = (Find "gallery.screen.agent-refused").Current.Name -like "*Screen.Button is a screen part*"
+$result.agentCardRefused = (Find "screen.agent-refused").Current.Name -like "*Screen.Button is a screen part*"
+
+# The app's own Page is a pane named by its level-1 title, and its refresh icon is a named, 44 epx button before the body.
+Start-Screen
+$page = Find "screen.photos"
+$refresh = Find "screen.photos.refresh"
+$pageRect = $page.Current.BoundingRectangle
+$refreshRect = $refresh.Current.BoundingRectangle
+$pageEndInset = 52 * [OuroDpi]::GetDpiForSystem() / 96
+$result.pagePane = $page.Current.ControlType -eq [System.Windows.Automation.ControlType]::Pane -and $page.Current.Name -eq "Holiday photos"
+$result.pageRefreshButton = $refresh.Current.Name -eq "Find new photos" -and $refresh.Current.IsKeyboardFocusable -and $refreshRect.Height -ge 44
+$result.pageRefreshAtEnd = $refreshRect.Right -ge $pageRect.Right - $pageEndInset
+$title = Find "screen.photos.title"
+$heading = [int]$title.GetCurrentPropertyValue($script:HeadingLevel)
+if ($heading -ge 80050) { $heading -= 80050 }
+$result.pageHeading = $title.Current.Name -eq "Holiday photos" -and $heading -eq 1
+
+# Ctrl+R and F5 each raise the same refresh once; a second key while the first is in flight does nothing. The polite
+# live region changes once while the content remains usable.
+$refresh.SetFocus()
+[System.Windows.Forms.SendKeys]::SendWait("^r")
+Start-Sleep -Milliseconds 150
+$result.refreshAnnounced = (Find "screen.photos.refresh-status").Current.Name -eq "Finding new photos"
+[System.Windows.Forms.SendKeys]::SendWait("^r")
+Settle
+$result.refreshCtrlR = (Times "photos pressed, by keyboard.") -eq 1
+[System.Windows.Forms.SendKeys]::SendWait("{F5}")
+Settle
+$result.refreshF5 = (Times "photos pressed, by keyboard.") -eq 2
+
+# The pull uses the same refresh event, as does a button's UI Automation Invoke.
+Start-Screen
+$view = (Find "screen.photos.viewport").Current.BoundingRectangle
+[OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 80), [int]($view.Y + 230))
+Settle
+$result.refreshPull = (Times "photos pressed, by pointer.") -eq 1
+Start-Screen
+(Find "screen.photos.refresh").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+Settle
+$result.refreshInvoke = (Times "photos pressed, by assistive technology.") -eq 1
+
+# New content is inserted above the current row without changing where it sits in the viewport.
+Start-Screen
+$scroll = Find "screen.photos.viewport"
+$scrollPattern = $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+$scrollPattern.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 55)
+Start-Sleep -Milliseconds 250
+$row = Find "screen.row-12"
+$before = $row.Current.BoundingRectangle
+(Find "screen.photos.refresh").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+Settle
+$after = $row.Current.BoundingRectangle
+$newest = Find "screen.new-1"
+$result.refreshAnchor = -not $before.IsEmpty -and -not $after.IsEmpty -and [Math]::Abs($after.Y - $before.Y) -le 2
+$result.refreshAddsAbove = $newest.Current.Name -eq "New photo added just now" -and $newest.Current.BoundingRectangle.Y -lt $after.Y
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out

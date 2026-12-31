@@ -326,6 +326,11 @@ public class ScreenTests
         ] }
         """)!.AsObject();
 
+    private static JsonObject RefreshablePage(bool refreshing = false) => JsonNode.Parse($$"""
+        { "id": "page", "component": "Screen.Page", "props": { "title": "Orders", "refreshable": true, "refreshing": {{refreshing.ToString().ToLowerInvariant()}} },
+          "children": [{ "id": "lemons", "component": "Text", "props": { "text": "Lemons" }, "children": [] }] }
+        """)!.AsObject();
+
     private static (OuroScreenTurns Turns, List<OuroScreenEvent> Got, TaskCompletionSource Gate) Turns(JsonObject tree, Func<OuroScreenEvent, JsonObject?> answer)
     {
         var got = new List<OuroScreenEvent>();
@@ -354,6 +359,31 @@ public class ScreenTests
         Assert.Equal(OuroPressOrigin.Pointer, Assert.Single(got).Origin);
         Assert.Equal((1, 1), (turns.Counted, turns.Refused));
         Assert.Equal("/id \"send\" is disabled.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+    }
+
+    [Fact]
+    public async Task A_queued_refresh_waits_for_its_turn_and_is_refused_when_the_page_is_still_refreshing()
+    {
+        var gate = new TaskCompletionSource();
+        var got = new List<OuroScreenEvent>();
+        var turns = new OuroScreenTurns { Catalog = OuroScreenRules.Catalog(), Tree = RefreshablePage() };
+        turns.Answer = async e =>
+        {
+            got.Add(e);
+            await gate.Task;
+            turns.Tree = RefreshablePage(refreshing: true);
+        };
+        var first = turns.Act(new OuroScreenEvent("page", "refresh", null, OuroPressOrigin.Keyboard));
+        var second = turns.ActAndWait(new OuroScreenEvent("page", "refresh", null, OuroPressOrigin.Pointer));
+
+        Assert.False(second.IsCompleted);
+        gate.SetResult();
+        await first;
+        await second;
+
+        Assert.Equal(new OuroPressOrigin?[] { OuroPressOrigin.Keyboard }, got.Select(e => e.Origin));
+        Assert.Equal((1, 1), (turns.Counted, turns.Refused));
+        Assert.Equal("/id \"page\" is refreshing.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
     }
 
     [Fact]

@@ -80,7 +80,7 @@ public sealed class OuroScreenPartContext
 /// </example>
 public sealed partial class OuroScreen : UserControl
 {
-    private readonly StackPanel root = new();
+    private readonly Grid root = new();
     private readonly OuroScreenTurns turns = new();
     private Dictionary<string, Drawn> drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<FrameworkElement, Panel> holder = [];
@@ -183,7 +183,7 @@ public sealed partial class OuroScreen : UserControl
         }
         var kept = drawn.Values.Select(d => d.Element).ToHashSet();
         foreach (var gone in holder.Keys.Where(e => !kept.Contains(e)).ToArray()) holder.Remove(gone);
-        AutomationProperties.SetName(this, FirstHeading(tree) ?? "");
+        AutomationProperties.SetName(this, tree["component"]!.GetValue<string>() == "Screen.Page" ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.
         if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused)
         {
@@ -239,6 +239,26 @@ public sealed partial class OuroScreen : UserControl
                 button.Size = Text(props, "size") switch { "sm" => OuroSize.Small, "lg" => OuroSize.Large, _ => OuroSize.Medium };
                 button.IsEnabled = !Flag(props, "disabled");
                 button.IsBusy = Flag(props, "busy");
+                break;
+            case "Screen.Page":
+                var page = old?.Element as OuroPage ?? new OuroPage();
+                d = new Drawn(component, page);
+                drawn[id] = d;
+                page.SetNodeId(id);
+                page.Title = Text(props, "title");
+                page.Fill = Text(props, "fill");
+                page.Refreshable = Flag(props, "refreshable");
+                page.Refreshing = Flag(props, "refreshing");
+                page.RefreshLabel = Text(props, "refreshLabel") is { Length: > 0 } refreshLabel ? refreshLabel : "Refresh";
+                page.RefreshingLabel = Text(props, "refreshingLabel") is { Length: > 0 } refreshingLabel ? refreshingLabel : "Refreshing";
+                page.OnRefresh = origin => turns.ActAndWait(new OuroScreenEvent(id, "refresh", null, origin));
+                page.SetLayout(Text(props, "layout"));
+                var pageKids = children.Select(child => (child["id"]!.GetValue<string>(), Draw(child, was))).ToList();
+                var anchor = page.CaptureAnchor();
+                foreach (var (_, kid) in pageKids) if (!Within(kid, page.ChildrenPanel)) Detach(kid);
+                Sync(page.ChildrenPanel, pageKids.Select(kid => kid.Item2).ToList());
+                page.SetChildIds(pageKids.Select(kid => kid.Item1));
+                page.RestoreAnchor(anchor);
                 break;
             default:
                 if (component.StartsWith("App.", StringComparison.Ordinal))
