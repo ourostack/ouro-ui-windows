@@ -88,6 +88,12 @@ public static class OuroPanelRules
     }
 
     /// <summary>
+    /// Whether a sheet shows far enough out to close: at least half the distance that dismisses it. A sheet can lag a finger that went across first, so the finger can be
+    /// far from where it landed while the sheet is back, or nearly back, at rest. Half is the kit's choice on 2026-12-31, not measured with people.
+    /// </summary>
+    public static bool SheetShowsPulledOut(double moved, double extent) => moved >= Math.Min(80, extent / 4) / 2;
+
+    /// <summary>
     /// How far a finger goes, in effective pixels, before it is a drag and no longer a tap: 3 where a tap does nothing, and 10 on a control, where a drag taken too soon
     /// would lose the person's press. 10 is about 2.6 mm; chosen by the kit on 2026-12-30 from what a fingertip rolls in a tap, not measured with people.
     /// </summary>

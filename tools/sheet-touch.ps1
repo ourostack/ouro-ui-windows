@@ -90,16 +90,21 @@ public static class OuroTouch {
   static volatile bool held;
   static volatile Exception lost;
   // Goes across, then down, and stays there until Lift. Windows drops a finger that sends nothing for a while, so it keeps sending.
-  public static void AcrossThenDown(int x, int y, int dx, int dy) {
+  public static void AcrossThenDown(int x, int y, int dx, int dy) { AcrossThenDown(x, y, dx, dy, 0, 0); }
+  // The same, and then back towards where it landed: up by backY and across by backX.
+  public static void AcrossThenDown(int x, int y, int dx, int dy, int backX, int backY) {
     Send(x, y, Down);
     for (int i = 1; i <= 20; i++) { Thread.Sleep(20); Send(x + dx * i / 20, y, Move); }
     for (int i = 1; i <= dy; i++) { Thread.Sleep(10); Send(x + dx, y + i, Move); }
+    int steps = Math.Max(backX, backY);
+    for (int i = 1; i <= steps; i++) { Thread.Sleep(10); Send(x + dx - backX * i / steps, y + dy - backY * i / steps, Move); }
+    int endX = x + dx - backX, endY = y + dy - backY;
     held = true;
     lost = null;
     holding = new Thread(() => {
       try {
-        while (held) { Send(x + dx, y + dy, Move); Thread.Sleep(20); }
-        Send(x + dx, y + dy, Up);
+        while (held) { Send(endX, endY, Move); Thread.Sleep(20); }
+        Send(endX, endY, Up);
       } catch (Exception e) { lost = e; }
     });
     holding.Start();
@@ -383,6 +388,15 @@ $result.acrossThenDownCloses = foreach ($from in "words", "title") {
   "$from of $([int]$sheet.Height): $(Test-ClosedByDrag)"
 }
 $result.acrossThenDownClosesFromBoth = @($result.acrossThenDownCloses | Where-Object { $_ -match "^\w+ of (\d+): True$" -and [int]$Matches[1] -ge 320 }).Count -eq 2
+
+# A sheet put back where it rests stays, however far the finger then is from where it landed.
+Open-Sheet "sheet" "sheet.touch"
+$top = (Find-Now "sheet.touch").Current.BoundingRectangle.Y
+$b = (Find-Now "sheet.touch.words").Current.BoundingRectangle
+[OuroTouch]::AcrossThenDown([int]($b.X + 20), [int]($b.Y + $b.Height / 2), 100, 160, 60, 60)
+try { $result.putBackAt = (Find-Now "sheet.touch").Current.BoundingRectangle.Y - $top } finally { [OuroTouch]::Lift() }
+Start-Sleep -Milliseconds 1500
+$result.aSheetPutBackStays = [Math]::Abs($result.putBackAt) -lt 10 -and $null -ne (Find-Now "sheet.touch")
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out

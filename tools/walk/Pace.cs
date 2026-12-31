@@ -9,7 +9,7 @@ public static class Pace
     /// </summary>
     /// <remarks>
     /// A late move is caught up by the next ones, so the total alone can't show a pause, and a pause before the lift takes away the drag's speed. Half as long again in all and
-    /// half the drag in one wait are room for a busy machine; chosen by the kit on 2026-12-31 to be well short of a slow or a halting drag, not measured.
+    /// three moves' time in one wait are room for a busy machine; chosen by the kit on 2026-12-31 to be well short of a slow or a halting drag, not measured.
     /// </remarks>
     public static string? Late(IReadOnlyList<long> sent, int asked)
     {
@@ -17,7 +17,7 @@ public static class Pace
         for (var i = 0; i < sent.Count; i++)
         {
             var wait = sent[i] - (i == 0 ? 0 : sent[i - 1]);
-            if (wait > asked / 2) return $"it waited {wait} ms before {(i == sent.Count - 1 ? "it lifted" : $"move {i + 1}")}";
+            if (wait > 3 * asked / (sent.Count - 1)) return $"it waited {wait} ms before {(i == sent.Count - 1 ? "it lifted" : $"move {i + 1}")}";
         }
         return null;
     }
