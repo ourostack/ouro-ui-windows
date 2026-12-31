@@ -28,6 +28,7 @@ internal static class IdeasGallery
                 await ideas.ReloadAsync();
                 results["configured-visible"] = ideas.Visibility == Visibility.Visible;
                 results["page-has-own-and-others"] = ideas.AgentRead()["ideas"]!.AsArray().Count == 5;
+                results["agent-sees-privacy-before-send"] = ideas.AgentRead()["beforeSend"]!.GetValue<string>() == "Everyone can see your idea, without your name.";
                 var spotted = service.Saw.Count;
                 var spot = ideas.Spot("recipes");
                 results["spot-says-what-is-new"] = spot is TextBlock { Text: "New: Recipe ingredients" };

@@ -246,6 +246,7 @@ public sealed partial class OuroIdeas : UserControl
         var result = new JsonObject { ["available"] = service is not null, ["busy"] = busy || draft.Busy };
         if (service is null) return result;
         result["open"] = page?.Open;
+        result["beforeSend"] = OuroIdeasRules.BeforeSend(EveryoneCanSee, page?.ReadBy ?? ReadBy);
         result["problem"] = draft.Problem ?? (notice.Text.Length > 0 ? notice.Text : null);
         result["draft"] = draft.Words;
         result["actions"] = Strings(new[] { "read" }.Concat(page?.Open == true ? ["send"] : Array.Empty<string>())
