@@ -3,7 +3,6 @@
 // 120 Hz screen, so this is the UI thread's time from the start of each frame until what the frame queued has run too, which is what has to
 // fit in 120 Hz's 8.33 ms.
 using System.Diagnostics;
-using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
@@ -25,19 +24,6 @@ internal static class ScrollTiming
         var window = new Window { Title = "Ouro Shop: scroll timing", Content = new Grid { Children = { list } } };
         var work = new List<(int Frame, double Ms, double Reported)>();
         var samples = new List<object>();
-        var gaps = new ConcurrentQueue<(long Start, long End)>();
-        var watching = true;
-        var canary = new Thread(() =>
-        {
-            while (Volatile.Read(ref watching))
-            {
-                var start = Stopwatch.GetTimestamp();
-                Thread.Sleep(1);
-                var end = Stopwatch.GetTimestamp();
-                if (Stopwatch.GetElapsedTime(start, end).TotalMilliseconds >= 20) gaps.Enqueue((start, end));
-            }
-        }) { IsBackground = true };
-        canary.Start();
         var ui = DispatcherQueue.GetForCurrentThread();
         long began = 0;
         Snapshot beganWork = default;
@@ -99,13 +85,10 @@ internal static class ScrollTiming
             ui.TryEnqueue(() =>
             {
                 var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                var measured = before.Since();
                 work.Add((at, ms, reported));
                 if (ms >= 8.33) samples.Add(new
                 {
-                    frame = at, startTicks = start, wallMs = ms, reportedMs = reported, work = measured,
-                    schedulingGaps = gaps.Where(g => g.End >= start && g.Start <= Stopwatch.GetTimestamp())
-                        .Select(g => new { fromStartMs = Stopwatch.GetElapsedTime(start, g.Start).TotalMilliseconds, durationMs = Stopwatch.GetElapsedTime(g.Start, g.End).TotalMilliseconds }).ToArray(),
+                    frame = at, wallMs = ms, reportedMs = reported, work = before.Since(),
                 });
             });
         };
@@ -115,8 +98,6 @@ internal static class ScrollTiming
         {
             List<double> Between(int start, int end) => work.Where(w => w.Frame >= start && w.Frame < end).Select(w => w.Ms).ToList();
             late.Dispose();
-            Volatile.Write(ref watching, false);
-            canary.Join();
             File.WriteAllText(path, JsonSerializer.Serialize(new
             {
                 messages = 2000,
@@ -129,45 +110,44 @@ internal static class ScrollTiming
                 newMessage = new { callMs = Math.Round(newCall, 2), longestFrameMs = Math.Round(Between(Frames + After * 2, Frames + After * 3).Max(), 2), inView = newestInView },
                 framesMs = work.Select(w => Math.Round(w.Ms, 2)),
                 diagnostics = samples,
-                schedulingGaps = gaps.Select(g => new { startTicks = g.Start, endTicks = g.End }),
-                stopwatchFrequency = Stopwatch.Frequency,
             }, new JsonSerializerOptions { WriteIndented = true }));
             Application.Current.Exit();
         }
     }
 
     private readonly record struct Snapshot(ulong Cpu, ulong Cycles, long Allocated, TimeSpan Pause, int Gen0, int Gen1, int Gen2)
+    {
+        // Thread CPU time is coarse and excludes waits. These diagnostics never replace the wall-clock verdict.
+        public static Snapshot Now()
         {
-            public static Snapshot Now()
-            {
-                if (!GetThreadTimes(GetCurrentThread(), out _, out _, out var kernel, out var user) ||
-                    !QueryThreadCycleTime(GetCurrentThread(), out var cycles))
-                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-                return new(kernel + user, cycles, GC.GetAllocatedBytesForCurrentThread(), GC.GetTotalPauseDuration(),
-                    GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
-            }
-
-            public object Since()
-            {
-                var end = Now();
-                return new
-                {
-                    cpuMs = (end.Cpu - Cpu) / 10000.0,
-                    cycles = end.Cycles - Cycles,
-                    allocatedBytes = end.Allocated - Allocated,
-                    gcPauseMs = (end.Pause - Pause).TotalMilliseconds,
-                    collections = new[] { end.Gen0 - Gen0, end.Gen1 - Gen1, end.Gen2 - Gen2 },
-                };
-            }
+            if (!GetThreadTimes(GetCurrentThread(), out _, out _, out var kernel, out var user) ||
+                !QueryThreadCycleTime(GetCurrentThread(), out var cycles))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            return new(kernel + user, cycles, GC.GetAllocatedBytesForCurrentThread(), GC.GetTotalPauseDuration(),
+                GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         }
 
-        [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentThread();
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetThreadTimes(IntPtr thread, out ulong creation, out ulong exit, out ulong kernel, out ulong user);
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
+        public object Since()
+        {
+            var end = Now();
+            return new
+            {
+                cpuMs = (end.Cpu - Cpu) / 10000.0,
+                cycles = end.Cycles - Cycles,
+                allocatedBytes = end.Allocated - Allocated,
+                gcPauseMs = (end.Pause - Pause).TotalMilliseconds,
+                collections = new[] { end.Gen0 - Gen0, end.Gen1 - Gen1, end.Gen2 - Gen2 },
+            };
+        }
+    }
+
+    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentThread();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetThreadTimes(IntPtr thread, out ulong creation, out ulong exit, out ulong kernel, out ulong user);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
 
     private static object Sum(IEnumerable<double> frames)
     {
