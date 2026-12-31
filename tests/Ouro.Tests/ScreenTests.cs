@@ -92,11 +92,17 @@ public class ScreenTests
     public void Each_function_that_takes_an_agents_catalog_refuses_a_screen_part_however_harmless_the_rest()
     {
         Assert.Equal(Refusers.Keys, Cases["refusers"]!.AsArray().Select(r => r!.GetValue<string>()));
-        var catalog = AgentCatalog([.. OuroComposed.Components.Keys, "Screen.Button"]);
+        var screenParts = OuroScreenRules.Components.Keys.ToArray();
+        var catalog = AgentCatalog([.. OuroComposed.Components.Keys, .. screenParts]);
         foreach (var (name, refuse) in Refusers)
-            if (refuse is not null) Assert.True(Said(refuse(catalog)).Any(p => p.Contains("Screen.Button is a screen part", StringComparison.Ordinal)), name);
-        var load = new JsonObject { ["catalogId"] = "test", ["components"] = new JsonObject { ["Screen.Button"] = new JsonObject() } };
-        Assert.Contains("Screen.Button", Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(load)).Message);
+            if (refuse is not null)
+                foreach (var part in screenParts)
+                    Assert.True(Said(refuse(catalog)).Any(p => p.Contains($"{part} is a screen part", StringComparison.Ordinal)), $"{name}: {part}");
+        foreach (var part in screenParts)
+        {
+            var load = new JsonObject { ["catalogId"] = "test", ["components"] = new JsonObject { [part] = new JsonObject() } };
+            Assert.Contains(part, Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(load)).Message);
+        }
         // Without a screen part, an empty update is fine.
         Assert.Empty(OuroComposed.TreeUpdateProblems(AgentCatalog([.. OuroComposed.Components.Keys]), new JsonObject()));
     }
@@ -115,6 +121,35 @@ public class ScreenTests
     public void Screen_TextField_is_a_screen_part()
     {
         Assert.Contains("Screen.TextField", OuroScreenRules.Components.Keys);
+    }
+
+    [Fact]
+    public void Screen_TextField_numbers_changes_and_submits_without_a_value()
+    {
+        var field = OuroScreenRules.Components["Screen.TextField"];
+        Assert.True(field.Spec.Props["label"].Required);
+        Assert.Equal(OuroPropKind.String, field.Spec.Props["text"].Kind);
+        Assert.Equal(OuroPropKind.String, field.Spec.Props["edit"].Kind);
+        Assert.Equal(["text", "email", "password", "tel", "url", "search"], field.Spec.Props["type"].Values);
+        Assert.Equal(new[] { "text", "edit" }, field.Events["change"].Value.Keys);
+        Assert.Equal("string", field.Events["change"].Value["text"].Type);
+        Assert.Equal("number", field.Events["change"].Value["edit"].Type);
+        Assert.Empty(field.Events["submit"].Value);
+
+        var tree = JsonNode.Parse("""
+            { "id": "root", "component": "Stack", "props": {}, "children": [
+              { "id": "to", "component": "Screen.TextField", "props": { "label": "Phone number or email", "type": "email", "text": "(555) 010-0123", "edit": "4" }, "children": [] }
+            ] }
+            """)!;
+        Assert.Empty(OuroScreenRules.TreeProblems(Catalog, tree));
+        Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, JsonNode.Parse("""
+            { "id": "to", "event": "change", "value": { "text": "(555) 010-0123", "edit": 5 } }
+            """), tree));
+        Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, JsonNode.Parse("""{ "id": "to", "event": "submit" }"""), tree));
+
+        var invalidEdit = (JsonNode)tree.DeepClone();
+        invalidEdit["children"]![0]!["props"]!["edit"] = 4;
+        Assert.Contains(OuroScreenRules.TreeProblems(Catalog, invalidEdit), p => p.Path == "/children/0/props/edit");
     }
 
     // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact.

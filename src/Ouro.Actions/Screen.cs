@@ -99,6 +99,33 @@ public static class OuroScreenRules
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["press"] = new("A person pressed it.", new Dictionary<string, OuroScreenField>()) },
             NamedBy: "label"),
+        ["Screen.TextField"] = new(
+            new("A labelled field for a line of text a person types, such as an email address. The kit shows what they type at once and numbers each edit, so typing never waits for a tree and nothing typed is lost.", new Dictionary<string, OuroComposedProp>
+            {
+                ["label"] = new("What the field is for, shown above it and its spoken name. A placeholder is never the name.", OuroPropKind.String, true),
+                ["text"] = new("The text in the field.", OuroPropKind.String),
+                ["edit"] = new("The number of the edit that text answers, as text, such as 4. A field that has just appeared counts on from it; left out, it is 0.", OuroPropKind.String),
+                ["placeholder"] = new("An example of what to type, shown while the field is empty.", OuroPropKind.String),
+                ["description"] = new("Supporting words under the label, read after the name.", OuroPropKind.String),
+                ["error"] = new("What is wrong. The field is invalid while it has one, and its edge turns destructive.", OuroPropKind.String),
+                ["type"] = Choice("What kind of text it holds; each sets the keyboard and autofill. It never refuses what a person types.", ["text", "email", "password", "tel", "url", "search"], "text"),
+                ["variant"] = Choice("Outline draws the box; plain draws none, for a field in a frame the app draws.", ["outline", "plain"], "outline"),
+                ["size"] = Choice("md is 44 points tall; lg is 56 with larger text.", ["md", "lg"], "md"),
+                ["required"] = Flag("The field must be filled; the label gets a marker and the name says required."),
+                ["hideLabel"] = Flag("Hides the label's words; the field keeps the label as its name."),
+                ["clearable"] = Flag("Adds a Clear button while there is text."),
+                ["disabled"] = Flag("The field and its buttons can't be used."),
+            }),
+            new Dictionary<string, OuroScreenEventSpec>
+            {
+                ["change"] = new("The text changed. On an app's own screen it is sent after a pause, when the field leaves the screen, and before the kit tells the app anything else. It sends the latest text and edit number.", new Dictionary<string, OuroScreenField>
+                {
+                    ["text"] = new("All of the text in the field.", "string"),
+                    ["edit"] = new("The number of the person's latest edit.", "number"),
+                }),
+                ["submit"] = new("Return or Enter in the field.", new Dictionary<string, OuroScreenField>()),
+            },
+            NamedBy: "label"),
     });
 
     // ---------------------------------------------------------------------------------------------------------------
