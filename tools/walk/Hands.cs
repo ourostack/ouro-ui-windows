@@ -1,5 +1,6 @@
 // A person's hands: real key presses and mouse clicks through SendInput, which reach whatever window is in front, as a keyboard's and a mouse's do, and a
 // finger through Windows' touch injection, which reaches the window under it.
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace OuroShop.Walk;
@@ -25,6 +26,19 @@ internal static class Hands
     [DllImport("user32.dll")] internal static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] internal static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint which);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool GetWindowRect(nint window, out Edges edges);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Edges { public int Left, Top, Right, Bottom; }
+
+    /// <summary>The whole window, title bar and borders too. UI Automation sometimes gives only the page inside them for the same window, and a click on its "title bar" then lands on the page.</summary>
+    public static System.Windows.Rect Frame(nint window)
+    {
+        const uint root = 2;
+        if (!GetWindowRect(GetAncestor(window, root), out var at)) throw new System.ComponentModel.Win32Exception();
+        return new(at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top);
+    }
 
     /// <summary>The process whose window is in front, which is where keys go.</summary>
     public static int InFront()
@@ -101,23 +115,32 @@ internal static class Hands
     [DllImport("user32.dll", SetLastError = true)] private static extern bool InitializeTouchInjection(uint fingers, uint feedback);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool InjectTouchInput(uint count, Finger[] fingers);
 
+    [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint ms);
+    [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint ms);
+
     private const uint InRange = 2, InContact = 4, FingerDown = 0x10000, FingerMoved = 0x20000, FingerUp = 0x40000, Canceled = 0x8000;
     private static bool touching;
 
     /// <summary>
     /// Puts a finger down at the first point, takes it through the others, one every <paramref name="frame"/> ms, and holds it at the last for
     /// <paramref name="hold"/> ms before it lifts, so a hold of zero is a flick. With <paramref name="taken"/> Windows cancels the touch in place of the lift.
+    /// Returns when each move after the first point went out and then when the finger lifted, in ms from when it landed.
     /// </summary>
-    public static void Touch(IReadOnlyList<(int X, int Y)> path, int hold, int frame = 10, bool taken = false)
+    public static IReadOnlyList<long> Touch(IReadOnlyList<(int X, int Y)> path, int hold, int frame = 10, bool taken = false)
     {
         // 3 is TOUCH_FEEDBACK_NONE: Windows draws no ring under the finger, so a screenshot shows the app alone.
         if (!touching && !InitializeTouchInjection(1, 3)) throw new InvalidOperationException($"Windows refused touch injection, error {Marshal.GetLastWin32Error()}");
         touching = true;
+        // Without this a sleep ends on Windows' own tick, up to 16 ms late. Each move also waits for its own time from the first, so what one is late by isn't added to the next.
+        timeBeginPeriod(1);
         Inject(path[0], FingerDown | InRange | InContact);
-        foreach (var at in path.Skip(1))
+        var clock = Stopwatch.StartNew();
+        var sent = new List<long>();
+        for (var i = 1; i < path.Count; i++)
         {
-            Thread.Sleep(frame);
-            Inject(at, FingerMoved | InRange | InContact);
+            if (i * frame - clock.ElapsedMilliseconds is > 0 and var left) Thread.Sleep((int)left);
+            Inject(path[i], FingerMoved | InRange | InContact);
+            sent.Add(clock.ElapsedMilliseconds);
         }
         // Windows lifts an injected finger it hears nothing from, so a held one keeps saying where it is.
         for (var held = 0; held < hold; held += frame)
@@ -126,6 +149,9 @@ internal static class Hands
             Inject(path[^1], FingerMoved | InRange | InContact);
         }
         Inject(path[^1], taken ? FingerUp | Canceled : FingerUp);
+        sent.Add(clock.ElapsedMilliseconds);
+        timeEndPeriod(1);
+        return sent;
     }
 
     private static void Inject((int X, int Y) at, uint flags)

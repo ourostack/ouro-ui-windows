@@ -241,7 +241,7 @@
       ]
     },
     "input": {
-      "description": "One input and its origin, one of the action model's PRESS_ORIGINS: a key, which goes where focus is; a press on a target, or for a pointer outside the component; or assistive technology's dismiss.",
+      "description": "One input and its origin, one of the action model's PRESS_ORIGINS: a key, a press, a touch drag on a scrollable slot, or assistive technology's dismiss.",
       "oneOf": [
         {
           "type": "object",
@@ -257,6 +257,31 @@
           "required": ["origin", "press"],
           "additionalProperties": false,
           "properties": { "origin": { "const": "pointer" }, "press": { "oneOf": [{ "$ref": "#/$defs/target" }, { "const": "outside" }] } }
+        },
+        {
+          "type": "object",
+          "required": ["origin", "drag"],
+          "additionalProperties": false,
+          "properties": {
+            "origin": { "const": "pointer" },
+            "drag": {
+              "type": "object",
+              "required": ["target", "direction", "distance", "durationMs", "scroll"],
+              "additionalProperties": false,
+              "properties": {
+                "target": {
+                  "type": "object",
+                  "required": ["slot"],
+                  "additionalProperties": false,
+                  "properties": { "slot": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" } }
+                },
+                "direction": { "const": "down" },
+                "distance": { "const": 0.8 },
+                "durationMs": { "const": 200 },
+                "scroll": { "const": "top" }
+              }
+            }
+          }
         },
         {
           "type": "object",
@@ -301,7 +326,7 @@
             "properties": {
               "event": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" },
               "value": { "description": "A change's new value.", "type": ["string", "boolean"] },
-              "reason": { "description": "Why a panel closed.", "enum": ["escape", "close-button", "outside-press"] },
+              "reason": { "description": "Why a panel closed.", "enum": ["escape", "close-button", "outside-press", "drag"] },
               "origin": { "description": "How a press arrived, which its action's call records.", "enum": ["pointer", "keyboard", "assistive-technology"] }
             }
           }

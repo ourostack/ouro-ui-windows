@@ -87,6 +87,18 @@ public static class OuroPanelRules
         return extent > 0 && SheetDragDistance(side, x, y) >= Math.Min(80, extent / 4) && SheetDragLeads(side, x, y);
     }
 
+    /// <summary>
+    /// Whether a sheet shows far enough out to close: at least half the distance that dismisses it. A sheet can lag a finger that went across first, so the finger can be
+    /// far from where it landed while the sheet is back, or nearly back, at rest. Half is the kit's choice on 2026-12-31, not measured with people.
+    /// </summary>
+    public static bool SheetShowsPulledOut(double moved, double extent) => moved >= Math.Min(80, extent / 4) / 2;
+
+    /// <summary>
+    /// How far a finger goes, in effective pixels, before it is a drag and no longer a tap: 3 where a tap does nothing, and 10 on a control, where a drag taken too soon
+    /// would lose the person's press. 10 is about 2.6 mm; chosen by the kit on 2026-12-30 from what a fingertip rolls in a tap, not measured with people.
+    /// </summary>
+    public static double SheetDragSlop(bool onControl) => onControl ? 10 : 3;
+
     /// <summary>Whether a drag goes more toward the sheet's edge than across it.</summary>
     public static bool SheetDragLeads(OuroSheetSide side, double x, double y) =>
         SheetDragDistance(side, x, y) > (side is OuroSheetSide.Top or OuroSheetSide.Bottom ? Math.Abs(x) : Math.Abs(y));
@@ -99,6 +111,10 @@ public static class OuroPanelRules
         OuroSheetSide.Left => left >= scrollableWidth - 0.5,
         _ => left <= 0.5,
     };
+
+    /// <summary>Whether scrolling content can follow a finger that moved this far along one axis: it went far enough to be no tap, and there is content left that way.</summary>
+    public static bool SheetScrollTakes(double moved, double offset, double scrollable, double slop) =>
+        moved >= slop ? offset > 0.5 : moved <= -slop && offset < scrollable - 0.5;
 
     /// <summary>The question a confirm dialog asks: the action's confirm text when it has one, else what the caller wrote.</summary>
     public static string Question(string? confirmText, string description) => string.IsNullOrEmpty(confirmText) ? description : confirmText;

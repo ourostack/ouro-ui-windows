@@ -61,11 +61,24 @@ public class PanelRulesTests
     public void ScrollingContentLetsTheSheetMoveOnceItHasNoMoreToShow(OuroSheetSide side, double left, double top, bool atEdge) =>
         Assert.Equal(atEdge, OuroPanelRules.SheetScrollIsAtEdge(side, left, 100, top, 100));
 
+    [Theory]
+    [InlineData(-40, 0, true)]
+    [InlineData(40, 0, false)]
+    [InlineData(40, 50, true)]
+    [InlineData(-40, 100, false)]
+    [InlineData(-9, 0, false)]
+    [InlineData(9, 50, false)]
+    public void AFingerOnAControlScrollsOnlyWhereThereIsMoreToShow(double moved, double offset, bool takes) =>
+        Assert.Equal(takes, OuroPanelRules.SheetScrollTakes(moved, offset, 100, OuroPanelRules.SheetDragSlop(true)));
+
     [Fact]
     public void SmallSheetsNeedOnlyAQuarterOfTheirExtent()
     {
         Assert.False(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 24, 100));
         Assert.True(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 25, 100));
+        Assert.False(OuroPanelRules.SheetShowsPulledOut(39, 400));
+        Assert.True(OuroPanelRules.SheetShowsPulledOut(40, 400));
+        Assert.True(OuroPanelRules.SheetShowsPulledOut(13, 100));
         Assert.False(OuroPanelRules.SheetDragDismisses(OuroSheetSide.Bottom, 0, 100, 0));
     }
 

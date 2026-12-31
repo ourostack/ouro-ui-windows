@@ -17,8 +17,11 @@ public class ScreenTests
 
     private static JsonNode Read(string path) => OuroJson.Read(File.ReadAllText(Path.Combine(Root(), path)))!;
 
+    internal const string CasesFile = "vendor/core/screens.cases.json";
+    internal const string ButtonFile = "vendor/core/components/button.spec.json";
+
     // Core's deepest case nests past what OuroJson.Read takes, so that its check can say where.
-    private static readonly JsonObject Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), "vendor/core/screens.cases.json")), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
+    private static readonly JsonObject Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), CasesFile)), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
 
     private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
 
@@ -109,10 +112,10 @@ public class ScreenTests
     }
 
     // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact.
-    [Fact]
+    [SameReleaseFact(CasesFile, ButtonFile)]
     public void Screen_Button_has_its_component_specs_props_and_events()
     {
-        var spec = Read("vendor/core/components/button.spec.json");
+        var spec = Read(ButtonFile);
         var part = OuroScreenRules.Components["Screen.Button"];
         var kinds = new Dictionary<string, OuroPropKind> { ["string"] = OuroPropKind.String, ["enum"] = OuroPropKind.Enum, ["boolean"] = OuroPropKind.Boolean };
         var want = spec["properties"]!.AsArray().Where(p => p!["type"]!.GetValue<string>() != "action").Select(p => (

@@ -23,7 +23,11 @@ public class ComposedUpdateTests
     private static readonly string[] CaseNames = Read("core-provenance.json")["files"]!.AsObject().Select(f => f.Key)
         .Where(f => f.StartsWith("vendor/core/composed/updates/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
 
-    public static TheoryData<string> Cases() => new(CaseNames.Select(n => Path.GetFileName(n)));
+    internal const string NameCase = "vendor/core/composed/updates/invalid-update-unnamed-field.json";
+
+    public static TheoryData<string> Cases() => new(CaseNames.Select(n => Path.GetFileName(n)).Except(CoreRelease.NameCases));
+
+    public static TheoryData<string> NameCases() => new(CaseNames.Select(n => Path.GetFileName(n)).Intersect(CoreRelease.NameCases));
 
     private static OuroComposedCatalog CatalogOf(JsonObject c) => c["catalog"]!.GetValue<string>() == "catalog.json" ? Hx : App;
 
@@ -68,6 +72,11 @@ public class ComposedUpdateTests
         }
         Assert.True(JsonNode.DeepEquals(c["tree"], tree) && JsonNode.DeepEquals(c["data"], data) && JsonNode.DeepEquals(c["update"], update), $"{name} changed an input");
     }
+
+    [SameReleaseTheory(CoreRelease.NamesFile, NameCase)]
+    [MemberData(nameof(NameCases))]
+    public void Each_update_case_about_names_does_too_once_the_name_rule_is_at_its_release(string name) =>
+        Each_update_case_gives_what_its_expect_says_and_changes_neither_input(name);
 
     [Fact]
     public void An_update_replaces_the_one_node_with_its_id_in_order_and_refuses_an_id_the_tree_lacks_or_instances_share()

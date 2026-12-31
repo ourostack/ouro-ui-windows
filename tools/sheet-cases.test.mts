@@ -12,16 +12,19 @@ const plan = JSON.parse(await readFile(new URL("./walk/keys.json", import.meta.u
 const node = (id: string, role: string, name: string) => ({ id, automationId: id, role, name, states: [], actions: [], focusable: role === "Button", children: [] });
 const host = { x: 10, y: 30, width: 1000, height: 700 };
 const boxes: Record<string, typeof host> = {
-  "save-to-cookbook": { x: 10, y: 530, width: 1000, height: 200 },
-  "beside-page": { x: 626, y: 30, width: 384, height: 700 },
+  bottom: { x: 10, y: 530, width: 1000, height: 200 },
+  right: { x: 626, y: 30, width: 384, height: 700 },
 };
 const panels = Object.fromEntries(spec.cases.map((c: any) => {
   const at = `case.sheet.${c.id}`;
-  const slots = Object.entries(c.slots ?? {}).map(([slot, words]) => node(`slot.${slot}`, "Button", words as string));
+  const slots = Object.entries(c.slots ?? {}).flatMap(([slot, words]) =>
+    (words as string).split(", ").map((word, i) => node(i ? `slot.${slot}.${i + 1}` : `slot.${slot}`, "Button", word)));
   const close = node("close", "Button", "Close");
   const tree = { ...node(at, "Pane", c.props.title), focusable: c.agent.focusable, children: [{ ...node("title", "Text", c.props.title), states: ["heading Level2"] }, ...slots, close] };
-  const forward = [...slots, close].map((n) => ({ ...n, case: at, slot: n.id.startsWith("slot.") ? n.id.slice(5) : null }));
-  return [`sheet.${c.id}`, { tree, bounds: { host, sheet: boxes[c.id] }, focusOnOpening: forward[0], forward, back: [...forward].reverse() }];
+  // A list of rows is one Tab stop, its first.
+  const stops = slots.filter((n) => !/\.\d+$/.test(n.id));
+  const forward = [...stops, close].map((n) => ({ ...n, case: at, slot: n.id.startsWith("slot.") ? n.id.slice(5) : null }));
+  return [`sheet.${c.id}`, { tree, bounds: { host, sheet: boxes[c.props.side] }, focusOnOpening: forward[0], forward, back: [...forward].reverse() }];
 }));
 
 async function lines(readings: typeof panels): Promise<Record<string, string>> {
@@ -39,17 +42,20 @@ async function lines(readings: typeof panels): Promise<Record<string, string>> {
 }
 
 test("the existing case lines isolate each Sheet fault", async () => {
-  const good = { "save-to-cookbook": "pass", "beside-page": "pass" };
+  const good = Object.fromEntries(spec.cases.map((c: any) => [c.id, "pass"]));
   assert.deepEqual(await lines(panels), good);
   const left = structuredClone(panels);
   left["sheet.beside-page"].bounds.sheet.x = host.x;
   assert.deepEqual(await lines(left), { ...good, "beside-page": "fail" });
   const right = structuredClone(panels);
-  right["sheet.save-to-cookbook"].bounds.sheet = { x: 626, y: 30, width: 384, height: 700 };
+  right["sheet.save-to-cookbook"].bounds.sheet = boxes.right;
   assert.deepEqual(await lines(right), { ...good, "save-to-cookbook": "fail" });
   const words = structuredClone(panels);
   words["sheet.save-to-cookbook"].tree.children.find((n: any) => n.automationId === "slot.footer").name = "Delete";
   assert.deepEqual(await lines(words), { ...good, "save-to-cookbook": "fail" });
+  const row = structuredClone(panels);
+  row["sheet.scrolling-cookbooks"].tree.children = row["sheet.scrolling-cookbooks"].tree.children.filter((n: any) => n.name !== "Supper");
+  assert.deepEqual(await lines(row), { ...good, "scrolling-cookbooks": "fail" });
   const name = structuredClone(panels);
   name["sheet.beside-page"].tree.name = "";
   assert.deepEqual(await lines(name), { ...good, "beside-page": "fail" });
