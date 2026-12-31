@@ -21,6 +21,15 @@
       <Output TaskParameter="ExitCode" PropertyName="_OuroNode" />
     </Exec>
     <Error Condition="'$(_OuroNode)' != '0'" Text="OuroActions needs Node.js 22.18 or later. Fix: install it from https://nodejs.org, open a new terminal and run this again." />
-    <Exec Command="node ouro/ouro-actions-windows.mts generate &quot;@(_OuroActionsFile)&quot; &quot;$(OuroActionsOutput)&quot;" WorkingDirectory="$(MSBuildProjectDirectory)" StandardOutputImportance="high" />
+    <Exec Command="node ouro/ouro-actions-windows.mts generate &quot;@(_OuroActionsFile)&quot; &quot;$(OuroActionsOutput)&quot;" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_OuroGenerated" />
+      <Output TaskParameter="ConsoleOutput" ItemName="_OuroSaid" />
+    </Exec>
+    <PropertyGroup>
+      <_OuroWords>@(_OuroSaid, '%0A')</_OuroWords>
+    </PropertyGroup>
+    <!-- The terminal logger hides what a command prints, and shows an error whole. -->
+    <Error Condition="'$(_OuroGenerated)' != '0'" Text="$(_OuroWords)" />
+    <Message Importance="high" Text="$(_OuroWords)" />
   </Target>
 </Project>

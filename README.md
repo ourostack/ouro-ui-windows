@@ -76,14 +76,68 @@ var problems = screen.Show(catalog, tree);           // empty, or why the last g
 | Package | What it is |
 | --- | --- |
 | `Ouro.Actions` (`src/Ouro.Actions`, plain .NET) | The runtime every door goes through: input checked against the schema, idempotency keys, an audit of every call, a yes from the person before a consequential action an agent prepared, and core's typed refusal for a person-only action at every agent door. Also the App Action URI reader, the MCP server, Ouro's composed tree (`OuroComposed`: core's `composed.mts` in C#, which validates an agent's tree against the app's catalog) and the A2UI adapter (`OuroA2UI`: core's `a2ui.mts` in C#), and the screen parts' rules (`OuroScreenRules`: core's `screen.mts` in C#, a preview). |
-| `Ouro.UI.Windows` (`src/Ouro.UI.Windows`, WinUI 3) | `OuroComposedSurface`, which draws an agent's card, as a composed tree or as A2UI messages; `OuroScreen`, a preview, which draws an app's own screen from the same tree; and `OuroButton`, `OuroBadge`, `OuroCard`, `OuroItem`, `OuroCheckbox`, `OuroSwitch`, `OuroSelect`, `OuroField`, `OuroTextField`, `OuroSeparator`, `OuroDescriptionList`, `OuroTabs`, `OuroTabBar`, `OuroSidebar`, `OuroItemGroup`, `OuroSwipeActions`, `OuroReorderable`, `OuroConversationList`, `OuroDialog`, `OuroSheet`, `OuroConfirmDialog`, `OuroMessage`, `OuroReactionBar` and `OuroMessageList`, `OuroComposer`, `OuroPageHeader`, `OuroUpdateSurface`, from core's specs (`vendor/core/components`) and tokens, and `OuroRing`, a preview, from core's Turn rule. Each follows light and dark mode, a Windows contrast theme, the text size and the animation setting. An `OuroButton` with an `Action` runs it through `Ouro.Actions`. |
+| `Ouro.UI.Windows` (`src/Ouro.UI.Windows`, WinUI 3) | `OuroComposedSurface`, which draws an agent's card, as a composed tree or as A2UI messages; `OuroScreen`, a preview, which draws an app's own screen from the same tree; and `OuroButton`, `OuroBadge`, `OuroCard`, `OuroItem`, `OuroCheckbox`, `OuroSwitch`, `OuroSelect`, `OuroField`, `OuroTextField`, `OuroSeparator`, `OuroDescriptionList`, `OuroTabs`, `OuroTabBar`, `OuroSidebar`, `OuroItemGroup`, `OuroSwipeActions`, `OuroReorderable`, `OuroConversationList`, `OuroDialog`, `OuroSheet`, `OuroConfirmDialog`, `OuroMessage`, `OuroReactionBar` and `OuroMessageList`, `OuroComposer`, `OuroTable`, `OuroPageHeader`, `OuroUpdateSurface`, from core's specs (`vendor/core/components`) and tokens, and `OuroRing`, a preview, from core's Turn rule. Each follows light and dark mode, a Windows contrast theme, the text size and the animation setting. An `OuroButton` with an `Action` runs it through `Ouro.Actions`. |
 | Ouro Shop (`samples/OuroShop`) | A shopping list whose buttons people press and agents call, with a gallery of every tone and variant, and of the fields, lists and update states (`--page updates`), and a card its agent composed (`--page composed`), and the same card arriving as A2UI messages (`--page a2ui`). The MSIX registers its App Actions and its MCP server. |
 
 A touch drag toward a Sheet's edge dismisses it; `Closed` reports `OuroCloseReason.Drag`. A drag can start anywhere but on a control or on text a person can select or follow, and content that scrolls does so until it has nothing left to show that way; the next drag then moves the Sheet. Mouse and pen do not drag the Sheet; Close and Escape still work.
 
 ## Use it
 
-Each release publishes the packages to [nuget.org](https://www.nuget.org/packages/Ouro.UI.Windows), from v0.12.1 on, so there is nothing to sign in to and no token:
+Your app needs .NET 10 and Windows 10 version 2004 (build 19041) or later. Starting from an empty folder, these three files are a WinUI 3 app with no installer package. In an app you already have, `TargetFramework` has to be this one or a later Windows version, or `dotnet add package` says the package isn't compatible.
+
+```xml
+<!-- HelloOuro.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
+```
+
+`EnableMsixTooling` puts your app's resources in what you publish. Without it, the app still runs from `dotnet build`, but the published one crashes when it opens.
+
+```xml
+<!-- App.xaml -->
+<Application
+    x:Class="HelloOuro.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+    </Application.Resources>
+</Application>
+```
+
+```csharp
+// App.xaml.cs
+using Microsoft.UI.Xaml;
+
+namespace HelloOuro;
+
+public partial class App : Application
+{
+    private Window? window;
+
+    public App() => InitializeComponent();
+
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        window = new MainWindow();
+        window.Activate();
+    }
+}
+```
+
+Then add the package, which needs no account and no token:
 
 ```sh
 dotnet add package Ouro.UI.Windows
@@ -91,31 +145,9 @@ dotnet add package Ouro.UI.Windows
 
 `Ouro.UI.Windows` brings `Ouro.Actions` with it; add [`Ouro.Actions`](https://www.nuget.org/packages/Ouro.Actions) alone for the action runtime and MCP server without WinUI.
 
-The same packages go to GitHub Packages (`https://nuget.pkg.github.com/ourostack/index.json`, which needs a token with `read:packages` even for public packages, and holds every release before v0.12.1) and are attached to each [release](https://github.com/ourostack/ouro-ui-windows/releases), for a local feed.
+Each release since v0.12.1 is on [nuget.org](https://www.nuget.org/packages/Ouro.UI.Windows). The same packages go to GitHub Packages (`https://nuget.pkg.github.com/ourostack/index.json`, which needs a token with `read:packages` even for public packages, and holds every release before v0.12.1) and are attached to each [release](https://github.com/ourostack/ouro-ui-windows/releases), for a local feed.
 
 From v0.4.1 on, [the release workflow](.github/workflows/release.yml) gives each file it attaches a GitHub build attestation, so you can check that a package was built from its tag: `gh attestation verify Ouro.UI.Windows.0.4.1.nupkg --repo ourostack/ouro-ui-windows`.
-
-Your app needs .NET 10 and Windows 10 version 2004 (build 19041) or later. These are the project settings for a WinUI 3 app with no installer package:
-
-```xml
-<!-- HelloOuro.csproj -->
-<PropertyGroup>
-  <OutputType>WinExe</OutputType>
-  <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
-  <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
-  <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-  <UseWinUI>true</UseWinUI>
-  <WindowsPackageType>None</WindowsPackageType>
-  <EnableMsixTooling>true</EnableMsixTooling>
-  <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-  <Nullable>enable</Nullable>
-  <ImplicitUsings>enable</ImplicitUsings>
-</PropertyGroup>
-```
-
-`TargetFramework` has to be that one or a later Windows version. With an older one, `dotnet add package` says the package isn't compatible.
-
-`EnableMsixTooling` puts your app's resources in what you publish. Without it, the app still runs from `dotnet build`, but the published one crashes when it opens.
 
 ### Declare your actions
 
@@ -132,7 +164,7 @@ export const addShoppingListItem = defineAction({
   description: "Add an item to your shopping list.",
   agent: "Add one item to the person's shopping list. Give the name as the person said it.",
   input: {
-    name: field.string({ label: "Item", description: "What to buy, such as \"oat milk\".", maxLength: 80 }),
+    name: field.string({ label: "Item", description: "What to buy, such as \"oat milk\"." }),
   },
   output: {},
 });
@@ -149,9 +181,15 @@ Then generate the Windows files, which needs [Node.js](https://nodejs.org) 22.18
 dotnet build -t:OuroActions
 ```
 
-It copies the generator from the package to `ouro/`, where your actions file imports it from, and writes four files to `Generated/`: `OuroActions.g.cs` (the catalog, which your next build compiles), `app-actions.json` (App Actions), `mcpb.manifest.json` (the MCP bundle for the Agent Registry) and `doors.json` (which door carries which action, and why not). Commit both folders, and run it again when you change an action or update the package. If the folder has more than one actions file, name yours with `-p:OuroActionsFile=my.actions.mts`. In your CI, `node ouro/ouro-actions-windows.mts check my.actions.mts Generated` fails when the generated files are out of date.
+It copies the generator from the package to `ouro/`, where your actions file imports it from, and writes four files to `Generated/`: `OuroActions.g.cs` (the catalog, which your next build compiles), `app-actions.json` (App Actions), `mcpb.manifest.json` (the MCP bundle for the Agent Registry) and `doors.json` (which door carries which action, and why not). Commit both folders, and run it again when you change an action or update the package. If the folder has more than one actions file, name yours with `-p:OuroActionsFile=my.actions.mts`. If your project has `TargetFrameworks`, name one of them with `-f`.
 
-Every door runs your one handler. Its input already matches the declaration, except that a required text can still be empty, so check for that yourself. The message you throw is what the person or agent reads:
+In your CI, `node ouro/ouro-actions-windows.mts check my.actions.mts Generated` fails when the generated files are out of date. It compares them byte for byte, so keep Git on Windows from changing their line endings, with this line in `.gitattributes`:
+
+```gitattributes
+Generated/* -text
+```
+
+Every door runs your one handler. Its input already matches the declaration, except that a required text can still be empty, so check for that yourself. The message you throw is what the person reads. An agent reads it after the action's id:
 
 ```csharp
 // ShoppingHandler.cs
@@ -204,6 +242,7 @@ The button takes its label, its description and its UI Automation id from the ac
 // MainWindow.xaml.cs
 using HelloOuro.Actions;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Ouro.Actions;
 using Ouro.UI.Windows;
 
@@ -220,9 +259,16 @@ public sealed partial class MainWindow : Window
         };
         AddButton.Action = OuroActions.AddShoppingListItem;
         AddButton.Input = () => new() { ["name"] = ItemName.Text };
-        AddButton.Ran += (_, outcome) => Result.Text = outcome.State == OuroOutcomeState.Done
+        AddButton.Ran += (_, outcome) => Say(outcome.State == OuroOutcomeState.Done
             ? $"Added {ShoppingHandler.Items[^1]}. {ShoppingHandler.Items.Count} on your list."
-            : "Nothing was added. Type an item first.";
+            : outcome.Summary);
+    }
+
+    private void Say(string words)
+    {
+        Result.Text = words;
+        // A screen reader speaks a live region only when it is told the words changed.
+        FrameworkElementAutomationPeer.CreatePeerForElement(Result).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 }
 ```
@@ -231,18 +277,18 @@ public sealed partial class MainWindow : Window
 
 ### Try the sample
 
-Ouro Shop is the kit's sample app. To install it, download the `.msix` and the `.cer` from the [newest release](https://github.com/ourostack/ouro-ui-windows/releases/latest). It needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64). The package is signed with a certificate made for that release alone, so Windows installs it only after you trust that certificate. In PowerShell as an administrator, in the folder you downloaded them to:
+Ouro Shop is the kit's sample app. To install it, download the `.msix` and the `.cer` from the [newest release](https://github.com/ourostack/ouro-ui-windows/releases/latest). It needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64). The package is signed with a certificate made for that release alone, so Windows installs it only after you trust that certificate. In PowerShell as an administrator, in a folder that holds only those two files:
 
 ```powershell
-$cert = Get-Item OuroShop-*.cer | Import-Certificate -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Get-Item OuroShop-*.cer | Import-Certificate -CertStoreLocation Cert:\LocalMachine\TrustedPeople
 Add-AppxPackage (Get-Item OuroShop-*.msix)
 ```
 
-To remove the app and the certificate, in the same window:
+To remove the app and every Ouro Shop certificate, in PowerShell as an administrator:
 
 ```powershell
 Get-AppxPackage Ouro.Shop | Remove-AppxPackage
-$cert | Remove-Item
+Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq "CN=Ouro Shop Sample" | Remove-Item
 ```
 
 The list lives in memory. The app and its MCP server are two processes, so each has its own list, and Ouro Shop never sends or orders anything.

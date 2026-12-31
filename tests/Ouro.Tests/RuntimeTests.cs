@@ -45,7 +45,9 @@ public class RuntimeTests
     {
         var outcome = await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", new JsonObject { ["name"] = name }, OuroDoor.Person));
         Assert.Equal(OuroOutcomeState.Failed, outcome.State);
-        Assert.Equal("add_shopping_list_item: Give the item a name, such as oat milk.", outcome.Summary);
+        Assert.Equal("Give the item a name, such as oat milk.", outcome.Summary);
+        var agent = await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", new JsonObject { ["name"] = name }, OuroDoor.Mcp));
+        Assert.Equal("add_shopping_list_item: Give the item a name, such as oat milk.", agent.Summary);
         Assert.DoesNotContain(ShoppingHandler.Items, item => item.Name.Trim() == "");
     }
 

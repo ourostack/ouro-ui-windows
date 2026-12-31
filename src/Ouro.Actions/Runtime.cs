@@ -227,7 +227,8 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         }
         catch (Exception e)
         {
-            outcome = Problem(OuroOutcomeState.Failed, action.Id, "failed", $"{action.Id}: {e.Message}");
+            // A person reads the handler's own words; an agent also gets the action they are about.
+            outcome = Problem(OuroOutcomeState.Failed, action.Id, "failed", call.Door == OuroDoor.Person ? e.Message : $"{action.Id}: {e.Message}");
         }
         if (key is not null) seen[(action.Id, key)] = (input, outcome, Now());
         return (outcome, false);

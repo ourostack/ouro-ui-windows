@@ -159,16 +159,18 @@ public sealed class MainWindow : Window
     {
         if (OuroAppActionUri.Read(OuroActions.Catalog, uri) is not { } call)
         {
-            status.Text = $"{uri} isn't one of Ouro Shop's actions.";
+            Say("An agent asked for something Ouro Shop can't do, so nothing changed.");
             return;
         }
         await Task.Delay(300);
         var outcome = await App.Runtime.InvokeAsync(call);
-        Say(outcome.State switch
+        // The outcome's own words are written to the agent, so the person gets theirs here.
+        Say($"An agent asked: {OuroActions.Catalog.Find(call.ActionId)!.Label}. " + outcome.State switch
         {
-            OuroOutcomeState.Refused => $"Refused at the {OuroDoor.AppAction} door: {outcome.Summary}",
-            OuroOutcomeState.Done => $"An agent asked: {OuroActions.Catalog.Find(call.ActionId)!.Label}. {Done(call.ActionId, call.Input)}",
-            _ => $"An agent asked, and nothing changed: {outcome.Summary}",
+            OuroOutcomeState.Done => Done(call.ActionId, call.Input),
+            OuroOutcomeState.Refused when outcome.Code == "person-only" => "Only you can do that, so nothing happened.",
+            OuroOutcomeState.Declined => "You said no, so nothing happened.",
+            _ => "It didn't send what that needs, so nothing changed.",
         });
     }
 
@@ -187,10 +189,12 @@ public sealed class MainWindow : Window
             Say(Done(action.Id, Input(action)));
             if (action.Id == "add_shopping_list_item") name.Text = "";
         }
-        else if (action.Id == "add_shopping_list_item" && string.IsNullOrWhiteSpace(name.Text))
+        else if (action.Id == "add_shopping_list_item")
         {
-            name.Error = "Type what to add.";
-            Say("Nothing was added.");
+            name.Error = string.IsNullOrWhiteSpace(name.Text) ? "Type what to add."
+                : outcome.State == OuroOutcomeState.Invalid ? $"Use {action.InputSchema["properties"]!["name"]!["maxLength"]} characters or fewer."
+                : outcome.Summary;
+            Say($"Nothing was added. {name.Error}");
         }
         else
         {

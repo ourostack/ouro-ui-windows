@@ -42,15 +42,32 @@ dotnet build -t:OuroActions
 for f in OuroActions.g.cs app-actions.json mcpb.manifest.json doors.json; do test -s "Generated/$f"; done
 dotnet build
 dotnet run --no-build | tee "$work/ran"
-printf 'Done: oat milk\nFailed: add_shopping_list_item: Give the item a name, such as oat milk.\n' | diff - "$work/ran"
+printf 'Done: oat milk\nFailed: Give the item a name, such as oat milk.\n' | diff - "$work/ran"
 node ouro/ouro-actions-windows.mts check my.actions.mts Generated
 node ouro/ouro-a2ui-catalog.mts catalog my.actions.mts catalog.json
 test -s catalog.json
+
+# Git on Windows turns LF into CRLF in a checkout; the README's .gitattributes line keeps the check passing.
+git init -q
+grep -m1 '^Generated/\* ' "$repo/README.md" >.gitattributes
+git add .gitattributes my.actions.mts ouro Generated
+git -c user.name=newcomer -c user.email=newcomer@example.invalid commit -qm "Start"
+git -c core.autocrlf=true clone -q . "$work/windows"
+grep -q $'\r' "$work/windows/my.actions.mts" || { echo "::error::the clone has no Windows line endings, so this checks nothing"; exit 1; }
+(cd "$work/windows" && node ouro/ouro-actions-windows.mts check my.actions.mts Generated)
+
+sed -i 's/TargetFramework>/TargetFrameworks>/g' HelloOuro.csproj
+dotnet build -t:OuroActions -f net10.0
+sed -i 's/TargetFrameworks>/TargetFramework>/g' HelloOuro.csproj
 
 cp my.actions.mts other.actions.mts
 fails "two actions files" "OuroActions found 2 actions files" dotnet build -t:OuroActions
 dotnet build -t:OuroActions -p:OuroActionsFile=my.actions.mts
 rm other.actions.mts
 sed -i 's/Add to list/Put on the list/' my.actions.mts
+sed -i 's/label: "Put on the list"/label: ""/' my.actions.mts
+fails "an empty label, in a log" "label is empty" dotnet build -t:OuroActions --tl:off
+fails "an empty label, in a terminal" "label is empty" dotnet build -t:OuroActions --tl:on
+sed -i 's/label: ""/label: "Put on the list"/' my.actions.mts
 fails "generated files out of date" "drifted from its declaration" node ouro/ouro-actions-windows.mts check my.actions.mts Generated
 echo "newcomer: the README's actions generate, build and run from the package alone"

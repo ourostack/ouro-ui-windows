@@ -1,5 +1,5 @@
 // Writes the files the README's "Use it" tells a newcomer to copy, so CI builds what the README says. A block names its file in its
-// first line. The project settings go inside a project; the other blocks are whole files.
+// first line, and is the whole file.
 // Usage: node from-readme.mts <dir> <file>...   (writes only the files named, and fails when the README lacks one)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -16,6 +16,6 @@ await mkdir(dir, { recursive: true });
 for (const file of wanted) {
   const body = blocks.get(file);
   if (!body) throw new Error(`README.md has no block that starts with ${file}. It has: ${[...blocks.keys()].join(", ")}`);
-  await writeFile(join(dir, file), file.endsWith(".csproj") ? `<Project Sdk="Microsoft.NET.Sdk">\n${body}</Project>\n` : body);
+  await writeFile(join(dir, file), body);
 }
 console.log(`from-readme: ${wanted.join(", ")} in ${dir}`);
