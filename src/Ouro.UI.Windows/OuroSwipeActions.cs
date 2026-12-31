@@ -294,14 +294,29 @@ public sealed partial class OuroSwipeActions : Control
         caught = false;
         dragging = true;
         taken = place;
-        // The row takes the finger from what it was pressing, so a swipe that starts on a button in the row does not press it.
+        // A swipe that starts on a button in the row must not press it.
         // Windows refuses a finger another element holds, so whatever was pressed lets go of it first.
-        if (finger is not null)
-        {
-            for (var node = under; node is not null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node)) (node as UIElement)?.ReleasePointerCapture(finger);
-            CapturePointer(finger);
-        }
+        if (finger is not null && !LetGo(finger)) CapturePointer(finger);
         e.Handled = true;
+    }
+
+    // Let the original hit target keep the finger until it lifts. Otherwise a pressed button never hears its capture loss and may ignore its next touch.
+    private bool LetGo(Pointer pointer)
+    {
+        for (var node = under; node is not null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node))
+            (node as UIElement)?.ReleasePointerCapture(pointer);
+        if (under is not UIElement held || ReferenceEquals(held, this) || !held.CapturePointer(pointer)) return false;
+        var id = pointer.PointerId;
+        void Lifted(object sender, PointerRoutedEventArgs e) { if (e.Pointer.PointerId == id) e.Handled = true; }
+        void Lost(object sender, PointerRoutedEventArgs e)
+        {
+            if (e.Pointer.PointerId != id) return;
+            held.PointerReleased -= Lifted;
+            held.PointerCaptureLost -= Lost;
+        }
+        held.PointerReleased += Lifted;
+        held.PointerCaptureLost += Lost;
+        return true;
     }
 
     private void Move(ManipulationDeltaRoutedEventArgs e)
