@@ -486,6 +486,7 @@ public sealed partial class OuroRingThing : ContentControl
         mark.Background = OuroUI.Brush(fill);
         mark.BorderBrush = OuroUI.Brush(edge);
         words.Foreground = OuroUI.Brush(text);
+        OuroUI.FillFocus(this, OuroUI.FillContext(Ring));
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroRingThingAutomationPeer(this);

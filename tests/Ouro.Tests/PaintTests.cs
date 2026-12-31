@@ -132,4 +132,27 @@ public class PaintTests
         Assert.False(OuroPaint.IsFillColor("#4eac6 "));
         Assert.Throws<ArgumentException>(() => OuroPaint.FillColors("green"));
     }
+
+    [Fact]
+    public void Controls_on_a_filled_row_use_its_two_colours_and_nested_surfaces_swap_them()
+    {
+        var colors = OuroPaint.FillColors("#4eac63");
+        var solid = OuroPaint.InFill(colors, OuroVariant.Solid);
+        Assert.Equal(0xFF000000u, solid.Fill);
+        Assert.Equal(0xFF4EAC63u, solid.Label);
+        Assert.Equal(0xFF4EAC63u, solid.Edge);
+        var outline = OuroPaint.InFill(colors, OuroVariant.Outline);
+        Assert.Equal(0u, outline.Fill);
+        Assert.Equal(0xFF000000u, outline.Label);
+        Assert.Equal(0xFF000000u, outline.Edge);
+        var nested = OuroPaint.InFill(colors, OuroVariant.Solid, reversed: true);
+        Assert.Equal(0xFF4EAC63u, nested.Fill);
+        Assert.Equal(0xFF000000u, nested.Label);
+        Assert.Equal(0xFF000000u, nested.Edge);
+        var surface = OuroPaint.SurfaceInFill(colors);
+        Assert.Equal(0xFF4EAC63u, surface.Behind);
+        Assert.Equal(0xFF000000u, surface.Text);
+        Assert.Equal(0xFF000000u, surface.Line);
+        Assert.Equal((0xFF000000u, 0xFF4EAC63u), OuroPaint.FillFocus(colors));
+    }
 }

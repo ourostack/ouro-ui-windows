@@ -21,6 +21,15 @@ public class ListTests
         Assert.Equal(line, OuroListRules.LineAbove(variant, index));
 
     [Theory]
+    [InlineData(OuroItemGroupVariant.Divided, 1, false, false, true)]
+    [InlineData(OuroItemGroupVariant.Divided, 1, true, false, false)]
+    [InlineData(OuroItemGroupVariant.Divided, 2, false, true, false)]
+    [InlineData(OuroItemGroupVariant.Outline, 2, false, false, true)]
+    [InlineData(OuroItemGroupVariant.Plain, 2, false, false, false)]
+    public void Filled_rows_have_no_line_above_or_below(OuroItemGroupVariant variant, int index, bool filled, bool aboveFilled, bool line) =>
+        Assert.Equal(line, OuroListRules.LineAbove(variant, index, filled, aboveFilled));
+
+    [Theory]
     [InlineData(-239, 0, 2, OuroSwipeRelease.Open)]
     [InlineData(-240, 0, 2, OuroSwipeRelease.Run)]
     [InlineData(240, 0, 1, OuroSwipeRelease.Run)]

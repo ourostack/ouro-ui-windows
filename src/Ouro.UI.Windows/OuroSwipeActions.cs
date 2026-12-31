@@ -94,6 +94,7 @@ public sealed partial class OuroSwipeActions : Control
         };
         Unloaded += (_, _) => Rest();
         button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPressedProperty, (_, _) => Press());
+        button.RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => Refresh());
         button.GotFocus += (_, _) =>
         {
             Show(true);
@@ -466,11 +467,19 @@ public sealed partial class OuroSwipeActions : Control
         var primary = OuroUI.Paint(this, tone, OuroVariant.Solid);
         MinHeight = MenuTarget;
         button.Background = OuroUI.Brush(0);
-        button.Foreground = OuroUI.Brush(p.Muted);
+        var row = content is OuroItem { Fill: { } fill } && !OuroUI.HighContrast
+            ? new OuroFillContext(OuroPaint.FillColors(fill), false)
+            : content is FrameworkElement element ? OuroUI.FillContext(element) : OuroUI.FillContext(this);
+        var focus = row is { } colors ? OuroPaint.FillFocus(colors.Colors, colors.Reversed) : default;
+        var menuWords = row is not null ? focus.Words : p.Muted;
+        button.Foreground = OuroUI.Brush(menuWords);
+        button.BorderBrush = OuroUI.Brush(menuWords);
+        button.BorderThickness = new Thickness(row is not null && button.IsPointerOver ? 2 : 0);
+        OuroUI.FillFocus(button, row);
         OuroNames.Set(button, ButtonName);
         var words = FirstText(content);
         OuroUI.Report(this, "", "swipe-actions",
-            ("action", OuroPaint.Hex(primary.Label)), ("actionFill", OuroPaint.Hex(primary.Fill)), ("menu", OuroPaint.Hex(p.Muted)), ("behind", OuroPaint.Hex(p.Behind)),
+            ("action", OuroPaint.Hex(primary.Label)), ("actionFill", OuroPaint.Hex(primary.Fill)), ("menu", OuroPaint.Hex(menuWords)), ("behind", OuroPaint.Hex(p.Behind)),
             ("tone", tone), ("actions", OuroListRules.Actions(leading).Count + OuroListRules.Actions(trailing).Count), ("button", ButtonName),
             ("pressScale", OuroUI.PressScale), ("trimmed", (words as TextBlock)?.IsTextTrimmed ?? false), ("textHeight", Math.Round(words?.ActualHeight ?? 0)));
     }

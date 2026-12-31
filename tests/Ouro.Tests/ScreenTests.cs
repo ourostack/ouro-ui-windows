@@ -190,6 +190,41 @@ public class ScreenTests
     }
 
     [Fact]
+    public void An_apps_own_color_prop_is_checked_in_its_tree_and_cannot_be_a_name_or_slot()
+    {
+        var parts = JsonNode.Parse("""
+            { "App.Row": {
+              "description": "A row.", "namedBy": "title", "colors": ["fill"],
+              "props": {
+                "title": { "description": "The words.", "type": { "kind": "string" } },
+                "fill": { "description": "Its colour.", "type": { "kind": "string" } }
+              }
+            } }
+            """)!.AsObject();
+        Assert.Empty(OuroScreenRules.PartProblems(parts));
+        var catalog = OuroScreenRules.Catalog(parts);
+        JsonNode Tree(string fill) => JsonNode.Parse($$"""
+            { "id": "row", "component": "App.Row", "props": { "title": "Miso soup", "fill": "{{fill}}" }, "children": [] }
+            """)!;
+        Assert.Empty(OuroScreenRules.TreeProblems(catalog, Tree("#61AFAE")));
+        Assert.Equal(
+            ["/props/fill fill is \"rgb(0,0,0)\", which isn't a colour. Fix: # and six hex digits, such as #4eac63."],
+            Said(OuroScreenRules.TreeProblems(catalog, Tree("rgb(0,0,0)"))));
+        Assert.Null(OuroScreenRules.ColorProblem("fill", "#4eac63"));
+        Assert.Equal("fill is \"transparent\", which isn't a colour. Fix: # and six hex digits, such as #4eac63.",
+            OuroScreenRules.ColorProblem("fill", "transparent"));
+
+        var named = (JsonObject)parts.DeepClone();
+        named["App.Row"]!["colors"] = new JsonArray("title");
+        Assert.Contains("colors lists string props that are neither namedBy nor a slot.", string.Join(" ", OuroScreenRules.PartProblems(named)));
+        var slot = (JsonObject)parts.DeepClone();
+        slot["App.Row"]!["props"]!["children"] = JsonNode.Parse("""{ "description": "Its content.", "type": { "kind": "children" } }""");
+        slot["App.Row"]!["slots"] = new JsonArray("fill");
+        slot["App.Row"]!["colors"] = new JsonArray("fill");
+        Assert.Contains("colors lists string props that are neither namedBy nor a slot.", string.Join(" ", OuroScreenRules.PartProblems(slot)));
+    }
+
+    [Fact]
     public void An_events_check_answers_whatever_a_kit_hands_it_and_never_throws()
     {
         var home = Screen("home");

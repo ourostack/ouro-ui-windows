@@ -47,6 +47,11 @@ public sealed partial class OuroItem : Control
     public static readonly DependencyProperty MediaProperty = Register(nameof(Media), typeof(object), null);
     public static readonly DependencyProperty ActionsProperty = Register(nameof(Actions), typeof(object), null);
     public static readonly DependencyProperty ContentProperty = Register(nameof(Content), typeof(object), null);
+    public static readonly DependencyProperty FillProperty = DependencyProperty.Register(nameof(Fill), typeof(string), typeof(OuroItem), new PropertyMetadata(null, (d, _) =>
+    {
+        ((OuroItem)d).Refresh();
+        OuroUI.NotifyChanged();
+    }));
     public static readonly DependencyProperty VariantProperty = Register(nameof(Variant), typeof(OuroFrame), OuroFrame.Plain);
     public static readonly DependencyProperty DensityProperty = Register(nameof(Density), typeof(OuroDensity), OuroDensity.Medium);
     public static readonly DependencyProperty MediaSizeProperty = Register(nameof(MediaSize), typeof(OuroMediaSize), OuroMediaSize.Small);
@@ -74,6 +79,9 @@ public sealed partial class OuroItem : Control
 
     /// <summary>More under the description, such as badges, a quote or reactions.</summary>
     public object? Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
+
+    /// <summary>A colour of the app's own behind the whole row, the same in light and dark.</summary>
+    public string? Fill { get => (string?)GetValue(FillProperty); set => SetValue(FillProperty, value); }
 
     /// <summary>Core's variant: plain (rows in a group) or outline (a row on its own).</summary>
     public OuroFrame Variant { get => (OuroFrame)GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
@@ -160,21 +168,30 @@ public sealed partial class OuroItem : Control
     {
         var c = OuroUI.Colors(this);
         var hc = OuroUI.HighContrast;
-        uint surface = hc ? OuroUI.System(UIElementType.Window) : OuroUI.Argb(c.Background);
-        uint ink = hc ? OuroUI.System(UIElementType.WindowText) : OuroUI.Argb(c.Foreground);
-        uint muted = hc ? ink : OuroUI.Argb(c.MutedForeground);
-        uint hover = hc ? surface : OuroUI.Argb(c.Accent);
-        var fill = IsPressable && down ? OuroPaint.Mix(hover, ink, OuroPaint.HoverStep) : IsPressable && over ? hover : 0;
+        var fillValue = Fill;
+        var rowColors = fillValue is null ? (OuroFillColors?)null : OuroPaint.FillColors(fillValue);
+        var appFill = !hc && rowColors is not null;
+        var rowPaint = rowColors is { } colors ? OuroPaint.InFill(colors, OuroVariant.Plain) : default;
+        uint surface = hc ? OuroUI.System(UIElementType.Window) : appFill ? OuroPaint.FillBackground(rowColors!.Value) : OuroUI.Argb(c.Background);
+        uint ink = hc ? OuroUI.System(UIElementType.WindowText) : appFill ? rowPaint.Label : OuroUI.Argb(c.Foreground);
+        uint muted = hc || appFill ? ink : OuroUI.Argb(c.MutedForeground);
+        uint hover = hc ? surface : appFill ? rowColors!.Value.Hover : OuroUI.Argb(c.Accent);
+        var fill = IsPressable && down
+            ? appFill ? rowColors!.Value.Pressed : OuroPaint.Mix(hover, ink, OuroPaint.HoverStep)
+            : IsPressable && over ? hover : appFill ? surface : 0;
         Background = OuroUI.Brush(fill == 0 ? 0x00FFFFFF & surface : fill);
         Foreground = OuroUI.Brush(ink);
-        BorderBrush = OuroUI.Brush(hc ? ink : OuroUI.Argb(c.Border));
-        BorderThickness = new Thickness(Variant == OuroFrame.Outline || hc && IsPressable && FocusState != FocusState.Unfocused ? 1 : 0);
-        CornerRadius = new CornerRadius(OuroUI.Theme.Radius / 2);
+        BorderBrush = OuroUI.Brush(hc || appFill && IsPressable && FocusState != FocusState.Unfocused ? ink : OuroUI.Argb(c.Border));
+        BorderThickness = new Thickness(appFill
+            ? IsPressable && FocusState != FocusState.Unfocused ? 2 : 0
+            : Variant == OuroFrame.Outline || hc && IsPressable && FocusState != FocusState.Unfocused ? 1 : 0);
+        CornerRadius = new CornerRadius(appFill ? 0 : OuroUI.Theme.Radius / 2);
         var y = Density == OuroDensity.Small ? 8 : 12;
-        var x = Variant == OuroFrame.Outline ? 16 : IsPressable ? PressableInset : 0;
+        var x = appFill || Variant == OuroFrame.Outline ? 16 : IsPressable ? PressableInset : 0;
         Padding = new Thickness(x, y, x, y);
         MinHeight = IsPressable ? PressableMinHeight : 0;
         IsTabStop = IsPressable;
+        UseSystemFocusVisuals = !appFill;
         if (description is not null)
         {
             description.Foreground = OuroUI.Brush(muted);
@@ -194,7 +211,8 @@ public sealed partial class OuroItem : Control
                 ? VerticalAlignment.Center
                 : VerticalAlignment.Top;
             tile.Margin = new Thickness(0, tile.VerticalAlignment == VerticalAlignment.Top && MediaSize is OuroMediaSize.Icon or OuroMediaSize.Small ? 3 : 0, 16, 0);
-            tile.Background = OuroUI.Brush(MediaSize == OuroMediaSize.Icon ? (hc ? surface : OuroUI.Argb(c.Muted)) : 0);
+            var tilePaint = appFill ? OuroPaint.InFill(rowColors!.Value, OuroVariant.Solid) : default;
+            tile.Background = OuroUI.Brush(MediaSize == OuroMediaSize.Icon ? (hc ? surface : appFill ? tilePaint.Fill : OuroUI.Argb(c.Muted)) : 0);
             tile.Visibility = Media is null ? Visibility.Collapsed : Visibility.Visible;
             AutomationProperties.SetAccessibilityView(tile, MediaSize == OuroMediaSize.Icon ? AccessibilityView.Raw : AccessibilityView.Content);
             if (media is ContentPresenter presenter)
@@ -206,7 +224,7 @@ public sealed partial class OuroItem : Control
                     presenter.Content = mediaText;
                 }
                 else presenter.Content = Media;
-                if (MediaSize == OuroMediaSize.Icon) presenter.Foreground = OuroUI.Brush(muted);
+                if (MediaSize == OuroMediaSize.Icon) presenter.Foreground = OuroUI.Brush(appFill ? tilePaint.Label : muted);
             }
         }
         var stacked = OuroUI.TextScale >= OuroUI.StackAtTextScale;
@@ -228,7 +246,7 @@ public sealed partial class OuroItem : Control
         AutomationProperties.SetName(this, Title);
         AutomationProperties.SetHelpText(this, Description);
         OuroUI.Report(this, "", "item", ("pressable", IsPressable), ("title", OuroPaint.Hex(ink)), ("description", OuroPaint.Hex(muted)),
-            ("surface", OuroPaint.Hex(fill == 0 ? surface : fill)), ("content", Content is not null), ("actions", Actions is not null), ("stacked", stacked),
+            ("surface", OuroPaint.Hex(fill == 0 ? surface : fill)), ("appFill", appFill), ("content", Content is not null), ("actions", Actions is not null), ("stacked", stacked),
             ("trimmed", (title?.IsTextTrimmed ?? false) || (description?.IsTextTrimmed ?? false)), ("textHeight", Math.Round(title?.ActualHeight ?? 0)));
     }
 

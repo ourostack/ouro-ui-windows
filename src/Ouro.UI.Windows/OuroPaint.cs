@@ -124,6 +124,33 @@ public static class OuroPaint
             Argb(Toward(basis, end, 16)));
     }
 
+    /// <summary>The colours of a control in an app-filled row; a surface swaps them, while its edge stays in its words.</summary>
+    public static OuroPaintResult InFill(OuroFillColors colors, OuroVariant variant, bool reversed = false)
+    {
+        var fill = reversed ? colors.Words : colors.Fill;
+        var words = reversed ? colors.Fill : colors.Words;
+        var surface = variant is OuroVariant.Solid or OuroVariant.Soft;
+        var background = surface ? words : 0;
+        var label = surface ? fill : words;
+        var edge = surface || variant == OuroVariant.Outline ? label : 0;
+        return new OuroPaintResult(background, label, edge, background, background);
+    }
+
+    /// <summary>The background of the current layer in a filled row.</summary>
+    public static uint FillBackground(OuroFillColors colors, bool reversed = false) => reversed ? colors.Words : colors.Fill;
+
+    /// <summary>The row's words and background for a focus ring, with the words outside it.</summary>
+    public static (uint Words, uint Background) FillFocus(OuroFillColors colors, bool reversed = false) =>
+        (InFill(colors, OuroVariant.Plain, reversed).Label, FillBackground(colors, reversed));
+
+    /// <summary>The words and roles for a control without its own surface in a filled row.</summary>
+    public static OuroSurfacePaint SurfaceInFill(OuroFillColors colors, bool reversed = false)
+    {
+        var background = FillBackground(colors, reversed);
+        var words = InFill(colors, OuroVariant.Plain, reversed).Label;
+        return new OuroSurfacePaint(background, background, words, words, words, words, words, words, words, words, background);
+    }
+
     /// <summary>The colours for a tone and a variant over a surface.</summary>
     public static OuroPaintResult Resolve(OuroToneSource s, OuroVariant variant)
     {

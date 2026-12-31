@@ -35,6 +35,10 @@ public static class OuroListRules
     /// <summary>Whether a line is drawn above the row at <paramref name="index"/>: between rows in the divided and outline variants, never above the first.</summary>
     public static bool LineAbove(OuroItemGroupVariant variant, int index) => index > 0 && variant != OuroItemGroupVariant.Plain;
 
+    /// <summary>Whether a line is drawn above an unfilled row, leaving filled rows edge to edge.</summary>
+    public static bool LineAbove(OuroItemGroupVariant variant, int index, bool filled, bool aboveFilled) =>
+        LineAbove(variant, index) && !filled && !aboveFilled;
+
     /// <summary>
     /// The row that takes focus after the focused one at <paramref name="removed"/> leaves a list that now has <paramref name="count"/> rows: the row that took its
     /// place, or the one before it when it was last, or -1 when none is left.

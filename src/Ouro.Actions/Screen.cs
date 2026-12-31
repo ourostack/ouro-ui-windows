@@ -28,7 +28,7 @@ public sealed record OuroScreenEventSpec(string Description, IReadOnlyDictionary
 /// speaks, whether it covers everything outside it (as a sheet does), and whether what a person does to it, or to anything
 /// in it, counts only while it is just as they saw it (as a confirm question is).
 /// </summary>
-public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false);
+public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false, IReadOnlyList<string>? Colors = null, IReadOnlyList<string>? Slots = null);
 
 /// <summary>
 /// What draws an app's own screens: HX's components that only show things, Ouro's screen parts and the app's own (core's
@@ -123,6 +123,12 @@ public static class OuroScreenRules
 
     private static string Quote(string s) => OuroJson.Write(JsonValue.Create(s)!);
 
+    private static readonly Regex HexColor = new("^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant);
+
+    /// <summary>Why a string property declared as a colour is invalid, or null when it is # and six hex digits.</summary>
+    public static string? ColorProblem(string name, string color) =>
+        HexColor.IsMatch(color) ? null : $"{name} is {Quote(color)}, which isn't a colour. Fix: # and six hex digits, such as #4eac63.";
+
     /// <summary>Why an app's own screen parts can't join its screens, or an empty list when they can (core's <c>screenPartProblems</c>).</summary>
     public static IReadOnlyList<string> PartProblems(JsonNode? parts)
     {
@@ -141,7 +147,7 @@ public static class OuroScreenRules
             {
                 foreach (var (k, _) in o) if (!known.Contains(k)) problems.Add($"{where} has no {k}; it holds {string.Join(", ", known)}.");
             }
-            Unknown(s, ["description", "props", "events", "namedBy", "covers", "exact"], at);
+            Unknown(s, ["description", "props", "events", "namedBy", "covers", "exact", "colors", "slots"], at);
             foreach (var key in new[] { "disabled", "exact" })
             {
                 if (!props.TryGetPropertyValue(key, out var prop)) continue;
@@ -151,10 +157,25 @@ public static class OuroScreenRules
             }
             string? KindOf(JsonNode? key) =>
                 IsString(key, out var k) && props.TryGetPropertyValue(k, out var prop) && prop is JsonObject p && p["type"] is JsonObject t && IsString(t["kind"], out var kind) ? kind : null;
+            string[]? slots = null;
+            if (s.TryGetPropertyValue("slots", out var slotsNode))
+            {
+                if (slotsNode is JsonArray slotNames &&
+                    slotNames.All(n => IsString(n, out var slot) && KindOf(JsonValue.Create(slot)) is "string" or "strings") &&
+                    slotNames.Select(n => n!.GetValue<string>()).Distinct(StringComparer.Ordinal).Count() == slotNames.Count &&
+                    KindOf(JsonValue.Create("children")) == "children")
+                    slots = slotNames.Select(n => n!.GetValue<string>()).ToArray();
+                else problems.Add($"{at}: slots lists its string and strings props that name its children, each once, and it has a children prop.");
+            }
             foreach (var flag in new[] { "covers", "exact" })
                 if (s.TryGetPropertyValue(flag, out var f) && !IsBool(f, out _)) problems.Add($"{at}: {flag} is true or false.");
             var named = s.TryGetPropertyValue("namedBy", out var namedBy);
             if (named && KindOf(namedBy) != "string") problems.Add($"{at}: namedBy is one of its string props.");
+            if (slots is not null && IsString(namedBy, out var spoken) && slots.Contains(spoken))
+                problems.Add($"{at}: {spoken} can't be both a slot and namedBy, or a screen reader would speak a child's id.");
+            if (s.TryGetPropertyValue("colors", out var colorsNode) &&
+                !(colorsNode is JsonArray colorNames && colorNames.All(n => IsString(n, out var color) && KindOf(JsonValue.Create(color)) == "string" && (!named || !JsonNode.DeepEquals(namedBy, JsonValue.Create(color))) && !(slots?.Contains(color) ?? false))))
+                problems.Add($"{at}: colors lists string props that are neither namedBy nor a slot.");
             if (!named && IsTrue(s["covers"])) problems.Add($"{at}: it covers the screen, so namedBy says which prop a screen reader speaks.");
             if (!s.TryGetPropertyValue("events", out var eventsNode)) continue;
             if (eventsNode is not JsonObject events)
@@ -282,7 +303,8 @@ public static class OuroScreenRules
                 fields[key] = new OuroScreenField(f!["description"]!.GetValue<string>(), f["type"]!.GetValue<string>(), IsString(f["names"], out var names) ? names : null, IsTrue(f["all"]));
             events[name] = new OuroScreenEventSpec(node["description"]!.GetValue<string>(), fields);
         }
-        return new OuroScreenPart(new OuroComponentSpec(s["description"]!.GetValue<string>(), props), events, IsString(s["namedBy"], out var namedBy) ? namedBy : null, IsTrue(s["covers"]), IsTrue(s["exact"]));
+        return new OuroScreenPart(new OuroComponentSpec(s["description"]!.GetValue<string>(), props), events, IsString(s["namedBy"], out var namedBy) ? namedBy : null, IsTrue(s["covers"]), IsTrue(s["exact"]),
+            (s["colors"] as JsonArray)?.Select(c => c!.GetValue<string>()).ToArray(), (s["slots"] as JsonArray)?.Select(slot => slot!.GetValue<string>()).ToArray());
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -306,6 +328,9 @@ public static class OuroScreenRules
             if (!seen.Add(id)) problems.Add(new($"{at}/id", $"{Quote(id)} is another node's id. Fix: give each its own, and never one that meant something else."));
             var props = (JsonObject)node["props"]!;
             var part = catalog.Components.GetValueOrDefault(component);
+            foreach (var key in part?.Colors ?? Array.Empty<string>())
+                if (IsString(props[key], out var color) && ColorProblem(key, color) is { } problem)
+                    problems.Add(new($"{at}/props/{key}", problem));
             if (part?.NamedBy is { } namedBy)
             {
                 var hasWords = props.TryGetPropertyValue(namedBy, out var words);

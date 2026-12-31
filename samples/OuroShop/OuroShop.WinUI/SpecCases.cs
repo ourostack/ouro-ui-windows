@@ -137,6 +137,24 @@ internal sealed class SpecCases
             Content = Slot("content", "Like"),
             Actions = Slot("actions", "React"),
         });
+        Case("item", "filled-light", new OuroItem
+        {
+            Title = "Lemon orzo",
+            Description = "25 minutes",
+            MediaSize = OuroMediaSize.Icon,
+            Media = "🍋",
+            Fill = "#4eac63",
+            Content = new OuroBadge { Text = "Ready", Variant = OuroVariant.Soft },
+        });
+        Case("item", "filled-dark", new OuroItem
+        {
+            Title = "Miso soup",
+            Description = "30 minutes",
+            MediaSize = OuroMediaSize.Icon,
+            Media = "🍜",
+            Fill = "#51554d",
+            Actions = new OuroButton { Label = "Cook", Variant = OuroVariant.Outline },
+        });
         var acting = new OuroButton { Label = "Cook" };
         acting.Click += (_, _) => Hear("item.actions", "action");
         var soup = new OuroItem { Title = "Miso soup", Actions = acting };

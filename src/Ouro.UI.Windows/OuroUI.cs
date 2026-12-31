@@ -10,6 +10,8 @@ using Windows.UI.ViewManagement;
 
 namespace Ouro.UI.Windows;
 
+internal readonly record struct OuroFillContext(OuroFillColors Colors, bool Reversed);
+
 /// <summary>The kit's settings, and the Windows settings its controls follow.</summary>
 public static class OuroUI
 {
@@ -53,6 +55,8 @@ public static class OuroUI
 
     internal static event Action? Changed;
 
+    internal static void NotifyChanged() => Changed?.Invoke();
+
     static OuroUI()
     {
         Settings.ColorValuesChanged += (_, _) => Changed?.Invoke();
@@ -62,6 +66,41 @@ public static class OuroUI
 
     /// <summary>The theme's colours for the element's light or dark mode.</summary>
     public static OuroColors Colors(FrameworkElement e) => Theme.Colors(e.ActualTheme == ElementTheme.Dark);
+
+    /// <summary>The nearest app-filled row's colours, reversed for each surface inside it.</summary>
+    internal static OuroFillContext? FillContext(FrameworkElement e)
+    {
+        if (HighContrast) return null;
+        var reversed = false;
+        for (var parent = VisualTreeHelper.GetParent(e); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is OuroItem { Fill: { } fill }) return new OuroFillContext(OuroPaint.FillColors(fill), reversed);
+            if (parent is OuroCard { Variant: OuroFrame.Outline } ||
+                parent is OuroButton { Variant: OuroVariant.Solid or OuroVariant.Soft } ||
+                parent is OuroBadge { Variant: OuroVariant.Solid or OuroVariant.Soft })
+                reversed = !reversed;
+        }
+        return null;
+    }
+
+    internal static void FillFocus(Control control, OuroFillContext? row)
+    {
+        if (row is not { } context)
+        {
+            control.ClearValue(Control.FocusVisualPrimaryBrushProperty);
+            control.ClearValue(Control.FocusVisualSecondaryBrushProperty);
+            control.ClearValue(Control.FocusVisualPrimaryThicknessProperty);
+            control.ClearValue(Control.FocusVisualSecondaryThicknessProperty);
+            control.ClearValue(Control.FocusVisualMarginProperty);
+            return;
+        }
+        var focus = OuroPaint.FillFocus(context.Colors, context.Reversed);
+        control.FocusVisualPrimaryBrush = Brush(focus.Words);
+        control.FocusVisualSecondaryBrush = Brush(focus.Background);
+        control.FocusVisualPrimaryThickness = new Thickness(2);
+        control.FocusVisualSecondaryThickness = new Thickness(2);
+        control.FocusVisualMargin = new Thickness(-4);
+    }
 
     /// <summary>A tone's colours, and the surface they sit on, for the element's mode.</summary>
     public static OuroToneSource Source(FrameworkElement e, OuroTone tone)
@@ -119,13 +158,15 @@ public static class OuroUI
             uint window = System(UIElementType.Window), text = System(UIElementType.WindowText), highlight = System(UIElementType.Highlight);
             return new OuroSurfacePaint(window, window, text, text, text, text, text, highlight, text, highlight, System(UIElementType.HighlightText));
         }
+        if (FillContext(e) is { } row)
+            return OuroPaint.SurfaceInFill(row.Colors, row.Reversed);
         var c = Colors(e);
         return OuroPaint.Surface(new OuroSurfaceSource(Behind(e), Argb(c.Background), Argb(c.Foreground), Argb(c.MutedForeground), Argb(c.Border), Argb(c.Input), Argb(c.Ring), Argb(c.Primary), Argb(c.PrimaryForeground), Argb(c.Destructive)));
     }
 
     /// <summary>Paint for the element: the theme's, or the system's under a contrast theme.</summary>
     public static OuroPaintResult Paint(FrameworkElement e, OuroTone tone, OuroVariant variant) =>
-        HighContrast ? SystemPaint(variant) : OuroPaint.Resolve(Source(e, tone), variant);
+        HighContrast ? SystemPaint(variant) : FillContext(e) is { } row ? OuroPaint.InFill(row.Colors, variant, row.Reversed) : OuroPaint.Resolve(Source(e, tone), variant);
 
     /// <summary>0xAARRGGBB of a colour.</summary>
     public static uint Argb(Color c) => (uint)c.A << 24 | (uint)c.R << 16 | (uint)c.G << 8 | c.B;

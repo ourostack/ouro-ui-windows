@@ -164,7 +164,9 @@ public sealed partial class OuroItemGroup : Control
         foreach (var row in wrapped)
         {
             row.BorderBrush = OuroUI.Brush(p.Line);
-            row.BorderThickness = new Thickness(0, OuroListRules.LineAbove(variant, row.Index) ? DividerWidth : 0, 0, 0);
+            var filled = !OuroUI.HighContrast && row.Item is OuroItem { Fill: not null };
+            var adjacentFilled = row.Index > 0 && !OuroUI.HighContrast && items[row.Index - 1] is OuroItem { Fill: not null };
+            row.BorderThickness = new Thickness(0, OuroListRules.LineAbove(variant, row.Index, filled, adjacentFilled) ? DividerWidth : 0, 0, 0);
         }
         var words = showsEmpty ? message : heading;
         OuroUI.Report(this, "", "item-group",

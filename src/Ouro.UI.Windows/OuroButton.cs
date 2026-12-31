@@ -174,13 +174,17 @@ public sealed partial class OuroButton : Button
 
     private void Refresh()
     {
+        var row = OuroUI.FillContext(this);
+        var inFill = row is not null;
         paint = OuroUI.Paint(this, Tone, Variant);
-        var fill = IsBusy ? paint.Fill : IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
+        var fill = inFill ? paint.Fill : IsBusy ? paint.Fill : IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
         Background = OuroUI.Brush(fill);
         Foreground = OuroUI.Brush(paint.Label);
         label.Foreground = Foreground;
-        BorderBrush = OuroUI.Brush(paint.Edge);
-        BorderThickness = new Thickness(paint.Edge == 0 ? 0 : 1);
+        var edge = inFill && IsPointerOver ? paint.Label : paint.Edge;
+        BorderBrush = OuroUI.Brush(edge);
+        BorderThickness = new Thickness(inFill && IsPointerOver ? 2 : paint.Edge == 0 ? 0 : 1);
+        OuroUI.FillFocus(this, row);
         Padding = Size switch
         {
             OuroSize.Small => new Thickness(12, 6, 12, 6),
@@ -197,7 +201,7 @@ public sealed partial class OuroButton : Button
             spinner.Foreground = Foreground;
         }
         OuroUI.Report(this, IsBusy ? "Busy" : "", "button",
-            ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)), ("edge", OuroPaint.Hex(paint.Edge)), ("behind", OuroPaint.Hex(paint.Behind(OuroUI.Surface(this)))),
+            ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)), ("edge", OuroPaint.Hex(edge)), ("behind", OuroPaint.Hex(paint.Behind(OuroUI.Surface(this)))),
             ("pressScale", OuroUI.PressScale), ("trimmed", label.IsTextTrimmed), ("textHeight", Math.Round(label.ActualHeight)));
     }
 }

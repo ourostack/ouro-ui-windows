@@ -94,11 +94,15 @@ public sealed partial class OuroCard : ContentControl
     {
         var c = OuroUI.Colors(this);
         var hc = OuroUI.HighContrast;
-        uint surface = hc ? OuroUI.System(UIElementType.Window) : OuroUI.Argb(c.Card);
-        uint ink = hc ? OuroUI.System(UIElementType.WindowText) : OuroUI.Argb(c.CardForeground);
-        uint muted = hc ? ink : OuroUI.Argb(c.MutedForeground);
-        uint edge = hc ? ink : OuroUI.Argb(c.Border);
-        Background = OuroUI.Brush(Variant == OuroFrame.Plain && !hc ? 0 : surface);
+        var row = OuroUI.FillContext(this);
+        var rowFill = row is { } fill ? OuroPaint.FillBackground(fill.Colors, fill.Reversed) : 0;
+        var filledSurface = row is not null && Variant == OuroFrame.Outline;
+        var rowPaint = row is { } context ? OuroPaint.InFill(context.Colors, filledSurface ? OuroVariant.Solid : OuroVariant.Plain, context.Reversed) : default;
+        uint surface = hc ? OuroUI.System(UIElementType.Window) : row is not null ? filledSurface ? rowPaint.Fill : rowFill : OuroUI.Argb(c.Card);
+        uint ink = hc ? OuroUI.System(UIElementType.WindowText) : row is not null ? rowPaint.Label : OuroUI.Argb(c.CardForeground);
+        uint muted = hc || row is not null ? ink : OuroUI.Argb(c.MutedForeground);
+        uint edge = hc ? ink : row is not null ? rowPaint.Edge : OuroUI.Argb(c.Border);
+        Background = OuroUI.Brush(Variant == OuroFrame.Plain && !hc && !filledSurface ? 0 : surface);
         Foreground = OuroUI.Brush(ink);
         BorderBrush = OuroUI.Brush(edge);
         BorderThickness = new Thickness(Variant == OuroFrame.Outline ? 1 : 0);
@@ -126,7 +130,7 @@ public sealed partial class OuroCard : ContentControl
         // presenter shows nothing (CI, 2026-11-14), and it would also leave a gap the size of the stack's spacing.
         if (body is not null) body.Visibility = Content is null ? Visibility.Collapsed : Visibility.Visible;
         if (footer is not null) footer.Visibility = Footer is null ? Visibility.Collapsed : Visibility.Visible;
-        var behind = Variant == OuroFrame.Plain && !hc ? OuroUI.Argb(c.Background) : surface;
+        var behind = hc ? surface : row is not null ? filledSurface ? surface : rowFill : Variant == OuroFrame.Plain ? OuroUI.Argb(c.Background) : surface;
         OuroUI.Report(this, "", "card", ("title", OuroPaint.Hex(ink)), ("description", OuroPaint.Hex(muted)), ("surface", OuroPaint.Hex(behind)),
             ("stacked", stacked), ("trimmed", (title?.IsTextTrimmed ?? false) || (description?.IsTextTrimmed ?? false)), ("textHeight", Math.Round(title?.ActualHeight ?? 0)));
     }
