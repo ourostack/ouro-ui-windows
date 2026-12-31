@@ -10,6 +10,7 @@
 //   7. every call is recorded in the audit, whatever its outcome.
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Ouro.Actions;
 
@@ -185,7 +186,7 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
         var problems = OuroValidation.Problems(action.InputSchema, call.Input);
         if (problems.Count > 0)
         {
-            var body = Problem(OuroOutcomeState.Invalid, action.Id, "invalid-input", call.Door == OuroDoor.Person ? string.Join(" ", problems.Select(ForPerson)) : $"{action.Id}: the input doesn't fit. {string.Join(" ", problems)}").Body;
+            var body = Problem(OuroOutcomeState.Invalid, action.Id, "invalid-input", call.Door == OuroDoor.Person ? ForPerson(problems) : $"{action.Id}: the input doesn't fit. {string.Join(" ", problems)}").Body;
             body["error"]!["problems"] = new JsonArray(problems.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray());
             return (new OuroOutcome(OuroOutcomeState.Invalid, body), false);
         }
@@ -235,14 +236,17 @@ public sealed class OuroActionRuntime(OuroActionCatalog catalog, OuroHandler han
     }
 
     /// <summary>
-    /// A problem in a person's words: "input.name: is 81 characters, …" as "What you entered is 81 characters, …". The
-    /// generated catalog doesn't carry a field's label, and the input's own name is nothing the person has seen.
+    /// Refused input in a person's words. The generated catalog doesn't carry a field's label, and an input's own name is
+    /// nothing the person has seen, so only a lone problem that reads true without one is spelled out. The outcome's
+    /// "problems" always has them all, by name, for the app to point at its fields.
     /// </summary>
-    private static string ForPerson(string problem)
+    private static string ForPerson(IReadOnlyList<string> problems)
     {
-        var colon = problem.IndexOf(": ", StringComparison.Ordinal);
-        return colon < 0 ? problem : $"What you entered {problem[(colon + 2)..]}";
+        var plain = problems.Count == 1 ? AboutWhatWasTyped.Match(problems[0]) : Match.Empty;
+        return plain.Success ? $"What you entered {plain.Groups[1].Value}" : "Something is missing or isn't in the form it needs, so nothing happened.";
     }
+
+    private static readonly Regex AboutWhatWasTyped = new(@": (is (?:\d+ characters, longer than its maximum \d+|\S+, (?:below its minimum|above its maximum) \S+|not a valid \S+)\.)$", RegexOptions.CultureInvariant);
 
     private void Forget()
     {

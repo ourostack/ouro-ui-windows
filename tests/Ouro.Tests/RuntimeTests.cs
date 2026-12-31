@@ -82,6 +82,23 @@ public class RuntimeTests
         Assert.Equal("add_shopping_list_item: the input doesn't fit. input.name: is 81 characters, longer than its maximum 80.", (await Runtime().InvokeAsync(new OuroCall("add_shopping_list_item", tooLong, OuroDoor.Mcp))).Summary);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"name":null}""")]
+    [InlineData("""{"name":"eggs","quantity":"two"}""")]
+    [InlineData("""{"name":"eggs","colour":"red"}""")]
+    [InlineData("""{"name":5,"quantity":-1}""")]
+    public async Task A_person_never_reads_an_inputs_code_name_or_a_sentence_that_isnt_true(string input)
+    {
+        var outcome = await Runtime().InvokeAsync(Call("add_shopping_list_item", input, OuroDoor.Person));
+        Assert.Equal("Something is missing or isn't in the form it needs, so nothing happened.", outcome.Summary);
+        Assert.NotEmpty(outcome.Body["error"]!["problems"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task A_person_reads_a_number_thats_too_small_as_what_they_entered() =>
+        Assert.Equal("What you entered is -1, below its minimum 0.", (await Runtime().InvokeAsync(Call("add_shopping_list_item", """{"name":"eggs","quantity":-1}""", OuroDoor.Person))).Summary);
+
     [Fact]
     public async Task A_retry_with_the_same_key_answers_the_first_result_without_running_again()
     {
