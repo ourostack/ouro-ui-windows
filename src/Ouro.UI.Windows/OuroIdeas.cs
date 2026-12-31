@@ -511,9 +511,9 @@ public sealed partial class OuroIdeas : UserControl
             var other = page.Others.FirstOrDefault(x => x.Id == id);
             var words = mine?.Words ?? other?.Words ?? "An idea";
             var row = new StackPanel { Spacing = 8 };
-            var title = Text(words);
-            title.IsTextSelectionEnabled = false;
-            row.Children.Add(title);
+            var ideaWords = Text(words);
+            ideaWords.IsTextSelectionEnabled = false;
+            row.Children.Add(ideaWords);
             var line = mine is not null ? OuroIdeasRules.ComeBack(mine) : other is not null ? OuroIdeasRules.Status(other) : null;
             if (mine?.State == "asked" && line is null) line = "We like it! Is this what you meant?";
             if (!string.IsNullOrEmpty(line))
