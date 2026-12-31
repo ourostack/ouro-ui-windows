@@ -43,6 +43,9 @@ public readonly record struct OuroPaintResult(uint Fill, uint Label, uint Edge, 
     public uint Behind(uint background) => Fill == 0 ? background : Fill;
 }
 
+/// <summary>The fill a row uses, its readable words, and its hover and pressed shades.</summary>
+public readonly record struct OuroFillColors(uint Fill, uint Words, uint Hover, uint Pressed);
+
 /// <summary>
 /// A theme's colours for what sits on a surface, as 0xAARRGGBB: what it sits on (the page, or a card), a field's own fill,
 /// and the roles fields, checkboxes, lines and lists draw with. Translucent roles (a border at 18%) are laid over the
@@ -76,6 +79,50 @@ public static class OuroPaint
 
     /// <summary>How much a hover, then a press, moves a fill toward the words' colour: "a step stronger".</summary>
     public const double HoverStep = 0.08, PressedStep = 0.16;
+
+    /// <summary>Whether a colour is one # followed by six hexadecimal digits.</summary>
+    public static bool IsFillColor(string? value)
+    {
+        if (value is not { Length: 7 } || value[0] != '#') return false;
+        for (var i = 1; i < value.Length; i++)
+        {
+            var digit = value[i];
+            if (!((digit >= '0' && digit <= '9') || (digit >= 'a' && digit <= 'f') || (digit >= 'A' && digit <= 'F'))) return false;
+        }
+        return true;
+    }
+
+    /// <summary>The readable words and hover and pressed shades for an app-chosen row fill.</summary>
+    public static OuroFillColors FillColors(string fill, bool moreContrast = false)
+    {
+        if (!IsFillColor(fill)) throw new ArgumentException($"{System.Text.Json.JsonSerializer.Serialize(fill)} isn't # and six hex digits, such as #4eac63.", nameof(fill));
+        var given = new[] { Convert.ToInt32(fill.Substring(1, 2), 16), Convert.ToInt32(fill.Substring(3, 2), 16), Convert.ToInt32(fill.Substring(5, 2), 16) };
+        static double Linear(int channel)
+        {
+            var value = channel / 255.0;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+        static double Light(int[] rgb) => 0.2126 * Linear(rgb[0]) + 0.7152 * Linear(rgb[1]) + 0.0722 * Linear(rgb[2]);
+        static int[] Toward(int[] rgb, int end, int percent) =>
+            rgb.Select(channel => (int)Math.Floor((channel * (100 - percent) + end * percent + 50) / 100.0)).ToArray();
+        static uint Argb(int[] rgb) => 0xFF000000u | (uint)rgb[0] << 16 | (uint)rgb[1] << 8 | (uint)rgb[2];
+
+        var luminance = Light(given);
+        var white = 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05;
+        double Contrast(int[] rgb) => white ? 1.05 / (Light(rgb) + 0.05) : (Light(rgb) + 0.05) / 0.05;
+        var wordsEnd = white ? 255 : 0;
+        var farEnd = white ? 0 : 255;
+        var least = moreContrast ? 7 : 4.5;
+        var basis = given;
+        for (var percent = 1; Contrast(basis) < least; percent++)
+            basis = Toward(given, farEnd, percent);
+        var end = Contrast(Toward(basis, wordsEnd, 16)) >= least ? wordsEnd : farEnd;
+        return new OuroFillColors(
+            Argb(basis),
+            white ? 0xFFFFFFFFu : 0xFF000000u,
+            Argb(Toward(basis, end, 8)),
+            Argb(Toward(basis, end, 16)));
+    }
 
     /// <summary>The colours for a tone and a variant over a surface.</summary>
     public static OuroPaintResult Resolve(OuroToneSource s, OuroVariant variant)
