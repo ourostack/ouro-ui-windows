@@ -1,0 +1,18 @@
+name: Part needs
+# Once a day, opens an issue here for each part one of our apps needs on Windows that this kit lacks, and puts the screen
+# parts an app's pages already use first. How it knows, and its tests: ourostack/ouro-ui's scripts/part-needs.mjs.
+on:
+  schedule:
+    - cron: "53 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parts:
+    uses: ourostack/ouro-ui/.github/workflows/part-needs.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    with:
+      kit: windows
