@@ -91,17 +91,21 @@ public class PaintTests
     }
 
     [Theory]
-    [InlineData("#6b3f1d", "#FF6B3F1D", "#FFFFFFFF", "#FF774E2F", "#FF835E41")]
-    [InlineData("#000000", "#FF000000", "#FFFFFFFF", "#FF141414", "#FF292929")]
-    [InlineData("#ffffff", "#FFFFFFFF", "#FF000000", "#FFEBEBEB", "#FFD6D6D6")]
-    public void A_page_fill_and_its_press_states_match_core(string input, string fill, string words, string hover, string pressed)
+    [InlineData("#6b3f1d", "#FF6B3F1D", "#FFFFFFFF")]
+    [InlineData("#F5E6C8", "#FFF5E6C8", "#FF000000")]
+    [InlineData("#767676", "#FF767676", "#FF000000")]
+    public void Words_on_an_apps_own_colour_are_black_or_white_whichever_reads_better(string given, string fill, string words)
     {
-        var paint = OuroPaint.Fill(input);
+        var paint = OuroPaint.Fill(given)!.Value;
 
-        Assert.Equal(fill, OuroPaint.Hex(paint.Fill));
-        Assert.Equal(words, OuroPaint.Hex(paint.Words));
-        Assert.Equal(hover, OuroPaint.Hex(paint.Hover));
-        Assert.Equal(pressed, OuroPaint.Hex(paint.Pressed));
+        Assert.Equal((fill, words), (OuroPaint.Hex(paint.Fill), OuroPaint.Hex(paint.Words)));
         Assert.True(OuroPaint.Contrast(paint.Words, paint.Fill) >= OuroPaint.MinContrast);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("brown")]
+    [InlineData("#6b3f1")]
+    [InlineData("#6b3f1g")]
+    public void What_is_not_a_colour_gives_no_fill(string given) => Assert.Null(OuroPaint.Fill(given));
 }

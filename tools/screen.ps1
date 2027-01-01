@@ -57,11 +57,11 @@ public static class OuroScreenTouch {
 }
 '@
 
-function Start-Screen {
+function Start-Screen([string]$Page = "screen", [string]$Ready = "screen.send") {
   Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 500
-  Start-Process -FilePath $Command -ArgumentList "--self-report --page screen --theme light" | Out-Null
-  [void](Wait-OuroElement $ProcessName "screen.send")
+  Start-Process -FilePath $Command -ArgumentList "--self-report --page $Page --theme light" | Out-Null
+  [void](Wait-OuroElement $ProcessName $Ready)
   $window = Get-Process -Name $ProcessName | Select-Object -First 1
   [void][OuroScreenTouch]::SetForegroundWindow($window.MainWindowHandle)
   Start-Sleep -Seconds 2
@@ -167,6 +167,12 @@ $view = (Find "screen.photos.viewport").Current.BoundingRectangle
 [OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 80), [int]($view.Y + 230))
 Settle
 $result.refreshPull = (Times "photos pressed, by pointer.") -eq 1
+# A page whose content all fits still pulls.
+Start-Screen "screen-plain" "screen.row-3"
+$view = (Find "screen.photos").Current.BoundingRectangle
+[OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 140), [int]($view.Y + 290))
+Settle
+$result.refreshPullWhenAllFits = (Times "photos pressed, by pointer.") -eq 1
 Start-Screen
 (Find "screen.photos.refresh").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 Settle

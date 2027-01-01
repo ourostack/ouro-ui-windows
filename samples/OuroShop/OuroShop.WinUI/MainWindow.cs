@@ -122,9 +122,9 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { ScrollingSheet(out var told, out var content), told, content } };
             return;
         }
-        if (page == "screen")
+        if (page is "screen" or "screen-plain")
         {
-            Content = new Grid { Background = behind, Children = { Screen() } };
+            Content = new Grid { Background = behind, Children = { Screen(plain: page == "screen-plain") } };
             return;
         }
         var root = page switch
@@ -716,7 +716,8 @@ public sealed class MainWindow : Window
     /// tools/screen.ps1 presses it by touch, key and UI Automation. Delayed answers let that script check that an in-flight
     /// refresh cannot start twice and that a row keeps its place when new content arrives.
     /// </summary>
-    private OuroScreen Screen()
+    /// <param name="plain">A page that fits its window, in the theme's colours: it has no fill of its own and three rows.</param>
+    private OuroScreen Screen(bool plain)
     {
         static JsonObject Node(string id, string component, JsonObject props, params JsonNode[] children) =>
             new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
@@ -730,12 +731,22 @@ public sealed class MainWindow : Window
         var holding = shop with { Components = new Dictionary<string, OuroComponentSpec>(shop.Components) { ["Screen.Button"] = OuroScreenRules.Components["Screen.Button"].Spec } };
         var agent = new OuroComposedSurface();
         var refused = agent.Show(holding, Node("card", "Card", new JsonObject(), Node("delete", "Screen.Button", new JsonObject { ["label"] = "Delete 3 photos" })));
-        JsonObject Tree() => Node("photos", "Screen.Page", new JsonObject
+        JsonObject Page(JsonNode[] children)
         {
-            ["title"] = "Holiday photos", ["fill"] = "#6b3f1d", ["refreshable"] = true, ["refreshing"] = refreshing,
-            ["refreshLabel"] = "Find new photos", ["refreshingLabel"] = "Finding new photos",
-        }, [
-            ..(refreshes > 0 ? new[] { Node($"new-{refreshes}", "Text", new JsonObject { ["text"] = "New photo added just now" }) } : Array.Empty<JsonNode>()),
+            var props = new JsonObject
+            {
+                ["title"] = "Holiday photos", ["refreshable"] = true, ["refreshing"] = refreshing,
+                ["refreshLabel"] = "Find new photos", ["refreshingLabel"] = "Finding new photos",
+            };
+            if (!plain) props["fill"] = "#6b3f1d";
+            return Node("photos", "Screen.Page", props, children);
+        }
+        // New photos go in above the others, inside the same list, so a person halfway down has content added above them that isn't the page's own child.
+        JsonNode Rows(int rows) => Node("rows", "Stack", new JsonObject(), [
+            ..Enumerable.Range(1, refreshes).Reverse().Select(i => Node($"new-{i}", "Text", new JsonObject { ["text"] = "New photo added just now" })),
+            ..Enumerable.Range(1, rows).Select(i => Node($"row-{i}", "Text", new JsonObject { ["text"] = $"Photo {i}: a bright day by the sea" })),
+        ]);
+        JsonObject Tree() => plain ? Page([Node("status", "Text", new JsonObject { ["text"] = said }), Rows(3)]) : Page([
             Node("count", "Text", new JsonObject { ["text"] = count > 0 ? $"{count} photos selected" : "No photos selected", ["tone"] = "muted" }),
             Node("actions", "Stack", new JsonObject { ["direction"] = "horizontal", ["gap"] = "small" },
                 Node("send", "Screen.Button", new JsonObject { ["label"] = sent ? "Sent" : $"Send {count} photos", ["disabled"] = sent || count == 0 }),
@@ -744,7 +755,7 @@ public sealed class MainWindow : Window
             Node("status", "Text", new JsonObject { ["text"] = said }),
             Node("agent-refused", "Text", new JsonObject { ["text"] = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}" }),
             Node("refresh-count", "Text", new JsonObject { ["text"] = $"{refreshes} refreshes" }),
-            ..Enumerable.Range(1, 18).Select(i => Node($"row-{i}", "Text", new JsonObject { ["text"] = $"Photo {i}: a bright day by the sea" })),
+            Rows(18),
         ]);
         var screen = new OuroScreen();
         AutomationProperties.SetAutomationId(screen, "gallery.screen");

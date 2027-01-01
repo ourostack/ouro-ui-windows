@@ -62,8 +62,8 @@ public readonly record struct OuroUpdateSource(uint Card, uint CardForeground, u
 /// <summary>What an update surface draws: what its words sit on, its line, description, banner dot, the edge a contrast theme needs to find it by (0 for none), its bar and track, its quiet words, and the hairline round a banner and above What's New.</summary>
 public readonly record struct OuroUpdatePaint(uint Surface, uint Words, uint Description, uint Dot, uint Edge, uint Bar, uint Track, uint Quiet, uint Line);
 
-/// <summary>The bar colours for a page's own fill.</summary>
-public readonly record struct OuroFillPaint(uint Fill, uint Words, uint Hover, uint Pressed);
+/// <summary>A colour of the app's own, and the one that words, symbols and spinners on it take.</summary>
+internal readonly record struct OuroFillPaint(uint Fill, uint Words);
 
 /// <summary>The colour rules for a tone and a variant.</summary>
 public static class OuroPaint
@@ -111,42 +111,16 @@ public static class OuroPaint
         return new OuroPaintResult(fill, label, edge, Mix(under, label, HoverStep), Mix(under, label, PressedStep));
     }
 
-    /// <summary>Core's page-fill rule: adjust the fill until black or white words meet the contrast minimum.</summary>
-    public static OuroFillPaint Fill(string hex, bool moreContrast = false)
+    /// <summary>
+    /// A colour of the app's own, as # and six hex digits, and black or white for the words on it, whichever reads better: the better one is
+    /// always at least 4.58:1. Null when it isn't a colour.
+    /// </summary>
+    internal static OuroFillPaint? Fill(string hex)
     {
-        var value = Convert.ToUInt32(hex[1..], 16);
-        var given = new[] { (int)(value >> 16) & 0xFF, (int)(value >> 8) & 0xFF, (int)value & 0xFF };
-        static double Light(IReadOnlyList<int> rgb)
-        {
-            static double Linear(int c)
-            {
-                var v = c / 255.0;
-                return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-            }
-            return 0.2126 * Linear(rgb[0]) + 0.7152 * Linear(rgb[1]) + 0.0722 * Linear(rgb[2]);
-        }
-        static int[] Toward(IReadOnlyList<int> rgb, int end, int percent) =>
-            rgb.Select(c => (c * (100 - percent) + end * percent + 50) / 100).ToArray();
-        static uint Argb(IReadOnlyList<int> rgb) => 0xFF000000u | (uint)rgb[0] << 16 | (uint)rgb[1] << 8 | (uint)rgb[2];
-
-        var white = 1.05 / (Light(given) + 0.05) >= (Light(given) + 0.05) / 0.05;
-        var (wordsEnd, farEnd) = white ? (255, 0) : (0, 255);
-        var least = moreContrast ? 7 : MinContrast;
-        double ContrastWithWords(IReadOnlyList<int> rgb)
-        {
-            var light = Light(rgb) + 0.05;
-            return white ? 1.05 / light : light / 0.05;
-        }
-
-        var fill = given;
-        for (var percent = 1; ContrastWithWords(fill) < least; percent++)
-            fill = Toward(given, farEnd, percent);
-        var end = ContrastWithWords(Toward(fill, wordsEnd, 16)) >= least ? wordsEnd : farEnd;
-        return new OuroFillPaint(
-            Argb(fill),
-            white ? 0xFFFFFFFF : 0xFF000000,
-            Argb(Toward(fill, end, 8)),
-            Argb(Toward(fill, end, 16)));
+        if (hex.Length != 7 || hex[0] != '#' || !hex.Skip(1).All(char.IsAsciiHexDigit)) return null;
+        const uint White = 0xFFFFFFFF, Black = 0xFF000000;
+        var fill = Black | Convert.ToUInt32(hex[1..], 16);
+        return new OuroFillPaint(fill, Contrast(White, fill) >= Contrast(Black, fill) ? White : Black);
     }
 
     /// <summary>

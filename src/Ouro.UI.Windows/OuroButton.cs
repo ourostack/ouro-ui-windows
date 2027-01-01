@@ -37,7 +37,7 @@ public sealed partial class OuroButton : Button
     private readonly TextBlock label = new() { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
     private ProgressRing? spinner;
     private OuroPaintResult paint;
-    private OuroFillPaint? pageFill;
+    private OuroFillPaint? onFill;
     private OuroActionInfo? action;
 
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), typeof(string), "");
@@ -83,11 +83,15 @@ public sealed partial class OuroButton : Button
     /// <summary>Its action is running: a spinner in place of the words, the same width, and it can't be pressed again.</summary>
     public bool IsBusy { get => (bool)GetValue(IsBusyProperty); set => SetValue(IsBusyProperty, value); }
 
-    internal OuroFillPaint? PageFill
+    /// <summary>The app's own colour it sits on, in a page's bar: everything on it takes that colour's words, and a pointer over it gives it an edge.</summary>
+    internal OuroFillPaint? OnFill
     {
-        get => pageFill;
-        set { pageFill = value; Refresh(); }
+        get => onFill;
+        set { onFill = value; Refresh(); }
     }
+
+    /// <summary>It shows a symbol in place of its words, as wide as it is high.</summary>
+    internal bool IsSymbol { get; init; }
 
     /// <summary>The runtime a press of <see cref="Action"/> goes through, at the person's door.</summary>
     public OuroActionRuntime? Runtime { get; set; }
@@ -182,15 +186,15 @@ public sealed partial class OuroButton : Button
     private void Refresh()
     {
         paint = OuroUI.Paint(this, Tone, Variant);
-        var fill = pageFill is { } page
-            ? IsBusy ? 0 : IsPressed ? page.Pressed : IsPointerOver ? page.Hover : 0
-            : IsBusy ? paint.Fill : IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
+        // On a fill only the edge says a pointer is over it, 2 thick and in the words' colour (core's standard/hx/fills.md).
+        if (onFill is { } own) paint = new OuroPaintResult(0, own.Words, IsPointerOver && !IsBusy ? own.Words : 0, 0, 0);
+        var fill = IsBusy ? paint.Fill : IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
         Background = OuroUI.Brush(fill);
-        Foreground = OuroUI.Brush(pageFill?.Words ?? paint.Label);
+        Foreground = OuroUI.Brush(paint.Label);
         label.Foreground = Foreground;
-        BorderBrush = OuroUI.Brush(pageFill is null ? paint.Edge : 0);
-        BorderThickness = new Thickness(pageFill is null && paint.Edge != 0 ? 1 : 0);
-        Padding = Size switch
+        BorderBrush = OuroUI.Brush(paint.Edge);
+        BorderThickness = new Thickness(paint.Edge == 0 ? 0 : onFill is null ? 1 : 2);
+        Padding = IsSymbol ? new Thickness(0) : Size switch
         {
             OuroSize.Small => new Thickness(12, 6, 12, 6),
             OuroSize.Large => new Thickness(24, 14, 24, 14),
@@ -206,8 +210,8 @@ public sealed partial class OuroButton : Button
             spinner.Foreground = Foreground;
         }
         OuroUI.Report(this, IsBusy ? "Busy" : "", "button",
-            ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(pageFill is null ? paint.Fill : 0)), ("label", OuroPaint.Hex(pageFill?.Words ?? paint.Label)),
-            ("edge", OuroPaint.Hex(pageFill is null ? paint.Edge : 0)), ("behind", OuroPaint.Hex(pageFill?.Fill ?? paint.Behind(OuroUI.Surface(this)))),
+            ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)),
+            ("edge", OuroPaint.Hex(paint.Edge)), ("behind", OuroPaint.Hex(onFill?.Fill ?? paint.Behind(OuroUI.Surface(this)))),
             ("pressScale", OuroUI.PressScale), ("trimmed", label.IsTextTrimmed), ("textHeight", Math.Round(label.ActualHeight)));
     }
 }

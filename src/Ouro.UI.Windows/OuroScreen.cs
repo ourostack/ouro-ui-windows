@@ -95,6 +95,8 @@ public sealed partial class OuroScreen : UserControl
         public Panel? Holds { get; init; }
         public OuroScreenPartContext? Context { get; init; }
         public Action? Paint { get; init; }
+        // It holds no other node, so it is a row or a part of one, which a page can keep in place.
+        public bool Leaf { get; set; }
     }
 
     public OuroScreen()
@@ -172,6 +174,9 @@ public sealed partial class OuroScreen : UserControl
         var focused = XamlRoot is { } xamlRoot && FocusManager.GetFocusedElement(xamlRoot) is Control f ? f : null;
         var focusedId = focused is null ? "" : AutomationProperties.GetAutomationId(focused);
         var state = focused?.FocusState ?? FocusState.Unfocused;
+        var isPage = tree["component"]!.GetValue<string>() == "Screen.Page";
+        // A page fills the screen and scrolls itself. Anything else is as tall as it needs.
+        root.VerticalAlignment = isPage ? VerticalAlignment.Stretch : VerticalAlignment.Top;
         var was = drawn;
         drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
         var top = Draw(tree, was);
@@ -183,7 +188,7 @@ public sealed partial class OuroScreen : UserControl
         }
         var kept = drawn.Values.Select(d => d.Element).ToHashSet();
         foreach (var gone in holder.Keys.Where(e => !kept.Contains(e)).ToArray()) holder.Remove(gone);
-        AutomationProperties.SetName(this, tree["component"]!.GetValue<string>() == "Screen.Page" ? "" : FirstHeading(tree) ?? "");
+        AutomationProperties.SetName(this, isPage ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.
         if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused)
         {
@@ -242,7 +247,9 @@ public sealed partial class OuroScreen : UserControl
                 break;
             case "Screen.Page":
                 var page = old?.Element as OuroPage ?? new OuroPage();
-                d = new Drawn(component, page);
+                // Read before anything moves: the rows first, then what holds them.
+                var places = page.Places(was.Where(p => p.Key != id).OrderBy(p => p.Value.Leaf ? 0 : 1).Select(p => (p.Key, p.Value.Element)));
+                d = old ?? new Drawn(component, page);
                 drawn[id] = d;
                 page.SetNodeId(id);
                 page.Title = Text(props, "title");
@@ -253,12 +260,8 @@ public sealed partial class OuroScreen : UserControl
                 page.RefreshingLabel = Text(props, "refreshingLabel") is { Length: > 0 } refreshingLabel ? refreshingLabel : "Refreshing";
                 page.OnRefresh = origin => turns.ActAndWait(new OuroScreenEvent(id, "refresh", null, origin));
                 page.SetLayout(Text(props, "layout"));
-                var pageKids = children.Select(child => (child["id"]!.GetValue<string>(), Draw(child, was))).ToList();
-                var anchor = page.CaptureAnchor();
-                foreach (var (_, kid) in pageKids) if (!Within(kid, page.ChildrenPanel)) Detach(kid);
-                Sync(page.ChildrenPanel, pageKids.Select(kid => kid.Item2).ToList());
-                page.SetChildIds(pageKids.Select(kid => kid.Item1));
-                page.RestoreAnchor(anchor);
+                Sync(page.ChildrenPanel, children.Select(c => Draw(c, was)).ToList());
+                page.Keep(places, kept => drawn.GetValueOrDefault(kept)?.Element);
                 break;
             default:
                 if (component.StartsWith("App.", StringComparison.Ordinal))
@@ -287,6 +290,7 @@ public sealed partial class OuroScreen : UserControl
                 drawn[id] = d;
                 break;
         }
+        d.Leaf = children.Length == 0;
         // What UI Automation reads.
         AutomationProperties.SetAutomationId(d.Element, "screen." + id);
         var label = props["@label"] is JsonValue l ? OuroComposed.AsText(l) : null;
@@ -304,7 +308,8 @@ public sealed partial class OuroScreen : UserControl
 
     private Drawn Button(string id)
     {
-        var button = new OuroButton();
+        // As wide as its words need, from the leading edge of a column (core's Stack).
+        var button = new OuroButton { HorizontalAlignment = HorizontalAlignment.Left };
         button.Click += (_, _) => Act(new OuroScreenEvent(id, "press", null, button.PressOrigin));
         return new Drawn("Screen.Button", button);
     }

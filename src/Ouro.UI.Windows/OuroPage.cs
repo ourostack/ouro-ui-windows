@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Windows.UI.ViewManagement;
+using Ouro.Actions;
 using Point = global::Windows.Foundation.Point;
 using VirtualKey = global::Windows.System.VirtualKey;
 using VirtualKeyModifiers = global::Windows.System.VirtualKeyModifiers;
@@ -17,10 +17,11 @@ public sealed partial class OuroPage : UserControl
     private readonly Grid layout = new();
     private readonly Border bar = new();
     private readonly Grid barContents = new();
-    private readonly TextBlock title = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
+    private readonly TextBlock title = new() { FontSize = 20, LineHeight = 26, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
     private readonly ScrollViewer scroll = new()
     {
         IsTabStop = false,
+        UseSystemFocusVisuals = true,
         HorizontalScrollMode = ScrollMode.Disabled,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         VerticalScrollMode = ScrollMode.Enabled,
@@ -35,9 +36,11 @@ public sealed partial class OuroPage : UserControl
         Label = "Refresh",
         Tone = OuroTone.Secondary,
         Variant = OuroVariant.Plain,
-        Padding = new Thickness(0),
-        MinWidth = OuroButton.MinTarget,
-        MinHeight = OuroButton.MinTarget,
+        IsSymbol = true,
+        // Core's ring: 2 thick, 2 outside the button, and the bar shows in between.
+        FocusVisualMargin = new Thickness(-4),
+        FocusVisualPrimaryThickness = new Thickness(2),
+        FocusVisualSecondaryThickness = new Thickness(0),
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Center,
     };
@@ -47,10 +50,9 @@ public sealed partial class OuroPage : UserControl
         Width = 1,
         Height = 1,
         Opacity = 0,
+        Visibility = Visibility.Collapsed,
         IsHitTestVisible = false,
-        IsTextScaleFactorEnabled = true,
     };
-    private readonly Dictionary<string, FrameworkElement> childById = new(StringComparer.Ordinal);
     private readonly List<KeyboardAccelerator> refreshKeys = [];
     private string fill = "";
     private string refreshLabel = "Refresh";
@@ -66,6 +68,7 @@ public sealed partial class OuroPage : UserControl
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         bar.MinHeight = 44;
+        // 4 above and below leaves room for the button's focus ring.
         barContents.Padding = new Thickness(16, 4, 16, 4);
         title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
@@ -76,7 +79,6 @@ public sealed partial class OuroPage : UserControl
         Grid.SetColumn(refresh, 1);
         refresh.Content = refreshIcon;
         AutomationProperties.SetAccessibilityView(refreshIcon, AccessibilityView.Raw);
-        refresh.FocusVisualMargin = new Thickness(-2);
         refresh.Click += async (_, _) => await RequestRefreshAsync(refresh.PressOrigin);
         barContents.Children.Add(refresh);
         announcement.HorizontalAlignment = HorizontalAlignment.Left;
@@ -96,18 +98,17 @@ public sealed partial class OuroPage : UserControl
         Grid.SetRow(viewport, 1);
         layout.Children.Add(viewport);
         Content = layout;
-        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Content);
-        AutomationProperties.SetAccessibilityView(announcement, AccessibilityView.Content);
+        // Without this, WinUI shows the keys in a tooltip over the whole page.
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         AddRefreshKey(VirtualKey.R, VirtualKeyModifiers.Control);
         AddRefreshKey(VirtualKey.F5, VirtualKeyModifiers.None);
-        refresh.IsBusy = false;
         OuroUI.Follow(this, Refresh);
     }
 
     /// <summary>The title in the bar, and the page's level 1 heading.</summary>
     public string Title { get => title.Text; set { title.Text = value; Refresh(); } }
 
-    /// <summary>An optional app-owned bar fill, as # and six hex digits.</summary>
+    /// <summary>A colour of the app's own for the bar, as # and six hex digits. Anything else leaves the theme's.</summary>
     public string Fill { get => fill; set { fill = value ?? ""; Refresh(); } }
 
     /// <summary>Whether the page offers pull-to-refresh and a refresh button.</summary>
@@ -146,55 +147,38 @@ public sealed partial class OuroPage : UserControl
         children.Spacing = inset ? 16 : 0;
     }
 
-    internal void SetChildIds(IEnumerable<string> ids)
+    /// <summary>
+    /// Where each part in view is before new content arrives, from the one that crosses the top edge down; null when the person is at the
+    /// very top, where they stay and see what is new.
+    /// </summary>
+    internal IReadOnlyList<(string Id, double Top)>? Places(IEnumerable<(string Id, FrameworkElement Element)> parts)
     {
-        var elements = children.Children.OfType<FrameworkElement>().ToArray();
-        childById.Clear();
-        foreach (var (id, element) in ids.Zip(elements)) childById[id] = element;
-        DispatcherQueue.TryEnqueue(Overflow);
+        if (!IsLoaded || scroll.VerticalOffset <= 1) return null;
+        var places = new List<(string, double)>();
+        foreach (var (id, element) in parts)
+            if (Top(element) is { } top && top + element.ActualHeight > 0 && top < scroll.ViewportHeight) places.Add((id, top));
+        return places;
     }
 
-    internal (string? Id, double Top, bool AtTop) CaptureAnchor()
+    /// <summary>Scrolls so that the first of those parts that is still there is where it was.</summary>
+    internal void Keep(IReadOnlyList<(string Id, double Top)>? places, Func<string, FrameworkElement?> find)
     {
-        if (scroll.VerticalOffset <= 1) return (null, 0, true);
-        foreach (var element in children.Children.OfType<FrameworkElement>())
+        if (places is null) return;
+        scroll.UpdateLayout();
+        foreach (var (id, was) in places)
         {
-            try
-            {
-                var top = element.TransformToVisual(scroll).TransformPoint(new Point(0, 0)).Y;
-                if (top + element.ActualHeight > 0 && top < scroll.ActualHeight)
-                    return (childById.FirstOrDefault(pair => ReferenceEquals(pair.Value, element)).Key, top, false);
-            }
-            catch (InvalidOperationException) { }
+            if (find(id) is not { } element || Top(element) is not { } now) continue;
+            if (Math.Abs(now - was) > 0.5) scroll.ChangeView(null, Math.Clamp(scroll.VerticalOffset + now - was, 0, scroll.ScrollableHeight), null, true);
+            return;
         }
-        return (null, 0, false);
     }
 
-    internal void RestoreAnchor((string? Id, double Top, bool AtTop) anchor)
+    // Where a part's top is in the view, or null when the page doesn't hold it.
+    private double? Top(FrameworkElement element)
     {
-        if (!IsLoaded) return;
-        var restored = false;
-        EventHandler<object>? layoutUpdated = null;
-        void Restore()
-        {
-            if (restored) return;
-            restored = true;
-            LayoutUpdated -= layoutUpdated;
-            if (anchor.AtTop)
-            {
-                scroll.ChangeView(null, 0, null, true);
-                return;
-            }
-            if (anchor.Id is not { } id || !childById.TryGetValue(id, out var element)) return;
-            try
-            {
-                var top = element.TransformToVisual(scroll).TransformPoint(new Point(0, 0)).Y;
-                scroll.ChangeView(null, Math.Clamp(scroll.VerticalOffset + top - anchor.Top, 0, scroll.ScrollableHeight), null, true);
-            }
-            catch (InvalidOperationException) { }
-        }
-        layoutUpdated = (_, _) => Restore();
-        LayoutUpdated += layoutUpdated;
+        for (var p = VisualTreeHelper.GetParent(element); p is not null; p = VisualTreeHelper.GetParent(p))
+            if (ReferenceEquals(p, children)) return element.TransformToVisual(scroll).TransformPoint(new Point(0, 0)).Y;
+        return null;
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroPageAutomationPeer(this);
@@ -210,7 +194,6 @@ public sealed partial class OuroPage : UserControl
     {
         if (!refreshable || IsBusy) return;
         localRefreshing = true;
-        SetAnnouncement();
         Refresh();
         try
         {
@@ -225,11 +208,14 @@ public sealed partial class OuroPage : UserControl
         }
     }
 
-    private void SetAnnouncement()
+    // Said once each time a refresh starts; gone when it ends, so nothing reads an empty line.
+    private void Announce(string words)
     {
-        announcement.Text = RefreshingLabel;
-        if (FrameworkElementAutomationPeer.FromElement(announcement) is { } peer)
-            peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        if (announcement.Text == words) return;
+        announcement.Text = words;
+        announcement.Visibility = words.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (words.Length > 0 && announcement.IsLoaded)
+            FrameworkElementAutomationPeer.CreatePeerForElement(announcement)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void Refresh()
@@ -241,45 +227,25 @@ public sealed partial class OuroPage : UserControl
             refreshCleared = null;
         }
 
+        // A contrast theme's colours win over the app's own.
+        OuroFillPaint? own = OuroUI.HighContrast ? null : OuroPaint.Fill(Fill);
         var theme = OuroUI.SurfacePaint(this);
-        var barFill = theme.Behind;
-        var words = theme.Text;
-        var line = theme.Line;
-        OuroFillPaint? fillPaint = null;
-        if (OuroUI.HighContrast)
-        {
-            barFill = OuroUI.System(UIElementType.Window);
-            words = OuroUI.System(UIElementType.WindowText);
-            line = words;
-        }
-        else if (Fill.Length > 0)
-        {
-            fillPaint = OuroPaint.Fill(Fill);
-            barFill = fillPaint.Value.Fill;
-            words = fillPaint.Value.Words;
-            line = 0;
-        }
-        layout.Background = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(UIElementType.Window) : OuroUI.Argb(OuroUI.Colors(this).Background));
+        uint barFill = own?.Fill ?? OuroUI.Surface(this), words = own?.Words ?? theme.Text;
+        layout.Background = OuroUI.Brush(OuroUI.Surface(this));
         bar.Background = OuroUI.Brush(barFill);
-        bar.BorderThickness = new Thickness(0, 0, 0, line == 0 ? 0 : 1);
-        bar.BorderBrush = OuroUI.Brush(line);
+        bar.BorderThickness = new Thickness(0, 0, 0, own is null ? 1 : 0);
+        bar.BorderBrush = OuroUI.Brush(theme.Line);
         title.Foreground = OuroUI.Brush(words);
-        title.FontSize = 20;
-        title.LineHeight = 26;
-        title.LineStackingStrategy = LineStackingStrategy.MaxHeight;
-        title.Margin = Refreshable ? new Thickness(48, 0, 48, 0) : new Thickness(0);
+        // The same room on both sides, so the title is in the middle of the bar and never under the button.
+        title.Margin = Refreshable ? new Thickness(OuroButton.MinTarget + 8, 0, OuroButton.MinTarget + 8, 0) : new Thickness(0);
         refresh.Label = RefreshLabel;
-        AutomationProperties.SetName(refresh, RefreshLabel);
         refresh.Visibility = Refreshable ? Visibility.Visible : Visibility.Collapsed;
-        refresh.PageFill = fillPaint;
+        refresh.OnFill = own;
         refresh.IsBusy = IsBusy;
-        foreach (var key in refreshKeys) key.IsEnabled = Refreshable;
-        refreshIcon.Foreground = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(UIElementType.ButtonText) : words);
+        refresh.FocusVisualPrimaryBrush = OuroUI.Brush(own?.Words ?? theme.Ring);
         refreshIcon.Opacity = IsBusy ? 0 : 1;
-        refresh.FocusVisualPrimaryBrush = OuroUI.Brush(OuroUI.HighContrast ? words : Fill.Length > 0 ? words : OuroUI.Argb(OuroUI.Colors(this).Ring));
-        refresh.FocusVisualSecondaryBrush = OuroUI.Brush(barFill);
-        var buttonWords = OuroUI.HighContrast ? OuroUI.System(UIElementType.ButtonText) : words;
-        var buttonBehind = OuroUI.HighContrast ? OuroUI.System(UIElementType.ButtonFace) : barFill;
+        foreach (var key in refreshKeys) key.IsEnabled = Refreshable;
+        var button = OuroUI.Paint(refresh, refresh.Tone, refresh.Variant);
         if (Refreshable)
         {
             if (ReferenceEquals(viewport.Content, scroll)) viewport.Content = null;
@@ -293,25 +259,22 @@ public sealed partial class OuroPage : UserControl
             if (!ReferenceEquals(viewport.Content, scroll)) viewport.Content = scroll;
         }
         AutomationProperties.SetName(this, Title);
-        AutomationProperties.SetName(scroll, Title);
-        var busy = IsBusy;
-        if (busy && announcement.Text != RefreshingLabel) SetAnnouncement();
-        else if (!busy) announcement.Text = "";
-        OuroUI.Report(this, busy ? RefreshingLabel : "", "page",
-            ("title", OuroPaint.Hex(words)), ("surface", OuroPaint.Hex(barFill)), ("description", OuroPaint.Hex(words)),
-            ("button", OuroPaint.Hex(buttonWords)), ("buttonBehind", OuroPaint.Hex(buttonBehind)), ("refreshable", Refreshable),
-            ("refreshing", busy), ("refreshLabel", RefreshLabel), ("refreshTarget", Math.Round(refresh.ActualHeight)),
-            ("pressScale", OuroUI.PressScale), ("trimmed", title.IsTextTrimmed), ("textHeight", Math.Round(title.ActualHeight)));
+        Announce(IsBusy ? RefreshingLabel : "");
+        OuroUI.Report(this, IsBusy ? RefreshingLabel : "", "page",
+            ("title", OuroPaint.Hex(words)), ("surface", OuroPaint.Hex(barFill)),
+            ("button", OuroPaint.Hex(own?.Words ?? button.Label)), ("buttonBehind", OuroPaint.Hex(own?.Fill ?? button.Behind(barFill))),
+            ("refreshable", Refreshable), ("refreshing", IsBusy), ("refreshLabel", RefreshLabel), ("refreshTarget", Math.Round(refresh.ActualHeight)),
+            ("trimmed", title.IsTextTrimmed), ("textHeight", Math.Round(title.ActualHeight)));
         DispatcherQueue.TryEnqueue(Overflow);
     }
 
     private void AddRefreshKey(VirtualKey key, VirtualKeyModifiers modifiers)
     {
         var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
-        accelerator.Invoked += (_, e) =>
+        accelerator.Invoked += async (_, e) =>
         {
             e.Handled = true;
-            _ = RequestRefreshAsync(OuroPressOrigin.Keyboard);
+            await RequestRefreshAsync(OuroPressOrigin.Keyboard);
         };
         KeyboardAccelerators.Add(accelerator);
         refreshKeys.Add(accelerator);
