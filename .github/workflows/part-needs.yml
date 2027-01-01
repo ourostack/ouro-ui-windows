@@ -13,5 +13,6 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
     with:
       kit: windows
