@@ -242,7 +242,7 @@ public sealed partial class OuroPage : UserControl
         refresh.Visibility = Refreshable ? Visibility.Visible : Visibility.Collapsed;
         refresh.OnFill = own;
         refresh.IsBusy = IsBusy;
-        refresh.FocusVisualPrimaryBrush = OuroUI.Brush(own?.Words ?? theme.Ring);
+        refresh.FocusVisualPrimaryBrush = OuroUI.Brush(own?.Words ?? theme.Focus);
         refreshIcon.Opacity = IsBusy ? 0 : 1;
         foreach (var key in refreshKeys) key.IsEnabled = Refreshable;
         var button = OuroUI.Paint(refresh, refresh.Tone, refresh.Variant);
