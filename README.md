@@ -340,13 +340,13 @@ Each report, as JSON, looks like this. `outcome` is `worked`, `failed` or `cance
 - **What somebody typed stays out.** An action's name has to be a constant, so a variable there stops the build (`CA1857`). A name is lower-case words joined by `-` or `_`, starting with a letter, up to 40 characters, with no three digits together. Anything else is reported as `other`.
 - **Your action stays as it was.** You get its own answer or its own error, and a plugged-in function that fails loses only its report. It runs on the thread the action ended on, so switch to the window's before you touch a control.
 
-It worked when your function finishes. It failed when that throws, or answers `false`, a refused `HttpResponseMessage` or an `OuroOutcome` that isn't done. When your answer says no another way, pass `worked`:
+It worked when your function finishes. It failed when that throws, or answers `false`, a refused `HttpResponseMessage` or an `OuroOutcome` that failed, was refused or didn't fit. When your answer says no another way, pass `worked`:
 
 ```csharp
 await OuroReports.ReportAction("recipe-save", () => SaveAsync(recipe), worked: answer => answer.Saved);
 ```
 
-A cancelled task is `cancelled`. A `TimeoutException`, or an `HttpClient` that ran out of time, is `failed`. A `CancellationTokenSource` with a time limit looks like somebody's stop, so if your function uses one, also pass the token that only the person cancels: `cancellation: stop.Token`.
+A cancelled task is `cancelled`, and so is an `OuroOutcome` that was cancelled or that the person declined. A `TimeoutException`, or an `HttpClient` that ran out of time, is `failed`. A `CancellationTokenSource` with a time limit looks like somebody's stop, so if your function uses one, also pass the token that only the person cancels: `cancellation: stop.Token`.
 
 An `OuroButton` with an `Action` runs it for you, so wrap the work in your handler's `case`. An agent's calls run there too and are counted with people's.
 

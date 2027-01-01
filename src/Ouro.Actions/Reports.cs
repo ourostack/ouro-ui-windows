@@ -72,8 +72,8 @@ public static partial class OuroReports
     /// <summary>Runs an action and reports it. You get your function's own result, or its own error.</summary>
     /// <remarks>
     /// <para>It worked when your function finishes. It failed when that throws, or answers <c>false</c>, a refused
-    /// <see cref="HttpResponseMessage"/> or an <see cref="OuroOutcome"/> that isn't done. When your answer says no another way, pass
-    /// <paramref name="worked"/>.</para>
+    /// <see cref="HttpResponseMessage"/> or an <see cref="OuroOutcome"/> that failed, was refused or didn't fit. One that was cancelled, or that
+    /// the person declined, is cancelled. When your answer says no another way, pass <paramref name="worked"/>.</para>
     /// <para>An <see cref="OperationCanceledException"/> is cancelled, and a <see cref="TimeoutException"/> or an
     /// <see cref="HttpClient"/>'s own timeout is failed. A token that cancels itself after a while looks like a person's stop, so when your
     /// function uses one, pass <paramref name="cancellation"/>: the token that only the person or the app cancels. Then nothing else is cancelled.</para>
@@ -89,23 +89,13 @@ public static partial class OuroReports
     public static Task<T> ReportAction<T>([ConstantExpected] string name, Func<Task<T>> run, Func<T, bool>? worked = null, OuroActionTry? saw = null, CancellationToken? cancellation = null)
     {
         var finish = StartActionReport(name, saw);
-        return Finishing(Started(run, finish, cancellation), finish, worked, cancellation);
-
-        static async Task<T> Finishing(Task<T> work, Action<OuroActionOutcome> finish, Func<T, bool>? worked, CancellationToken? cancellation)
+        var work = Started(run, finish, cancellation);
+        // The task you get takes its ending from the work's own, so it holds every error of a Task.WhenAll.
+        return Ended(work, error =>
         {
-            T answer;
-            try
-            {
-                answer = await work.ConfigureAwait(false);
-            }
-            catch (Exception e)
-            {
-                finish(Ending(e, cancellation));
-                throw;
-            }
-            finish(Reading(answer, worked));
-            return answer;
-        }
+            if (error is null) Answered(finish, work.Result, worked, cancellation);
+            else finish(Ending(error, cancellation));
+        }).ContinueWith(_ => work, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).Unwrap();
     }
 
     /// <inheritdoc cref="ReportAction{T}(string, Func{Task{T}}, Func{T, bool}?, OuroActionTry?, CancellationToken?)"/>
@@ -113,21 +103,9 @@ public static partial class OuroReports
     public static Task ReportAction([ConstantExpected] string name, Func<Task> run, OuroActionTry? saw = null, CancellationToken? cancellation = null)
     {
         var finish = StartActionReport(name, saw);
-        return Finishing(Started(run, finish, cancellation), finish, cancellation);
-
-        static async Task Finishing(Task work, Action<OuroActionOutcome> finish, CancellationToken? cancellation)
-        {
-            try
-            {
-                await work.ConfigureAwait(false);
-            }
-            catch (Exception e)
-            {
-                finish(Ending(e, cancellation));
-                throw;
-            }
-            finish(OuroActionOutcome.Worked);
-        }
+        var work = Started(run, finish, cancellation);
+        return Ended(work, error => finish(error is null ? OuroActionOutcome.Worked : Ending(error, cancellation)))
+            .ContinueWith(_ => work, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).Unwrap();
     }
 
     /// <summary>The same, for work that is done when your function returns.</summary>
@@ -140,10 +118,7 @@ public static partial class OuroReports
     {
         var finish = StartActionReport(name, saw);
         var answer = Started(run, finish, null);
-        if (StillOnItsWay(typeof(T)) || (answer is not null && StillOnItsWay(answer.GetType())))
-            Tell("ReportAction: the action's answer is still on its way, so nothing is reported. Fix: wait for it inside, as in ReportAction(\"recipe-save\", async () => await Save()).");
-        else
-            finish(Reading(answer, worked));
+        Answered(finish, answer, worked, null);
         return answer;
     }
 
@@ -189,18 +164,41 @@ public static partial class OuroReports
         }
     }
 
+    private static async Task Ended(Task work, Action<Exception?> ended)
+    {
+        Exception? error = null;
+        try
+        {
+            await work.ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            error = e;
+        }
+        ended(error);
+    }
+
+    private static void Answered<T>(Action<OuroActionOutcome> finish, T answer, Func<T, bool>? worked, CancellationToken? cancellation)
+    {
+        if (StillOnItsWay(typeof(T)) || (answer is not null && StillOnItsWay(answer.GetType())))
+            Tell("ReportAction: the action's answer is still on its way, so nothing is reported. Fix: wait for it inside, as in ReportAction(\"recipe-save\", async () => await Save()).");
+        else
+            finish(Reading(answer, worked, cancellation));
+    }
+
     private static OuroActionOutcome Ending(Exception error, CancellationToken? cancellation) =>
         // HttpClient says it ran out of time with a cancellation that holds a TimeoutException.
         error is OperationCanceledException and not { InnerException: TimeoutException } && cancellation is not { IsCancellationRequested: false }
             ? OuroActionOutcome.Cancelled
             : OuroActionOutcome.Failed;
 
-    private static OuroActionOutcome Reading<T>(T answer, Func<T, bool>? worked)
+    private static OuroActionOutcome Reading<T>(T answer, Func<T, bool>? worked, CancellationToken? cancellation)
     {
         var says = answer switch
         {
             false or HttpResponseMessage { IsSuccessStatusCode: false } => OuroActionOutcome.Failed,
-            OuroOutcome { State: OuroOutcomeState.Cancelled or OuroOutcomeState.Declined } => OuroActionOutcome.Cancelled,
+            OuroOutcome { State: OuroOutcomeState.Declined } => OuroActionOutcome.Cancelled,
+            OuroOutcome { State: OuroOutcomeState.Cancelled } when cancellation is not { IsCancellationRequested: false } => OuroActionOutcome.Cancelled,
             OuroOutcome { State: not OuroOutcomeState.Done } => OuroActionOutcome.Failed,
             _ => OuroActionOutcome.Worked,
         };

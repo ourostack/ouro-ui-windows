@@ -149,6 +149,21 @@ namespace Ouro.Tests
         }
 
         [Fact]
+        public async Task An_Ouro_Action_that_runs_out_of_time_failed_when_the_persons_own_token_is_named()
+        {
+            var reports = PlugIn();
+            var runtime = new OuroActionRuntime(OuroShop.Actions.OuroActions.Catalog, async (_, _, stop) => { await Task.Delay(Timeout.Infinite, stop); return []; });
+            var call = new OuroCall("add_shopping_list_item", new() { ["name"] = "oat milk", ["quantity"] = 1 }, OuroDoor.Person);
+            using var person = new CancellationTokenSource();
+            using var limit = new CancellationTokenSource(1);
+            var outcome = await OuroReports.ReportAction("add-item", () => runtime.InvokeAsync(call, limit.Token), cancellation: person.Token);
+            Assert.Equal(OuroOutcomeState.Cancelled, outcome.State);
+            person.Cancel();
+            await OuroReports.ReportAction("add-item", () => runtime.InvokeAsync(call, person.Token), cancellation: person.Token);
+            Assert.Equal([OuroActionOutcome.Failed, OuroActionOutcome.Cancelled], reports.Select(r => r.Outcome));
+        }
+
+        [Fact]
         public async Task The_app_can_say_whether_an_answer_worked()
         {
             var reports = PlugIn();
@@ -171,12 +186,24 @@ namespace Ouro.Tests
             Assert.Equal("saved", await OuroReports.ReportAction("recipe-save", async () => { await Task.Yield(); return "saved"; }));
             Assert.Same(error, Assert.Throws<InvalidOperationException>(() => OuroReports.ReportAction("recipe-save", Fail)));
             Assert.Same(error, await Assert.ThrowsAsync<InvalidOperationException>(() => OuroReports.ReportAction("recipe-save", FailLater)));
+
+            var both = OuroReports.ReportAction("recipe-save", () => Task.WhenAll(FailLater(), FailLater()));
+            await Record.ExceptionAsync(() => both);
+            Assert.Equal(2, both.Exception!.InnerExceptions.Count);
+            var bothAnswers = OuroReports.ReportAction("recipe-save", () => Task.WhenAll(Task.FromException<int>(error), Task.FromException<int>(error)));
+            await Record.ExceptionAsync(() => bothAnswers);
+            Assert.Equal(2, bothAnswers.Exception!.InnerExceptions.Count);
+
+            var stopped = new CancellationToken(true);
+            var cancelled = OuroReports.ReportAction("recipe-save", () => Task.FromCanceled(stopped));
+            Assert.Equal(stopped, (await Assert.ThrowsAsync<TaskCanceledException>(() => cancelled)).CancellationToken);
+            Assert.True(cancelled.IsCanceled);
         }
 
         private sealed class WindowsOperation : Windows.Foundation.IAsyncInfo;
 
         [Fact]
-        public void An_answer_still_on_its_way_never_counts_as_worked()
+        public async Task An_answer_still_on_its_way_never_counts_as_worked()
         {
             var reports = PlugIn();
             var later = new TaskCompletionSource();
@@ -184,6 +211,8 @@ namespace Ouro.Tests
             OuroReports.ReportAction("recipe-save", () => new WindowsOperation());
             OuroReports.ReportAction("recipe-save", () => (Windows.Foundation.IAsyncInfo?)null);
             _ = OuroReports.ReportAction("recipe-save", () => later.Task);
+            // A forgotten await: the answer is itself work that hasn't ended.
+            await OuroReports.ReportAction("recipe-save", () => Task.FromResult(later.Task));
             OuroReports.StartActionReport("recipe-save");
             Assert.Empty(reports);
         }
