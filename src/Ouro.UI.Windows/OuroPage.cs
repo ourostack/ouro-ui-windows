@@ -89,6 +89,8 @@ public sealed partial class OuroPage : UserControl
         layout.Children.Add(bar);
 
         children.Spacing = 16;
+        // A finger that lands between the rows or under the last one pulls too: without a background, it would touch nothing.
+        children.Background = scroll.Background = OuroUI.Brush(0);
         scroll.SizeChanged += (_, _) => Overflow();
         children.SizeChanged += (_, _) => Overflow();
         Loaded += (_, _) => DispatcherQueue.TryEnqueue(Overflow);
@@ -263,7 +265,7 @@ public sealed partial class OuroPage : UserControl
         OuroUI.Report(this, IsBusy ? RefreshingLabel : "", "page",
             ("title", OuroPaint.Hex(words)), ("surface", OuroPaint.Hex(barFill)),
             ("button", OuroPaint.Hex(own?.Words ?? button.Label)), ("buttonBehind", OuroPaint.Hex(own?.Fill ?? button.Behind(barFill))),
-            ("refreshable", Refreshable), ("refreshing", IsBusy), ("refreshLabel", RefreshLabel), ("refreshTarget", Math.Round(refresh.ActualHeight)),
+            ("refreshable", Refreshable), ("refreshing", IsBusy), ("refreshLabel", RefreshLabel), ("refreshTarget", Math.Round(refresh.ActualHeight)), ("pressScale", OuroUI.PressScale),
             ("trimmed", title.IsTextTrimmed), ("textHeight", Math.Round(title.ActualHeight)));
         DispatcherQueue.TryEnqueue(Overflow);
     }

@@ -164,13 +164,13 @@ $result.refreshF5 = (Times "photos pressed, by keyboard.") -eq 2
 # The pull uses the same refresh event, as does a button's UI Automation Invoke.
 Start-Screen
 $view = (Find "screen.photos.viewport").Current.BoundingRectangle
-[OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 80), [int]($view.Y + 230))
+[OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 80), [int]($view.Y + 480))
 Settle
 $result.refreshPull = (Times "photos pressed, by pointer.") -eq 1
 # A page whose content all fits still pulls.
 Start-Screen "screen-plain" "screen.row-3"
 $view = (Find "screen.photos").Current.BoundingRectangle
-[OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 140), [int]($view.Y + 290))
+[OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 240), [int]($view.Y + 640))
 Settle
 $result.refreshPullWhenAllFits = (Times "photos pressed, by pointer.") -eq 1
 Start-Screen
@@ -178,20 +178,21 @@ Start-Screen
 Settle
 $result.refreshInvoke = (Times "photos pressed, by assistive technology.") -eq 1
 
-# New content is inserted above the current row without changing where it sits in the viewport.
+# Photos added to the list above what a person is reading, out of sight, leave it where it was.
 Start-Screen
 $scroll = Find "screen.photos.viewport"
 $scrollPattern = $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
 $scrollPattern.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 55)
 Start-Sleep -Milliseconds 250
-$row = Find "screen.row-12"
+$row = Find "screen.row-20"
 $before = $row.Current.BoundingRectangle
 (Find "screen.photos.refresh").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 Settle
 $after = $row.Current.BoundingRectangle
 $newest = Find "screen.new-1"
+$result.anchorMoved = "$($before.Y) to $($after.Y)"
 $result.refreshAnchor = -not $before.IsEmpty -and -not $after.IsEmpty -and [Math]::Abs($after.Y - $before.Y) -le 2
-$result.refreshAddsAbove = $newest.Current.Name -eq "New photo added just now" -and $newest.Current.BoundingRectangle.Y -lt $after.Y
+$result.refreshAddsAbove = $newest.Current.Name -eq "New photo added just now" -and $newest.Current.IsOffscreen
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out

@@ -199,6 +199,8 @@ internal sealed class Shop : IDisposable
         {
             var id = up.Current.AutomationId;
             if (id.StartsWith("slot.", StringComparison.Ordinal)) slot ??= id["slot.".Length..];
+            // OuroScreen gives each part its node's id, and a page case's own content is the node "content".
+            else if (id == "screen.content") slot ??= "content";
             else if (id is "start" or "end" || id.StartsWith("case.", StringComparison.Ordinal) || id.StartsWith("extra.", StringComparison.Ordinal) || id.StartsWith("open.", StringComparison.Ordinal)) at = id;
         }
         return new(Id(e), e.Current.AutomationId, Role(e), e.Current.Name, at, slot);

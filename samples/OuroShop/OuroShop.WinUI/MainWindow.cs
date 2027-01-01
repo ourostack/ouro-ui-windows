@@ -755,7 +755,7 @@ public sealed class MainWindow : Window
             Node("status", "Text", new JsonObject { ["text"] = said }),
             Node("agent-refused", "Text", new JsonObject { ["text"] = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}" }),
             Node("refresh-count", "Text", new JsonObject { ["text"] = $"{refreshes} refreshes" }),
-            Rows(18),
+            Rows(40),
         ]);
         var screen = new OuroScreen();
         AutomationProperties.SetAutomationId(screen, "gallery.screen");
