@@ -43,7 +43,6 @@ foreach ($way in $apps.Keys) {
   try {
     $button = Wait-OuroElement HelloOuro "action.add_shopping_list_item"
     $window = Get-OuroWindow HelloOuro
-    $said = @()
     [OuroHeard]::Times = 0
     [OuroHeard]::Listen($window)
     $inputPattern = (Find-ByAutomationId $window "input.name").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
@@ -57,7 +56,6 @@ foreach ($way in $apps.Keys) {
       # Empty, the line is not in the tree yet.
       $status = Find-ByAutomationId $window "Result"
       $actual = if ($status) { $status.Current.Name } else { "" }
-      $said += $actual
       $expected = if ($checks.Count -lt 2) { "Give the item a name, such as oat milk." } else { "Added $typed. $($checks.Count - 1) on your list." }
       $checks += [ordered]@{ typed = $typed; expected = $expected; actual = $actual; passed = $actual -eq $expected }
     }
