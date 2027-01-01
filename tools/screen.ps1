@@ -188,12 +188,24 @@ $scrollPattern = $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPatt
 $scrollPattern.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 55)
 Start-Sleep -Milliseconds 250
 $row = Find "screen.row-20"
+# Where each part is, and how tall: says which one moved the row when the check fails.
+function Places {
+  (@("count", "send", "status", "agent-refused", "refresh-count", "new-1", "row-1", "row-20") | ForEach-Object {
+    $part = Find "screen.$_"
+    if ($part) { $at = $part.Current.BoundingRectangle; "$_ $($at.Y)+$($at.Height)" }
+  }) -join ", "
+}
+$places = @(Places)
 $before = $row.Current.BoundingRectangle
 (Find "screen.photos.refresh").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+Start-Sleep -Milliseconds 300
+$places += Places
 Settle
 $after = $row.Current.BoundingRectangle
+$places += Places
 $newest = Find "screen.new-1"
 $result.anchorMoved = "$($before.Y) to $($after.Y)"
+$result.anchorPlaces = $places
 $result.refreshAnchor = -not $before.IsEmpty -and -not $after.IsEmpty -and [Math]::Abs($after.Y - $before.Y) -le 2
 $result.refreshAddsAbove = $newest.Current.Name -eq "New photo added just now" -and $newest.Current.IsOffscreen
 

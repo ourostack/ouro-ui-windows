@@ -255,7 +255,7 @@ public sealed partial class OuroPage : UserControl
         {
             if (ReferenceEquals(viewport.Child, scroll)) viewport.Child = null;
             if (!ReferenceEquals(pull.Content, scroll)) pull.Content = scroll;
-            viewport.Child = pull;
+            if (!ReferenceEquals(viewport.Child, pull)) viewport.Child = pull;
         }
         else
         {
