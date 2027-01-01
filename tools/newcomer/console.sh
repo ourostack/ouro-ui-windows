@@ -42,7 +42,10 @@ dotnet build -t:OuroActions
 for f in OuroActions.g.cs app-actions.json mcpb.manifest.json doors.json; do test -s "Generated/$f"; done
 dotnet build
 dotnet run --no-build | tee "$work/ran"
-printf 'Done: oat milk\nFailed: Give the item a name, such as oat milk.\n' | diff - "$work/ran"
+printf 'Done: oat milk\nFailed: Give the item a name, such as oat milk.\nadd-item: Failed\n' | diff - "$work/ran"
+printf 'Ouro.Actions.OuroReports.ReportAction(args[0], () => { });\n' >>Program.cs
+fails "a report named by what somebody typed" "error CA1857" dotnet build
+cp "$repo/tools/newcomer/console/Program.cs" .
 node ouro/ouro-actions-windows.mts check my.actions.mts Generated
 node ouro/ouro-a2ui-catalog.mts catalog my.actions.mts catalog.json
 test -s catalog.json
