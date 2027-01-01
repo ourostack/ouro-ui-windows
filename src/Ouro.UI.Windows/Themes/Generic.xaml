@@ -140,42 +140,32 @@
                         CornerRadius="{TemplateBinding CornerRadius}"
                         Padding="{TemplateBinding Padding}"
                         MinHeight="{TemplateBinding MinHeight}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Border x:Name="MediaTile" Margin="0,0,16,0" CornerRadius="8" VerticalAlignment="Center">
-                            <ContentPresenter
-                                x:Name="MediaPresenter"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Content="{TemplateBinding Media}" />
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                            <TextBlock
-                                x:Name="TitleText"
-                                HorizontalAlignment="Left"
-                                Text="{TemplateBinding Title}"
-                                FontWeight="SemiBold"
-                                TextWrapping="Wrap"
-                            TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                x:Name="DescriptionText"
-                                HorizontalAlignment="Left"
-                                Text="{TemplateBinding Description}"
-                                TextWrapping="Wrap"
-                            TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                        <ContentPresenter
-                            x:Name="ActionsPresenter"
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            Content="{TemplateBinding Actions}" />
+                        <local:OuroItemPanel x:Name="Parts" VerticalAlignment="Center">
+                            <Border x:Name="MediaTile" CornerRadius="8">
+                                <ContentPresenter
+                                    x:Name="MediaPresenter"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Content="{TemplateBinding Media}" />
+                            </Border>
+                            <StackPanel Spacing="2">
+                                <TextBlock
+                                    x:Name="TitleText"
+                                    HorizontalAlignment="Left"
+                                    Text="{TemplateBinding Title}"
+                                    FontWeight="SemiBold"
+                                    TextWrapping="Wrap"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    x:Name="DescriptionText"
+                                    HorizontalAlignment="Left"
+                                    Text="{TemplateBinding Description}"
+                                    TextWrapping="Wrap"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <ContentPresenter x:Name="ContentPresenter" Content="{TemplateBinding Content}" />
+                            <ContentPresenter x:Name="ActionsPresenter" HorizontalAlignment="Left" Content="{TemplateBinding Actions}" />
+                        </local:OuroItemPanel>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -244,10 +234,11 @@
     <Style x:Key="OuroTextFieldAdornment" TargetType="Button">
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid Background="Transparent">
+                    <Grid Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" />
                     </Grid>
                 </ControlTemplate>
@@ -323,6 +314,7 @@
                             <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                         </StackPanel>
+                        <Border x:Name="Pointed" Grid.ColumnSpan="2" BorderThickness="2" CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -383,6 +375,7 @@
                             <TextBlock x:Name="LabelText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                         </StackPanel>
+                        <Border x:Name="Pointed" Grid.ColumnSpan="2" BorderThickness="2" CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -527,7 +520,7 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="8,0,8,0">
+                            Padding="{TemplateBinding Padding}">
                             <ContentPresenter
                                 Content="{TemplateBinding Content}"
                                 HorizontalAlignment="Center"
@@ -579,6 +572,7 @@
                                 <local:OuroButton x:Name="SendButton" Grid.Column="1" Margin="4" VerticalAlignment="Bottom" />
                             </Grid>
                         </Border>
+                        <Border x:Name="Ring" Margin="-4" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                         <TextBlock x:Name="ReasonText" Grid.Row="1" TextWrapping="Wrap" IsTextScaleFactorEnabled="True" HighContrastAdjustment="None" />
                     </Grid>
                 </ControlTemplate>
@@ -645,6 +639,7 @@
                     <Grid x:Name="Root" Background="{TemplateBinding Background}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <Rectangle x:Name="Bar" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                        <Border x:Name="Pointed" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -669,6 +664,7 @@
                 <ControlTemplate TargetType="local:OuroListButton">
                     <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <Border x:Name="Pointed" BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -695,6 +691,7 @@
                 <ControlTemplate TargetType="local:OuroTableHeaderButton">
                     <Grid x:Name="Root" Background="{TemplateBinding Background}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center" />
+                        <Border x:Name="Pointed" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -709,6 +706,7 @@
                 <ControlTemplate TargetType="local:OuroTableLinkRow">
                     <Grid x:Name="Root" Background="{TemplateBinding Background}">
                         <ContentPresenter Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center" />
+                        <Border x:Name="Pointed" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

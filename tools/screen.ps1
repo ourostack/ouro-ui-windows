@@ -1,7 +1,7 @@
 # Presses the app's own screen on the gallery's screen page (OuroScreen drawing Screen.Buttons) by touch, by key and through UI Automation, and checks
 # that each press reaches the app once, with how it arrived; that a second tap on Send, landing before the app disabled it, is refused; that a tap on
-# "Delete 3 photos", landing before it said 5, is refused and a tap on the 5 counts; that the pressed button keeps focus when a new tree arrives; and
-# that an agent's card holding a Screen.Button is refused. The page's app takes a second to answer each press.
+# "Delete 3 photos", landing before it said 5, is refused and a tap on the 5 counts; that the pressed button keeps focus when a new tree arrives; that
+# a row and the buttons in it each send their own press, once; and that an agent's card holding a Screen.Button is refused. The page's app takes a second to answer each press.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
@@ -119,6 +119,23 @@ $result.deleteSaysFive = (Find "screen.delete").Current.Name -eq "Delete 5 photo
 Tap (Spot "screen.delete")
 Settle
 $result.deleteOnFiveCounts = (Times "delete pressed, by pointer.") -eq 1
+
+# A row that opens: a tap on its words presses the row, and a tap on a button in its content or its actions presses that button only.
+Start-Screen
+$result.rowIsAButton = (Find "screen.maya").Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and (Find "screen.maya").Current.Name -eq "Maya"
+$result.stillRowIsNot = (Find "screen.leo").Current.ControlType -eq [System.Windows.Automation.ControlType]::Group -and (Find "screen.leo").Current.Name -eq "Leo"
+foreach ($id in "words", "like", "react") {
+  Tap (Spot "screen.$id")
+  Settle
+}
+(Find "screen.maya").SetFocus()
+Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+Settle
+(Find "screen.maya").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+Settle
+$result.row = Said
+$result.rowEventsOnceEach = (Said) -eq "maya pressed, by pointer. like pressed, by pointer. react pressed, by pointer. maya pressed, by keyboard. maya pressed, by assistive technology."
 
 # An agent's card can't hold a Screen.Button, though this app draws one on its own screen.
 $result.agentCardRefused = (Find "gallery.screen.agent-refused").Current.Name -like "*Screen.Button is a screen part*"

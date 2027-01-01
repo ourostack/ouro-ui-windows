@@ -332,6 +332,11 @@ jobs:
         run: |
           & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Point at, press and type in the controls on a filled row, with a real mouse
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          & tools/filled.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\filled.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -346,6 +351,8 @@ jobs:
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page nav $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.sidebar.collapsed-rail -Out "$env:EV\uia-nav-$s.json" @n
             $l = @{}; if ($Shots) { $l.Screenshot = "$env:EV\lists-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page lists $extra" -ProcessName OuroShop.WinUI -ReadyId card.lists -Out "$env:EV\uia-lists-$s.json" @l
+            $w = @{}; if ($Shots) { $w.Screenshot = "$env:EV\fills-$s.png" }
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page fills $extra" -ProcessName OuroShop.WinUI -ReadyId card.fills -Out "$env:EV\uia-fills-$s.json" @w
             $o = @{}; if ($Shots) { $o.Screenshot = "$env:EV\overlays-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page overlays $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.sheet.filters -Out "$env:EV\uia-overlays-$s.json" @o
             $k = @{}; if ($Shots) { $k.Screenshot = "$env:EV\confirms-$s.png" }

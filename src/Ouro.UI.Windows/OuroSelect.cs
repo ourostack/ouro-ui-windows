@@ -110,6 +110,8 @@ public sealed partial class OuroSelect : Control
                 e.Handled = true;
             };
             box.GotFocus += (_, _) => Refresh();
+            box.PointerEntered += (_, _) => { pointed = true; Refresh(); };
+            box.PointerExited += (_, _) => { pointed = false; Refresh(); };
             box.LostFocus += (_, _) => Refresh();
             box.DropDownOpened += (_, _) =>
             {
@@ -142,14 +144,19 @@ public sealed partial class OuroSelect : Control
         Refresh();
     }
 
+    private bool pointed;
+
     private void Refresh()
     {
         if (box is null) return;
         var p = OuroUI.SurfacePaint(this);
         var focused = box.FocusState != FocusState.Unfocused;
+        var row = OuroUI.FillContext(this);
+        // Disabled, it hears no pointer leave.
+        if (!IsEnabled) pointed = false;
         var hasError = !string.IsNullOrEmpty(Error);
         var edge = focused ? p.Focus : hasError ? p.Error : p.Edge;
-        var thickness = focused ? 2 : 1;
+        var thickness = focused || (pointed && row is not null) ? 2 : 1;
 
         if (label is not null)
         {
@@ -180,11 +187,12 @@ public sealed partial class OuroSelect : Control
         box.Padding = new Thickness(PaddingX - thickness, 0, PaddingX - thickness, 0);
         box.HorizontalAlignment = HorizontalAlignment.Stretch;
         box.IsEnabled = IsEnabled;
+        OuroUI.FillFocus(box, row);
         // Pressed takes the accent fill and never scales; the state brushes are the kit's, so a contrast theme keeps its own.
         foreach (var state in new[] { "PointerOver", "Pressed", "Focused" })
         {
-            box.Resources[$"ComboBoxBackground{state}"] = OuroUI.Brush(state == "Pressed" ? p.Checked : p.Field);
-            box.Resources[$"ComboBoxForeground{state}"] = OuroUI.Brush(state == "Pressed" ? p.Tick : p.Text);
+            box.Resources[$"ComboBoxBackground{state}"] = OuroUI.Brush(state == "Pressed" && row is null ? p.Checked : p.Field);
+            box.Resources[$"ComboBoxForeground{state}"] = OuroUI.Brush(state == "Pressed" && row is null ? p.Tick : p.Text);
             box.Resources[$"ComboBoxBorderBrush{state}"] = OuroUI.Brush(edge);
         }
         Opacity = IsEnabled ? 1 : 0.5;

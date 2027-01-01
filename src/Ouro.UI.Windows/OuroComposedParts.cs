@@ -26,6 +26,9 @@ internal sealed partial class OuroWrapPanel : Panel
     /// <summary>Whether children that stretch share a row's spare width.</summary>
     public bool Grows { get; set; } = true;
 
+    /// <summary>Whether children of different heights line up at their middles, not their tops.</summary>
+    public bool Centred { get; set; }
+
     protected override Size MeasureOverride(Size available)
     {
         places.Clear();
@@ -54,6 +57,7 @@ internal sealed partial class OuroWrapPanel : Panel
             var stretchy = !Grows ? 0 : r.Count(c => c.Child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch });
             var grow = width == double.MaxValue || stretchy == 0 ? 0 : (width - natural) / stretchy;
             double x = 0, tallest = 0;
+            var first = places.Count;
             foreach (var (child, w) in r)
             {
                 var final = w + (child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch } ? Math.Max(0, grow) : 0);
@@ -61,6 +65,11 @@ internal sealed partial class OuroWrapPanel : Panel
                 places.Add((child, new Rect(x, y, final, child.DesiredSize.Height)));
                 tallest = Math.Max(tallest, child.DesiredSize.Height);
                 x += final + Spacing;
+            }
+            for (var i = first; Centred && i < places.Count; i++)
+            {
+                var (child, place) = places[i];
+                places[i] = (child, new Rect(place.X, y + (tallest - place.Height) / 2, place.Width, place.Height));
             }
             widest = Math.Max(widest, x - Spacing);
             y += tallest + Spacing;
@@ -81,6 +90,7 @@ internal sealed partial class OuroComposedImage : Grid
 {
     private readonly Border frame = new();
     private readonly double aspect;
+    private bool square;
 
     public OuroComposedImage(string url, string description, double aspect)
     {
@@ -94,15 +104,29 @@ internal sealed partial class OuroComposedImage : Grid
         Children.Add(frame);
         SizeChanged += (_, e) =>
         {
-            if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) Height = e.NewSize.Width / this.aspect;
+            if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) Height = e.NewSize.Width / Aspect;
         };
     }
 
     public string Description { get; }
 
+    /// <summary>Whether it fills an Item's square media, whatever its own aspect.</summary>
+    public bool Square
+    {
+        get => square;
+        set
+        {
+            if (square == value) return;
+            square = value;
+            if (ActualWidth > 0) Height = ActualWidth / Aspect;
+        }
+    }
+
+    private double Aspect => square ? 1 : aspect;
+
     public void Paint()
     {
-        frame.Background = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(UIElementType.Window) : OuroUI.Argb(OuroUI.Colors(this).Muted));
+        frame.Background = OuroUI.Brush(OuroUI.HighContrast ? OuroUI.System(UIElementType.Window) : OuroUI.FillContext(this) is null ? OuroUI.Argb(OuroUI.Colors(this).Muted) : 0);
         frame.CornerRadius = new CornerRadius(OuroUI.Theme.Radius / 2);
     }
 
@@ -257,6 +281,7 @@ internal sealed partial class OuroComposedSelect : StackPanel
 
     private readonly TextBlock label, hint;
     private readonly Dictionary<string, SolidColorBrush> brushes = [];
+    private bool pointed;
 
     public OuroComposedSelect(string label, string hint, IReadOnlyList<string> options, string chosen)
     {
@@ -280,6 +305,9 @@ internal sealed partial class OuroComposedSelect : StackPanel
         {
             if (Box.SelectedItem is string option) Chosen?.Invoke(this, option);
         };
+        Box.PointerEntered += (_, _) => { pointed = true; Paint(); };
+        Box.PointerExited += (_, _) => { pointed = false; Paint(); };
+        Box.IsEnabledChanged += (_, _) => { pointed = false; Paint(); };
         Children.Add(this.label);
         Children.Add(Box);
         Children.Add(this.hint);
@@ -296,7 +324,18 @@ internal sealed partial class OuroComposedSelect : StackPanel
         var p = OuroUI.SurfacePaint(this);
         label.Foreground = OuroUI.Brush(p.Text);
         hint.Foreground = OuroUI.Brush(p.Muted);
-        foreach (var (key, colour) in Brushes) brushes[key].Color = ((SolidColorBrush)OuroUI.Brush(colour(p))).Color;
+        var row = OuroUI.FillContext(this);
+        // The list opens over the page, so it is the theme's; the box in a filled row changes no colour under a pointer or a press, and its edge thickens.
+        var page = row is null ? p : OuroUI.PagePaint(this);
+        foreach (var (key, colour) in Brushes)
+        {
+            var list = key.StartsWith("ComboBoxItem", StringComparison.Ordinal) || key is "ComboBoxDropDownBackground" or "ComboBoxDropDownBorderBrush" or "ComboBoxDropDownForeground";
+            var argb = row is not null && key is ("ComboBoxBackgroundPointerOver" or "ComboBoxBackgroundPressed") ? p.Field : colour(list ? page : p);
+            brushes[key].Color = ((SolidColorBrush)OuroUI.Brush(argb)).Color;
+        }
+        OuroUI.FillFocus(Box, row);
+        if (row is null) Box.ClearValue(Control.BorderThicknessProperty);
+        else Box.BorderThickness = new Thickness(pointed ? 2 : 1);
         Box.CornerRadius = new CornerRadius(OuroUI.Theme.Radius / 2);
     }
 }

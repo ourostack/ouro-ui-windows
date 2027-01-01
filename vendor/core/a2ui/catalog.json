@@ -9,14 +9,14 @@
   "metadata": {
     "extensions": {
       "bot_ouroboros_hx": {
-        "generator": "ouro-a2ui 1.18.8"
+        "generator": "ouro-a2ui 1.18.14"
       }
     }
   },
   "components": {
     "Card": {
       "type": "object",
-      "description": "A raised surface that groups one thing's content; its children stack vertically.",
+      "description": "A raised surface that groups one thing's content; its children stack vertically, as in a vertical Stack.",
       "properties": {
         "component": {
           "const": "Card"
@@ -33,7 +33,7 @@
     },
     "Stack": {
       "type": "object",
-      "description": "Lays children out in a column or a row with HX spacing.",
+      "description": "Lays children out in a column or a row with HX spacing. In a column, children keep their own width from the leading edge, and cards, images, alerts, fields and separators fill it. In a row, children keep their own size, centred on their line.",
       "properties": {
         "component": {
           "const": "Stack"

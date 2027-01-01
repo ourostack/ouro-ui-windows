@@ -89,4 +89,70 @@ public class PaintTests
         Assert.Equal(21.0, OuroPaint.Contrast(0xFF000000, 0xFFFFFFFF), 2);
         Assert.Equal("#FF0066CC", OuroPaint.Hex(p.Fill));
     }
+
+    [Fact]
+    public void App_chosen_fills_match_core_cases_and_keep_words_readable_on_every_shade()
+    {
+        static uint Color(string value) => Convert.ToUInt32("FF" + value[1..], 16);
+        var cases = new (string Fill, bool MoreContrast, string ExpectedFill, string Words, string Hover, string Pressed)[]
+        {
+            ("#4eac63", false, "#4eac63", "#000000", "#489e5b", "#429053"),
+            ("#51554d", false, "#51554d", "#ffffff", "#5f635b", "#6d7069"),
+            ("#61AFAE", false, "#61afae", "#000000", "#59a1a0", "#519392"),
+            ("#ffffff", false, "#ffffff", "#000000", "#ebebeb", "#d6d6d6"),
+            ("#000000", false, "#000000", "#ffffff", "#141414", "#292929"),
+            ("#767676", false, "#767676", "#000000", "#818181", "#8c8c8c"),
+            ("#757575", false, "#757575", "#ffffff", "#6c6c6c", "#626262"),
+            ("#6b8166", true, "#899a85", "#000000", "#92a28f", "#9caa99"),
+            ("#0066cc", true, "#0057ad", "#ffffff", "#00509f", "#004991"),
+            ("#61afae", true, "#61afae", "#000000", "#6eb5b4", "#7abcbb"),
+            ("#529c01", false, "#529c01", "#000000", "#60a415", "#6eac2a"),
+            ("#0c4604", true, "#0c4604", "#ffffff", "#1f5518", "#33642c"),
+        };
+        foreach (var c in cases)
+        {
+            var actual = OuroPaint.FillColors(c.Fill, c.MoreContrast);
+            Assert.Equal(Color(c.ExpectedFill), actual.Fill);
+            Assert.Equal(Color(c.Words), actual.Words);
+            Assert.Equal(Color(c.Hover), actual.Hover);
+            Assert.Equal(Color(c.Pressed), actual.Pressed);
+            var least = c.MoreContrast ? 7 : OuroPaint.MinContrast;
+            Assert.All(new[] { actual.Fill, actual.Hover, actual.Pressed }, shade => Assert.True(OuroPaint.Contrast(actual.Words, shade) >= least));
+        }
+    }
+
+    [Fact]
+    public void App_chosen_fill_accepts_only_six_hex_digits()
+    {
+        Assert.True(OuroPaint.IsFillColor("#4eac63"));
+        Assert.True(OuroPaint.IsFillColor("#61AFAE"));
+        Assert.False(OuroPaint.IsFillColor("green"));
+        Assert.False(OuroPaint.IsFillColor("#4ea"));
+        Assert.False(OuroPaint.IsFillColor("#4eac6380"));
+        Assert.False(OuroPaint.IsFillColor("#4eac6 "));
+        Assert.Throws<ArgumentException>(() => OuroPaint.FillColors("green"));
+    }
+
+    [Fact]
+    public void Controls_on_a_filled_row_use_its_two_colours_and_nested_surfaces_swap_them()
+    {
+        var colors = OuroPaint.FillColors("#4eac63");
+        var solid = OuroPaint.InFill(colors, OuroVariant.Solid);
+        Assert.Equal(0xFF000000u, solid.Fill);
+        Assert.Equal(0xFF4EAC63u, solid.Label);
+        Assert.Equal(solid.Fill, solid.Edge);
+        var outline = OuroPaint.InFill(colors, OuroVariant.Outline);
+        Assert.Equal(0u, outline.Fill);
+        Assert.Equal(0xFF000000u, outline.Label);
+        Assert.Equal(0xFF000000u, outline.Edge);
+        var nested = OuroPaint.InFill(colors, OuroVariant.Solid, reversed: true);
+        Assert.Equal(0xFF4EAC63u, nested.Fill);
+        Assert.Equal(0xFF000000u, nested.Label);
+        Assert.Equal(nested.Fill, nested.Edge);
+        var surface = OuroPaint.SurfaceInFill(colors);
+        Assert.Equal(0xFF4EAC63u, surface.Behind);
+        Assert.Equal(0xFF000000u, surface.Text);
+        Assert.Equal(0xFF000000u, surface.Line);
+        Assert.Equal((0xFF000000u, 0xFF4EAC63u), OuroPaint.FillFocus(colors));
+    }
 }

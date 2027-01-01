@@ -174,19 +174,28 @@ public sealed partial class OuroButton : Button
 
     private void Refresh()
     {
+        var row = OuroUI.FillContext(this);
+        var inFill = row is not null;
         paint = OuroUI.Paint(this, Tone, Variant);
-        var fill = IsBusy ? paint.Fill : IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
+        var fill = inFill ? paint.Fill : IsBusy ? paint.Fill : IsPressed ? paint.Pressed : IsPointerOver ? paint.Hover : paint.Fill;
         Background = OuroUI.Brush(fill);
         Foreground = OuroUI.Brush(paint.Label);
         label.Foreground = Foreground;
-        BorderBrush = OuroUI.Brush(paint.Edge);
-        BorderThickness = new Thickness(paint.Edge == 0 ? 0 : 1);
-        Padding = Size switch
+        // In an app-filled row the pointer shows as an edge in the words' colour, and the padding gives up its room so the button keeps its size.
+        var pointed = inFill && IsPointerOver && IsEnabled && !IsBusy;
+        var edge = pointed ? paint.Label : paint.Edge;
+        var rest = paint.Edge == 0 ? 0 : 1;
+        var thickness = pointed ? 2 : rest;
+        BorderBrush = OuroUI.Brush(edge);
+        BorderThickness = new Thickness(thickness);
+        OuroUI.FillFocus(this, row);
+        var (x, y) = Size switch
         {
-            OuroSize.Small => new Thickness(12, 6, 12, 6),
-            OuroSize.Large => new Thickness(24, 14, 24, 14),
-            _ => new Thickness(16, 10, 16, 10),
+            OuroSize.Small => (12, 6),
+            OuroSize.Large => (24, 14),
+            _ => (16, 10),
         };
+        Padding = new Thickness(x + rest - thickness, y + rest - thickness, x + rest - thickness, y + rest - thickness);
         MinWidth = MinHeight = MinTarget;
         Opacity = IsEnabled || IsBusy ? 1 : 0.5;
         label.Opacity = IsBusy ? 0 : 1;
@@ -197,7 +206,7 @@ public sealed partial class OuroButton : Button
             spinner.Foreground = Foreground;
         }
         OuroUI.Report(this, IsBusy ? "Busy" : "", "button",
-            ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)), ("edge", OuroPaint.Hex(paint.Edge)), ("behind", OuroPaint.Hex(paint.Behind(OuroUI.Surface(this)))),
+            ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)), ("edge", OuroPaint.Hex(edge)), ("behind", OuroPaint.Hex(paint.Behind(OuroUI.Surface(this)))),
             ("pressScale", OuroUI.PressScale), ("trimmed", label.IsTextTrimmed), ("textHeight", Math.Round(label.ActualHeight)));
     }
 }

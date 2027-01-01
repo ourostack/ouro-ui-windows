@@ -165,6 +165,8 @@ public sealed partial class OuroTextField : Control
                 Box?.Focus(FocusState.Programmatic);
             };
         }
+        foreach (var button in new[] { clear, reveal }.OfType<Button>())
+            button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase.IsPointerOverProperty, (_, _) => Refresh());
         if (reveal is not null)
         {
             reveal.Click += (_, _) =>
@@ -179,6 +181,8 @@ public sealed partial class OuroTextField : Control
     private void Watch(Control box)
     {
         box.GotFocus += (_, _) => Refresh();
+        box.PointerEntered += (_, _) => { pointed = true; Refresh(); };
+        box.PointerExited += (_, _) => { pointed = false; Refresh(); };
         box.LostFocus += (_, _) => Refresh();
         box.KeyDown += (_, e) =>
         {
@@ -202,16 +206,21 @@ public sealed partial class OuroTextField : Control
         Refresh();
     }
 
+    private bool pointed;
+
     private void Refresh()
     {
         if (Box is not { } box) return;
         var p = OuroUI.SurfacePaint(this);
         var focused = box.FocusState != FocusState.Unfocused;
+        var row = OuroUI.FillContext(this);
+        // Disabled, it hears no pointer leave.
+        if (!IsEnabled) pointed = false;
         var hasError = !string.IsNullOrEmpty(Error);
         var outline = Variant == OuroFrame.Outline;
         var edge = focused ? p.Focus : hasError ? p.Error : p.Edge;
         var fill = outline ? p.Field : 0u;
-        var thickness = focused ? 2 : outline || hasError ? 1 : 0;
+        var thickness = focused || (pointed && row is not null) ? 2 : outline || hasError ? 1 : 0;
 
         if (label is not null)
         {
@@ -246,6 +255,9 @@ public sealed partial class OuroTextField : Control
             c.Padding = new Thickness(PaddingX - thickness, IsMultiline ? 10 - thickness : 0, PaddingX - thickness + endRoom, IsMultiline ? 10 - thickness : 0);
             c.VerticalContentAlignment = IsMultiline ? VerticalAlignment.Stretch : VerticalAlignment.Center;
             c.IsEnabled = IsEnabled;
+            // In an app-filled row the edge is always the words' colour, so the keyboard's place has a ring too.
+            c.UseSystemFocusVisuals = row is not null;
+            OuroUI.FillFocus(c, row);
             if (c is TextBox t)
             {
                 t.CornerRadius = new CornerRadius(OuroUI.Theme.Radius / 2);
@@ -262,6 +274,12 @@ public sealed partial class OuroTextField : Control
         }
         Adorn(clear, showClear, height, "Clear", p.Muted);
         Adorn(reveal, showReveal && IsEnabled, height, "Show password", p.Muted);
+        foreach (var button in new[] { clear, reveal }.OfType<Button>())
+        {
+            OuroUI.FillFocus(button, row);
+            button.BorderBrush = OuroUI.Brush(p.Text);
+            button.BorderThickness = new Thickness(row is not null && button.IsPointerOver ? 2 : 0);
+        }
         if (revealGlyph is not null) revealGlyph.Glyph = revealed ? "\uED1A" : "\uE7B3";
         Opacity = IsEnabled ? 1 : 0.5;
 

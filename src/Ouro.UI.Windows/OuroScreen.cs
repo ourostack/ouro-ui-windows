@@ -93,6 +93,10 @@ public sealed partial class OuroScreen : UserControl
         // What decides whether a kept node's control can stay: a part that only shows things is drawn again when it changes.
         public string Shape { get; init; } = "";
         public Panel? Holds { get; init; }
+        // A row's places besides its content, and what its press sends.
+        public Grid? Media { get; init; }
+        public OuroWrapPanel? Actions { get; init; }
+        public RoutedEventHandler? Press { get; init; }
         public OuroScreenPartContext? Context { get; init; }
         public Action? Paint { get; init; }
     }
@@ -240,6 +244,11 @@ public sealed partial class OuroScreen : UserControl
                 button.IsEnabled = !Flag(props, "disabled");
                 button.IsBusy = Flag(props, "busy");
                 break;
+            case "Screen.Item":
+                d = old ?? Item(id);
+                drawn[id] = d;
+                Fill(d, props, children, was);
+                break;
             default:
                 if (component.StartsWith("App.", StringComparison.Ordinal))
                 {
@@ -267,11 +276,17 @@ public sealed partial class OuroScreen : UserControl
                 drawn[id] = d;
                 break;
         }
+        // The row whose media it is squares it after this.
+        if (d.Element is OuroComposedImage picture) picture.Square = false;
+        // And the row whose actions hold it gives it a width after this.
+        if (d.Element is OuroComposedImage or OuroSeparator) d.Element.Width = double.NaN;
         // What UI Automation reads.
         AutomationProperties.SetAutomationId(d.Element, "screen." + id);
         var label = props["@label"] is JsonValue l ? OuroComposed.AsText(l) : null;
         if (component == "Screen.Button") AutomationProperties.SetName(d.Element, label ?? Text(props, "label"));
         else if (label is not null) AutomationProperties.SetName(d.Element, label);
+        // With no name of its own, a row is named by its title.
+        else if (component == "Screen.Item") d.Element.ClearValue(AutomationProperties.NameProperty);
         return d.Element;
     }
 
@@ -287,6 +302,60 @@ public sealed partial class OuroScreen : UserControl
         var button = new OuroButton();
         button.Click += (_, _) => Act(new OuroScreenEvent(id, "press", null, button.PressOrigin));
         return new Drawn("Screen.Button", button);
+    }
+
+    private Drawn Item(string id)
+    {
+        var item = new OuroItem();
+        return new Drawn("Screen.Item", item)
+        {
+            Media = new Grid(),
+            Actions = new OuroWrapPanel { Spacing = 8, Grows = false, Centred = true },
+            Holds = new StackPanel { Spacing = 8 },
+            Press = (_, _) => Act(new OuroScreenEvent(id, "press", null, item.PressOrigin)),
+        };
+    }
+
+    // A row's props, and its children each in its place: the ones media and actions name, and the rest under the words.
+    private void Fill(Drawn d, JsonObject props, JsonObject[] children, Dictionary<string, Drawn> was)
+    {
+        var item = (OuroItem)d.Element;
+        item.Title = Text(props, "title");
+        item.Description = Text(props, "description");
+        item.Variant = Text(props, "variant") == "outline" ? OuroFrame.Outline : OuroFrame.Plain;
+        item.Density = Text(props, "size") == "sm" ? OuroDensity.Small : OuroDensity.Medium;
+        item.MediaSize = Text(props, "mediaSize") switch { "icon" => OuroMediaSize.Icon, "md" => OuroMediaSize.Medium, "lg" => OuroMediaSize.Large, _ => OuroMediaSize.Small };
+        item.Fill = Text(props, "fill") is { Length: > 0 } fill ? fill : null;
+        if (Flag(props, "pressable") != item.IsPressable)
+        {
+            if (item.IsPressable) item.Click -= d.Press!;
+            else item.Click += d.Press!;
+        }
+        var kids = children.Select(c => (Id: c["id"]!.GetValue<string>(), Element: Draw(c, was))).ToList();
+        List<FrameworkElement> Named(string slot) => Ids(props[slot]).Select(name => kids.First(k => k.Id == name).Element).ToList();
+        var media = Named("media");
+        var actions = Named("actions");
+        var content = kids.Select(k => k.Element).Where(e => !media.Contains(e) && !actions.Contains(e)).ToList();
+        foreach (var picture in media.OfType<OuroComposedImage>()) picture.Square = true;
+        foreach (var action in actions) Size(action);
+        // Words in an icon tile are its symbol, which the row draws in the tile's colour and at its size.
+        var symbol = item.MediaSize == OuroMediaSize.Icon ? media.OfType<TextBlock>().FirstOrDefault()?.Text : null;
+        // Before the words, it takes the place's.
+        d.Media!.Width = item.MediaSize switch { OuroMediaSize.Medium => 64, OuroMediaSize.Large => 112, OuroMediaSize.Icon when !media.OfType<OuroComposedImage>().Any() => double.NaN, _ => 40 };
+        Sync(d.Media, symbol is null ? media : []);
+        Sync(d.Actions!, actions);
+        Sync(d.Holds!, content);
+        item.Media = symbol is not null ? symbol : media.Count > 0 ? d.Media : null;
+        item.Actions = actions.Count > 0 ? d.Actions : null;
+        item.Content = content.Count > 0 ? d.Holds : null;
+    }
+
+    // Actions take their own width, and a picture or a line has none.
+    private static void Size(FrameworkElement part)
+    {
+        if (part is OuroComposedImage or OuroSeparator) part.Width = 40;
+        else if (part is OuroCard { Content: FrameworkElement held }) Size(held);
+        else if (part is Panel panel and not OuroComposedSelect) foreach (var child in panel.Children.OfType<FrameworkElement>()) Size(child);
     }
 
     // A part that only shows things, drawn as OuroComposedSurface draws it, from its own map.
@@ -394,6 +463,9 @@ public sealed partial class OuroScreen : UserControl
     private static string Text(JsonObject props, string key) => props[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
 
     private static bool Flag(JsonObject props, string key) => props[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    // The ids a slot's prop names, one or a list of them.
+    private static IEnumerable<string> Ids(JsonNode? named) => (named as IEnumerable<JsonNode?> ?? new[] { named }).OfType<JsonValue>().Select(v => v.GetValue<string>());
 
     private static string? FirstHeading(JsonObject n) =>
         n["component"]!.GetValue<string>() == "Heading" ? Text(n["props"]!.AsObject(), "text") : n["children"]!.AsArray().OfType<JsonObject>().Select(FirstHeading).FirstOrDefault(h => h is not null);

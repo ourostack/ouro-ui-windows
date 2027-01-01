@@ -3,12 +3,15 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Ouro.UI.Hx.Tokens;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 
 namespace Ouro.UI.Windows;
+
+internal readonly record struct OuroFillContext(OuroFillColors Colors, bool Reversed);
 
 /// <summary>The kit's settings, and the Windows settings its controls follow.</summary>
 public static class OuroUI
@@ -53,6 +56,8 @@ public static class OuroUI
 
     internal static event Action? Changed;
 
+    internal static void NotifyChanged() => Changed?.Invoke();
+
     static OuroUI()
     {
         Settings.ColorValuesChanged += (_, _) => Changed?.Invoke();
@@ -62,6 +67,60 @@ public static class OuroUI
 
     /// <summary>The theme's colours for the element's light or dark mode.</summary>
     public static OuroColors Colors(FrameworkElement e) => Theme.Colors(e.ActualTheme == ElementTheme.Dark);
+
+    /// <summary>The nearest app-filled row's colours, reversed for each surface inside it.</summary>
+    internal static OuroFillContext? FillContext(FrameworkElement e)
+    {
+        if (HighContrast) return null;
+        var reversed = false;
+        var inTile = false;
+        for (var parent = VisualTreeHelper.GetParent(e); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is Border { Name: OuroItem.TileName }) inTile = true;
+            if (parent is OuroItem item)
+            {
+                // An icon tile is a surface; a picture's isn't.
+                if (inTile && item.MediaSize == OuroMediaSize.Icon) reversed = !reversed;
+                inTile = false;
+                if (item.FillColors is { } colors) return new OuroFillContext(colors, reversed);
+            }
+            if (parent is OuroCard { Variant: OuroFrame.Outline } ||
+                parent is OuroButton { Variant: OuroVariant.Solid or OuroVariant.Soft } ||
+                parent is OuroBadge { Variant: OuroVariant.Solid or OuroVariant.Soft })
+                reversed = !reversed;
+        }
+        return null;
+    }
+
+    internal static void FillFocus(Control control, OuroFillContext? row)
+    {
+        if (row is not { } context)
+        {
+            control.ClearValue(Control.FocusVisualPrimaryBrushProperty);
+            control.ClearValue(Control.FocusVisualSecondaryBrushProperty);
+            control.ClearValue(Control.FocusVisualPrimaryThicknessProperty);
+            control.ClearValue(Control.FocusVisualSecondaryThicknessProperty);
+            control.ClearValue(Control.FocusVisualMarginProperty);
+            return;
+        }
+        var focus = OuroPaint.FillFocus(context.Colors, context.Reversed);
+        control.FocusVisualPrimaryBrush = Brush(focus.Words);
+        // The gap shows what is around the control, which can be the row's hover shade.
+        control.FocusVisualSecondaryBrush = Brush(0);
+        control.FocusVisualPrimaryThickness = new Thickness(2);
+        control.FocusVisualSecondaryThickness = new Thickness(2);
+        control.FocusVisualMargin = new Thickness(-4);
+    }
+
+    /// <summary>A control's ring and pointer edge in an app-filled row: the edge is <paramref name="pointed"/>, laid over it by its template.</summary>
+    internal static void InFill(Microsoft.UI.Xaml.Controls.Primitives.ButtonBase control, Border? pointed)
+    {
+        var row = FillContext(control);
+        FillFocus(control, row);
+        if (pointed is null) return;
+        pointed.Visibility = row is not null && control.IsEnabled && control.IsPointerOver ? Visibility.Visible : Visibility.Collapsed;
+        if (row is { } on) pointed.BorderBrush = Brush(OuroPaint.FillFocus(on.Colors, on.Reversed).Words);
+    }
 
     /// <summary>A tone's colours, and the surface they sit on, for the element's mode.</summary>
     public static OuroToneSource Source(FrameworkElement e, OuroTone tone)
@@ -93,16 +152,18 @@ public static class OuroUI
     /// <summary>A system colour, as 0xAARRGGBB: window, window text, gray text.</summary>
     public static uint System(UIElementType type) => Argb(Settings.UIElementColor(type));
 
-    /// <summary>What the element sits on: the theme's background, or the system window colour under a contrast theme.</summary>
-    public static uint Surface(FrameworkElement e) => HighContrast ? System(UIElementType.Window) : Argb(Colors(e).Background);
+    /// <summary>What the element sits on: the theme's background, the colour under it in an app-filled row, or the system window colour under a contrast theme.</summary>
+    public static uint Surface(FrameworkElement e) =>
+        HighContrast ? System(UIElementType.Window) : FillContext(e) is { } row ? OuroPaint.FillBackground(row.Colors, row.Reversed) : Argb(Colors(e).Background);
 
     /// <summary>
-    /// What the element's words sit on: an outlined card's surface when it is inside one, else the page's background; the
-    /// system window colour under a contrast theme.
+    /// What the element's words sit on: the colour under them in an app-filled row, an outlined card's surface when it is
+    /// inside one, else the page's background; the system window colour under a contrast theme.
     /// </summary>
     public static uint Behind(FrameworkElement e)
     {
         if (HighContrast) return System(UIElementType.Window);
+        if (FillContext(e) is { } row) return OuroPaint.FillBackground(row.Colors, row.Reversed);
         for (var p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
             if (p is OuroCard { Variant: OuroFrame.Outline }) return Argb(Colors(e).Card);
         return Argb(Colors(e).Background);
@@ -119,13 +180,21 @@ public static class OuroUI
             uint window = System(UIElementType.Window), text = System(UIElementType.WindowText), highlight = System(UIElementType.Highlight);
             return new OuroSurfacePaint(window, window, text, text, text, text, text, highlight, text, highlight, System(UIElementType.HighlightText));
         }
+        return FillContext(e) is { } row ? OuroPaint.SurfaceInFill(row.Colors, row.Reversed) : ThemePaint(e, Behind(e));
+    }
+
+    /// <summary>The theme's surface, whatever filled row the element is in: for what opens over the page. Not for a contrast theme.</summary>
+    internal static OuroSurfacePaint PagePaint(FrameworkElement e) => ThemePaint(e, Argb(Colors(e).Background));
+
+    private static OuroSurfacePaint ThemePaint(FrameworkElement e, uint behind)
+    {
         var c = Colors(e);
-        return OuroPaint.Surface(new OuroSurfaceSource(Behind(e), Argb(c.Background), Argb(c.Foreground), Argb(c.MutedForeground), Argb(c.Border), Argb(c.Input), Argb(c.Ring), Argb(c.Primary), Argb(c.PrimaryForeground), Argb(c.Destructive)));
+        return OuroPaint.Surface(new OuroSurfaceSource(behind, Argb(c.Background), Argb(c.Foreground), Argb(c.MutedForeground), Argb(c.Border), Argb(c.Input), Argb(c.Ring), Argb(c.Primary), Argb(c.PrimaryForeground), Argb(c.Destructive)));
     }
 
     /// <summary>Paint for the element: the theme's, or the system's under a contrast theme.</summary>
     public static OuroPaintResult Paint(FrameworkElement e, OuroTone tone, OuroVariant variant) =>
-        HighContrast ? SystemPaint(variant) : OuroPaint.Resolve(Source(e, tone), variant);
+        HighContrast ? SystemPaint(variant) : FillContext(e) is { } row ? OuroPaint.InFill(row.Colors, variant, row.Reversed) : OuroPaint.Resolve(Source(e, tone), variant);
 
     /// <summary>0xAARRGGBB of a colour.</summary>
     public static uint Argb(Color c) => (uint)c.A << 24 | (uint)c.R << 16 | (uint)c.G << 8 | c.B;

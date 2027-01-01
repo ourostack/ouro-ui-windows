@@ -30,6 +30,7 @@ public sealed partial class OuroListButton : Button
         Content = new StackPanel { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { icon, label } };
         OuroUI.Follow(this, Refresh);
         RegisterPropertyChangedCallback(IsPressedProperty, (_, _) => Press());
+        RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => Refresh());
         SizeChanged += (_, _) => Refresh();
         label.SizeChanged += (_, _) => Refresh();
     }
@@ -99,6 +100,7 @@ public sealed partial class OuroListButton : Button
         icon.Foreground = Foreground;
         label.Visibility = accessory ? Visibility.Collapsed : Visibility.Visible;
         BorderThickness = new Thickness(0);
+        OuroUI.InFill(this, GetTemplateChild("Pointed") as Border);
         Padding = new Thickness(8, 6, 8, 6);
         CornerRadius = new CornerRadius(accessory ? AccessorySize / 2 : 16);
         MinWidth = accessory ? AccessorySize : 44;

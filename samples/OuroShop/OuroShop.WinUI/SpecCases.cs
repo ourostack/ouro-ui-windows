@@ -112,6 +112,59 @@ internal sealed class SpecCases
         ribs.Click += (_, _) => Hear("item.pressable-with-badge", "press");
         Case("item", "pressable-with-badge", ribs);
         Case("item", "static-row", new OuroItem { Title = "Lemon orzo", Description = "25 minutes" });
+        var content = Slot("content", "Like");
+        var rowActions = Slot("actions", "React");
+        var social = new OuroItem
+        {
+            Title = "Maya",
+            Description = "6 minutes ago",
+            MediaSize = OuroMediaSize.Icon,
+            Media = "🙂",
+            Content = content,
+            Actions = rowActions,
+        };
+        social.Click += (_, _) => Hear("item.pressable-with-content", "press");
+        content.Click += (_, _) => Hear("item.pressable-with-content", "content");
+        rowActions.Click += (_, _) => Hear("item.pressable-with-content", "action");
+        Case("item", "pressable-with-content", social);
+        var words = new OuroItem { Title = "Lentil soup", Description = "30 minutes", Content = new OuroBadge { Text = "Vegan", Tone = OuroTone.Success, Variant = OuroVariant.Soft } };
+        words.Click += (_, _) => Hear("item.pressable-with-words", "press");
+        Case("item", "pressable-with-words", words);
+        OuroButton Heard(OuroButton slot, string id, string what)
+        {
+            slot.Click += (_, _) => Hear($"item.{id}", what);
+            return slot;
+        }
+        Case("item", "static-with-content", new OuroItem
+        {
+            Title = "Leo",
+            Description = "2 hours ago",
+            Content = Heard(Slot("content", "Like"), "static-with-content", "content"),
+            Actions = Heard(Slot("actions", "React"), "static-with-content", "action"),
+        });
+        // The spec draws a ReactionRing here. The kit has none yet, so its button says the ring's name.
+        var react = Heard(Id(new OuroButton { Label = "React", CornerRadius = new CornerRadius(OuroButton.MinTarget / 2) }, "slot.actions"), "filled", "action");
+        Case("item", "filled", new OuroItem
+        {
+            Title = "Maya",
+            Description = "6 minutes ago",
+            MediaSize = OuroMediaSize.Icon,
+            Media = new FontIcon { Glyph = "\uE77B", FontSize = 18 },
+            Fill = "#4eac63",
+            Actions = react,
+        });
+        var quote = new StackPanel
+        {
+            Spacing = 8,
+            Children = { new OuroBadge { Text = "Lemon orzo" }, Heard(Slot("content", "Like"), "filled-with-card", "content") },
+        };
+        Case("item", "filled-with-card", new OuroItem
+        {
+            Title = "Leo",
+            Description = "2 hours ago",
+            Fill = "#51554d",
+            Content = new OuroCard { Title = "Made it twice this week", Density = OuroDensity.Small, Content = quote },
+        });
         var acting = new OuroButton { Label = "Cook" };
         acting.Click += (_, _) => Hear("item.actions", "action");
         var soup = new OuroItem { Title = "Miso soup", Actions = acting };

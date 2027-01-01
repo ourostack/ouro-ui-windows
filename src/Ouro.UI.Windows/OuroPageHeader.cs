@@ -214,7 +214,7 @@ public sealed partial class OuroPageHeader : ContentControl
     private void Refresh()
     {
         var p = OuroUI.SurfacePaint(this);
-        var primary = OuroUI.HighContrast ? p.Text : OuroPaint.Readable(OuroUI.Argb(OuroUI.Colors(this).Primary), p.Behind, p.Text);
+        var primary = OuroUI.HighContrast || OuroUI.FillContext(this) is not null ? p.Text : OuroPaint.Readable(OuroUI.Argb(OuroUI.Colors(this).Primary), p.Behind, p.Text);
         if (title is not null)
         {
             title.Foreground = OuroUI.Brush(p.Text);

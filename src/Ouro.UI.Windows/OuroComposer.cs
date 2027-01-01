@@ -21,7 +21,8 @@ public sealed partial class OuroComposer : Control
     private const double PadY = 10;
 
     private Grid? root;
-    private Border? frame;
+    private Border? frame, ring;
+    private bool pointed;
     private TextBox? box;
     private TextBlock? placeholderText, reasonText;
     private OuroButton? send;
@@ -136,7 +137,13 @@ public sealed partial class OuroComposer : Control
     {
         base.OnApplyTemplate();
         root = GetTemplateChild("Root") as Grid;
-        frame = GetTemplateChild("Frame") as Border;
+        ring = GetTemplateChild("Ring") as Border;
+        if (GetTemplateChild("Frame") is Border f && !ReferenceEquals(f, frame))
+        {
+            frame = f;
+            frame.PointerEntered += (_, _) => { pointed = true; Refresh(); };
+            frame.PointerExited += (_, _) => { pointed = false; Refresh(); };
+        }
         placeholderText = GetTemplateChild("PlaceholderText") as TextBlock;
         reasonText = GetTemplateChild("ReasonText") as TextBlock;
         send = GetTemplateChild("SendButton") as OuroButton;
@@ -191,18 +198,30 @@ public sealed partial class OuroComposer : Control
         var p = OuroUI.SurfacePaint(this);
         var sendPaint = OuroUI.Paint(this, OuroTone.Primary, OuroVariant.Solid);
         var focused = box.FocusState != FocusState.Unfocused;
-        var thickness = focused ? 2 : 1;
+        var row = OuroUI.FillContext(this);
+        if (!IsEnabled) pointed = false;
+        var thickness = focused || (pointed && row is not null) ? 2 : 1;
+        if (ring is not null)
+        {
+            // In an app-filled row the edge is always the words' colour, so the keyboard's place has a ring too.
+            ring.Visibility = focused && row is not null ? Visibility.Visible : Visibility.Collapsed;
+            ring.BorderBrush = OuroUI.Brush(p.Focus);
+            ring.CornerRadius = new CornerRadius(OuroUI.Theme.Radius + 4);
+        }
         frame.Background = OuroUI.Brush(p.Field);
         frame.BorderBrush = OuroUI.Brush(focused ? p.Focus : p.Edge);
         frame.BorderThickness = new Thickness(thickness);
+        // In a filled row nothing moves when the edge thickens.
+        var inset = row is null ? 0 : 2 - thickness;
+        frame.Padding = new Thickness(inset);
         frame.CornerRadius = new CornerRadius(OuroUI.Theme.Radius);
         frame.MinHeight = OuroButton.MinTarget;
         box.Background = OuroUI.Brush(0);
         box.BorderThickness = new Thickness(0);
         box.Foreground = OuroUI.Brush(p.Text);
-        box.Padding = new Thickness(OuroTextField.PaddingX - thickness, PadY - thickness, 4, PadY - thickness);
+        box.Padding = new Thickness(OuroTextField.PaddingX - thickness - inset, PadY - thickness - inset, 4, PadY - thickness - inset);
         box.VerticalAlignment = VerticalAlignment.Center;
-        box.MaxHeight = OuroChatRules.BoxMaxHeight(maxRows, box.FontSize * 1.4, (PadY - thickness) * 2);
+        box.MaxHeight = OuroChatRules.BoxMaxHeight(maxRows, box.FontSize * 1.4, (PadY - thickness - inset) * 2);
         AutomationProperties.SetName(box, label);
         AutomationProperties.SetHelpText(box, reason);
         placeholderText.Text = placeholder;

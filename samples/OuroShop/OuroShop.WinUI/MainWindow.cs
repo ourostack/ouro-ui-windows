@@ -24,7 +24,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock status;
     private readonly TextBlock data = new() { TextWrapping = TextWrapping.Wrap };
 
-    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "overlays", "confirms", "forms", "chat", "tables", "updates", "updates-2", "updates-3", "updates-4", "updates-5", "updates-6", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "confirmation", the notice after an update restarts the app; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
+    /// <param name="page">"list" (the default), "gallery", "fields", "nav", "lists", "fills", "overlays", "confirms", "forms", "chat", "tables", "updates", "updates-2", "updates-3", "updates-4", "updates-5", "updates-6", "composed" or "a2ui", each of which fits a 1024 x 768 screen, as CI runners have; or "cases", every spec case on one page that scrolls; or "behaviour", one of core's behaviour cases to replay; or "journey", a core journey's screen; or "sheet", a Sheet whose body scrolls, for the touch check; or "ring", a Ring that picks a size, for the turn check; or "ring-tab", the NVDA fixture with a preceding tab stop; or "confirmation", the notice after an update restarts the app; or "screen", the app's own screen drawn by OuroScreen, for the screen check.</param>
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
@@ -128,6 +128,7 @@ public sealed class MainWindow : Window
             "fields" => Column(16, Fields(), status),
             "nav" => Column(16, Navigation(), status),
             "lists" => Column(16, Lists(), status),
+            "fills" => Column(16, Fills(), status),
             "overlays" => Column(16, Overlays(), status),
             "confirms" => Column(16, Confirms(), status),
             "forms" => Column(16, Forms(), status),
@@ -145,6 +146,7 @@ public sealed class MainWindow : Window
             "ring" => Column(16, Ring(), status),
             "ring-tab" => RingTab(status),
             "screen" => Column(16, Screen(), status),
+            "filled" => Column(16, FilledRows(), status),
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
@@ -425,6 +427,26 @@ public sealed class MainWindow : Window
         both.Children.Add(orders);
         both.Children.Add(chats);
         return Id(new OuroCard { Title = "Lists", Description = "ItemGroup, SwipeActions, Reorderable, ConversationList", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = both }, "card.lists");
+    }
+
+    /// <summary>The gallery's fills page: rows filled with an app's own colours, in lists and in SwipeActions. They have a page of their own so that every row is in view at the largest text size.</summary>
+    private static OuroCard Fills()
+    {
+        T Id<T>(T e, string id) where T : FrameworkElement
+        {
+            AutomationProperties.SetAutomationId(e, id);
+            return e;
+        }
+        OuroItem Row(string title) => new() { Title = title };
+        OuroItem Filled(string title, string fill) => new() { Title = title, Description = "6 minutes ago", Fill = fill, Actions = new OuroBadge { Text = "New" } };
+        var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
+        var others = Column(24,
+            Id(new OuroItemGroup { Label = "Close friends", Variant = OuroItemGroupVariant.Outline, Items = new FrameworkElement[] { Filled("Maya", "#4eac63"), Filled("Leo", "#51554d") } }, "gallery.item-group.filled-outline"),
+            Id(new OuroSwipeActions { Label = "Maya", Trailing = "Mute", Content = Filled("Maya", "#ffd166") }, "gallery.swipe-actions.filled-row"));
+        Grid.SetColumn(others, 1);
+        both.Children.Add(Id(new OuroItemGroup { Label = "Friends", Items = new FrameworkElement[] { Row("Leo"), Filled("Maya", "#4eac63"), Row("Sam") } }, "gallery.item-group.filled-row"));
+        both.Children.Add(others);
+        return Id(new OuroCard { Title = "Fills", Description = "Rows in an app's own colours", Variant = OuroFrame.Plain, Density = OuroDensity.Small, Content = both }, "card.fills");
     }
 
     /// <summary>The gallery's fourth page: Dialog and Sheet, already open and drawn in the page, in core's spec cases.</summary>
@@ -708,7 +730,7 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen.Buttons (a preview) and drawn by
+    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen.Buttons and Screen.Items (a preview) and drawn by
     /// OuroScreen, which tools/screen.ps1 presses by touch, by key and through UI Automation. The app takes a second to
     /// answer each press, as a send over the network can, so a second tap on Send, or a tap on "Delete 3 photos" once it
     /// says 5, lands before the answer and is refused. Under it, an agent's card that holds a Screen.Button, which
@@ -726,7 +748,18 @@ public sealed class MainWindow : Window
             Node("actions", "Stack", new JsonObject { ["direction"] = "horizontal", ["gap"] = "small" },
                 Node("send", "Screen.Button", new JsonObject { ["label"] = sent ? "Sent" : $"Send {count} photos", ["disabled"] = sent || count == 0 }),
                 Node("all", "Screen.Button", new JsonObject { ["label"] = "Select all", ["tone"] = "secondary", ["variant"] = "outline" }),
-                Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })));
+                Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })),
+            // A row that opens, filled with the app's own colour: a press on what is in it is not a press on the row.
+            Node("maya", "Screen.Item", new JsonObject { ["title"] = "Maya", ["description"] = "6 minutes ago", ["mediaSize"] = "icon", ["fill"] = "#4eac63", ["pressable"] = true, ["media"] = "face", ["actions"] = new JsonArray("react") },
+                Node("face", "Text", new JsonObject { ["text"] = "M" }),
+                Node("words", "Text", new JsonObject { ["text"] = "The beach on Tuesday" }),
+                Node("like", "Screen.Button", new JsonObject { ["label"] = "Like", ["variant"] = "outline" }),
+                Node("react", "Screen.Button", new JsonObject { ["label"] = "React" })),
+            Node("leo", "Screen.Item", new JsonObject { ["title"] = "Leo", ["description"] = "2 hours ago", ["fill"] = "#51554d" },
+                Node("quote", "Card", new JsonObject(),
+                    Node("album", "Badge", new JsonObject { ["text"] = "Album" }),
+                    Node("caption", "Text", new JsonObject { ["text"] = "Sunset, last night", ["tone"] = "muted" }),
+                    Node("open", "Screen.Button", new JsonObject { ["label"] = "Open", ["variant"] = "outline" }))));
         var catalog = OuroScreenRules.Catalog();
         var said = new TextBlock { Text = "Nothing pressed yet.", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(said, "gallery.screen.said");
@@ -752,6 +785,43 @@ public sealed class MainWindow : Window
         var why = new TextBlock { Text = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(why, "gallery.screen.agent-refused");
         return Column(16, screen, said, agent, why);
+    }
+
+    /// <summary>
+    /// The filled page: a row of each kind of app colour, light and dark, holding the controls that are drawn in the row's
+    /// two colours, and actions too long for their place. tools/filled.ps1 points at them and presses them with a real mouse.
+    /// </summary>
+    private StackPanel FilledRows()
+    {
+        T Id<T>(T e, string id) where T : FrameworkElement
+        {
+            AutomationProperties.SetAutomationId(e, id);
+            return e;
+        }
+        OuroItem Row(string name, string title, string fill)
+        {
+            var row = Id(new OuroItem
+            {
+                Title = title, Description = "6 minutes ago", Fill = fill,
+                Content = Column(12,
+                    Id(new OuroTextField { Label = "Reply", Text = "See you at noon" }, $"filled.{name}.field"),
+                    Id(new OuroSelect { Label = "Remind me", Value = "today", Options = [new OuroSelectOption("today", "Today"), new OuroSelectOption("friday", "Friday")] }, $"filled.{name}.select"),
+                    Id(new OuroComposer { Label = $"Message {title}", Placeholder = "Write a message" }, $"filled.{name}.composer"),
+                    Id(new OuroCheckbox { Label = "Tell Maya" }, $"filled.{name}.checkbox"),
+                    Id(new OuroSwitch { Label = "Mute" }, $"filled.{name}.switch"),
+                    Id(new OuroButton { Label = "Sent", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left }, $"filled.{name}.disabled")),
+            }, $"filled.{name}");
+            row.Click += (_, _) => status.Text = $"{(status.Text.StartsWith("Pressed", StringComparison.Ordinal) ? status.Text : "Pressed")} {name}";
+            return row;
+        }
+        var both = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
+        var dark = Row("dark", "Leo", "#22314a");
+        Grid.SetColumn(dark, 1);
+        both.Children.Add(Row("light", "Maya", "#ffd166"));
+        both.Children.Add(dark);
+        return Column(24,
+            both,
+            Id(new OuroItem { Title = "Weekend plans with everyone from the lake house", Fill = "#4eac63", MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Actions = new OuroButton { Label = "Answer everyone at the lake house at once" } }, "filled.long-actions"));
     }
 
     // The rows aren't pressable: this sample has nothing to open, and a row that can be pressed is inset for its highlight.

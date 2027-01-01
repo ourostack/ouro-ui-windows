@@ -26,9 +26,13 @@ public sealed record OuroScreenEventSpec(string Description, IReadOnlyDictionary
 /// <summary>
 /// A part a screen may hold (core's <c>ScreenPart</c>): its props, what a person can do to it, the prop a screen reader
 /// speaks, whether it covers everything outside it (as a sheet does), and whether what a person does to it, or to anything
-/// in it, counts only while it is just as they saw it (as a confirm question is).
+/// in it, counts only while it is just as they saw it (as a confirm question is). <c>Slots</c> are the props that name
+/// children by id, each to its own place, with what each may hold; <c>Colors</c> are the props an app gives a colour of its
+/// own, and <c>AlsoSpoken</c> the ones a screen reader speaks besides its name.
 /// </summary>
-public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false);
+public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false,
+    IReadOnlyList<string>? Slots = null, IReadOnlyList<string>? ShowsOnly = null, IReadOnlyList<string>? ButtonsOnly = null, bool OneContent = false, string? ContentOnly = null,
+    IReadOnlyList<string>? Colors = null, IReadOnlyList<string>? AlsoSpoken = null);
 
 /// <summary>
 /// What draws an app's own screens: HX's components that only show things, Ouro's screen parts and the app's own (core's
@@ -99,6 +103,22 @@ public static class OuroScreenRules
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["press"] = new("A person pressed it.", new Dictionary<string, OuroScreenField>()) },
             NamedBy: "label"),
+        ["Screen.Item"] = new(
+            new("A row in a list: a title, a line under it, and what goes before, after and under the words.", new Dictionary<string, OuroComposedProp>
+            {
+                ["title"] = new("What the row is, such as a recipe's name.", OuroPropKind.String, true),
+                ["description"] = new("A short line under the title.", OuroPropKind.String),
+                ["variant"] = Choice("plain has no frame, for rows in a group; outline is a bordered box for a row on its own.", ["plain", "outline"], "plain"),
+                ["size"] = Choice("Space above and below the words.", ["md", "sm"], "md"),
+                ["mediaSize"] = Choice("icon is a muted tile for a symbol or one emoji, hidden from assistive technology; sm, md and lg are pictures.", ["icon", "sm", "md", "lg"], "sm"),
+                ["fill"] = new("A colour of the app's own behind the row, such as #4eac63, the same in light and dark. The kit draws the words black or white, whichever reads better on it.", OuroPropKind.String),
+                ["pressable"] = Flag("Pressing the row opens something. Left out, it only shows things, and its actions can still be pressed."),
+                ["media"] = new("The id of the child that goes before the words. It only shows something.", OuroPropKind.String),
+                ["actions"] = new("The ids of the children that go after the words, in order.", OuroPropKind.Strings),
+                ["children"] = new("Its media, its actions and its content. The content goes under the words, in this order; where the others are in the list changes nothing.", OuroPropKind.Children),
+            }),
+            new Dictionary<string, OuroScreenEventSpec> { ["press"] = new("A person pressed the row, not a control in it.", new Dictionary<string, OuroScreenField>()) },
+            NamedBy: "title", Slots: ["media", "actions"], ShowsOnly: ["media"], Colors: ["fill"]),
     });
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -123,6 +143,12 @@ public static class OuroScreenRules
 
     private static string Quote(string s) => OuroJson.Write(JsonValue.Create(s)!);
 
+    private static readonly Regex HexColor = new(@"^#[0-9a-fA-F]{6}\z", RegexOptions.CultureInvariant);
+
+    /// <summary>Why a string property declared as a colour is invalid, or null when it is # and six hex digits.</summary>
+    public static string? ColorProblem(string name, string color) =>
+        HexColor.IsMatch(color) ? null : $"{name} is {Quote(color)}, which isn't a colour. Fix: # and six hex digits, such as #4eac63.";
+
     /// <summary>Why an app's own screen parts can't join its screens, or an empty list when they can (core's <c>screenPartProblems</c>).</summary>
     public static IReadOnlyList<string> PartProblems(JsonNode? parts)
     {
@@ -141,7 +167,7 @@ public static class OuroScreenRules
             {
                 foreach (var (k, _) in o) if (!known.Contains(k)) problems.Add($"{where} has no {k}; it holds {string.Join(", ", known)}.");
             }
-            Unknown(s, ["description", "props", "events", "namedBy", "covers", "exact"], at);
+            Unknown(s, ["description", "props", "events", "namedBy", "covers", "exact", "slots", "showsOnly", "buttonsOnly", "oneContent", "contentOnly", "colors", "alsoSpoken"], at);
             foreach (var key in new[] { "disabled", "exact" })
             {
                 if (!props.TryGetPropertyValue(key, out var prop)) continue;
@@ -151,11 +177,26 @@ public static class OuroScreenRules
             }
             string? KindOf(JsonNode? key) =>
                 IsString(key, out var k) && props.TryGetPropertyValue(k, out var prop) && prop is JsonObject p && p["type"] is JsonObject t && IsString(t["kind"], out var kind) ? kind : null;
-            foreach (var flag in new[] { "covers", "exact" })
+            foreach (var flag in new[] { "covers", "exact", "oneContent" })
                 if (s.TryGetPropertyValue(flag, out var f) && !IsBool(f, out _)) problems.Add($"{at}: {flag} is true or false.");
             var named = s.TryGetPropertyValue("namedBy", out var namedBy);
             if (named && KindOf(namedBy) != "string") problems.Add($"{at}: namedBy is one of its string props.");
             if (!named && IsTrue(s["covers"])) problems.Add($"{at}: it covers the screen, so namedBy says which prop a screen reader speaks.");
+            var slots = s["slots"] as JsonArray;
+            bool IsSlot(JsonNode? key) => IsString(key, out var k) && slots is not null && slots.Any(n => IsString(n, out var slot) && slot == k);
+            if (s.ContainsKey("slots") && !(slots is not null && slots.All(n => KindOf(n) is "string" or "strings") && slots.Select(n => n!.GetValue<string>()).Distinct(StringComparer.Ordinal).Count() == slots.Count && KindOf("children") == "children"))
+                problems.Add($"{at}: slots lists its string and strings props that name its children, each once, and it has a children prop.");
+            if (IsSlot(namedBy)) problems.Add($"{at}: {namedBy} can't be both a slot and namedBy, or a screen reader would speak a child's id.");
+            foreach (var kind in new[] { "showsOnly", "buttonsOnly" })
+                if (s.TryGetPropertyValue(kind, out var some) && !(some is JsonArray list && slots is not null && list.All(IsSlot))) problems.Add($"{at}: {kind} lists some of its slots.");
+            if (s["showsOnly"] is JsonArray shows && s["buttonsOnly"] is JsonArray buttons && shows.Any(n => IsString(n, out var a) && buttons.Any(m => IsString(m, out var b) && a == b)))
+                problems.Add($"{at}: a slot is in showsOnly or buttonsOnly, not both.");
+            if (IsTrue(s["oneContent"]) && slots is null) problems.Add($"{at}: oneContent is for a part with slots.");
+            if (s.TryGetPropertyValue("contentOnly", out var only) && !(IsString(only, out var part) && (Components.ContainsKey(part) || all.ContainsKey(part)) && KindOf("children") == "children"))
+                problems.Add($"{at}: contentOnly is the name of a screen part, one of core's or the app's own, such as Screen.Button, and it has a children prop.");
+            foreach (var kind in new[] { "colors", "alsoSpoken" })
+                if (s.TryGetPropertyValue(kind, out var some) && !(some is JsonArray list && list.All(n => KindOf(n) == "string" && !(named && JsonNode.DeepEquals(namedBy, n)) && !IsSlot(n))))
+                    problems.Add($"{at}: {kind} lists string props that are neither namedBy nor a slot.");
             if (!s.TryGetPropertyValue("events", out var eventsNode)) continue;
             if (eventsNode is not JsonObject events)
             {
@@ -234,7 +275,8 @@ public static class OuroScreenRules
 
     /// <summary>
     /// HX's components that only show things, Ouro's screen parts, and the app's own <paramref name="parts"/>, as JSON
-    /// <c>{ "App.Name": { description, props, events?, namedBy?, covers?, exact? } }</c> (core's <c>screenCatalog</c>).
+    /// <c>{ "App.Name": { description, props, events?, namedBy?, covers?, exact?, slots?, showsOnly?, buttonsOnly?, oneContent?,
+    /// contentOnly?, colors?, alsoSpoken? } }</c> (core's <c>screenCatalog</c>).
     /// TextField, Checkbox and Select write to a card's data, which a screen doesn't have.
     /// </summary>
     /// <exception cref="InvalidDataException">A part is wrong; the message names every problem (<see cref="PartProblems"/>).</exception>
@@ -282,7 +324,9 @@ public static class OuroScreenRules
                 fields[key] = new OuroScreenField(f!["description"]!.GetValue<string>(), f["type"]!.GetValue<string>(), IsString(f["names"], out var names) ? names : null, IsTrue(f["all"]));
             events[name] = new OuroScreenEventSpec(node["description"]!.GetValue<string>(), fields);
         }
-        return new OuroScreenPart(new OuroComponentSpec(s["description"]!.GetValue<string>(), props), events, IsString(s["namedBy"], out var namedBy) ? namedBy : null, IsTrue(s["covers"]), IsTrue(s["exact"]));
+        return new OuroScreenPart(new OuroComponentSpec(s["description"]!.GetValue<string>(), props), events, IsString(s["namedBy"], out var namedBy) ? namedBy : null, IsTrue(s["covers"]), IsTrue(s["exact"]),
+            Names("slots"), Names("showsOnly"), Names("buttonsOnly"), IsTrue(s["oneContent"]), IsString(s["contentOnly"], out var only) ? only : null, Names("colors"), Names("alsoSpoken"));
+        string[]? Names(string key) => (s[key] as JsonArray)?.Select(n => n!.GetValue<string>()).ToArray();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -324,6 +368,11 @@ public static class OuroScreenRules
                     problems.Add(new($"{at}/props/{namedBy}", $"{component} needs {namedBy} or an @label: a screen reader speaks it."));
                 }
             }
+            foreach (var key in part?.AlsoSpoken ?? [])
+                if (IsString(props[key], out var spoken) && OuroAccessibleName.Fault(spoken) is { } fault) problems.Add(new($"{at}/props/{key}", $"{key} {fault}"));
+            foreach (var key in part?.Colors ?? [])
+                if (IsString(props[key], out var color) && ColorProblem(key, color) is { } problem) problems.Add(new($"{at}/props/{key}", problem));
+            if (part is not null) Places(part, component, props, (JsonArray)node["children"]!, at);
             // An event names one of these, so each is there once, as a child's id is.
             foreach (var e in part?.Events.Values ?? Enumerable.Empty<OuroScreenEventSpec>())
                 foreach (var f in e.Value.Values)
@@ -335,8 +384,50 @@ public static class OuroScreenRules
             var children = (JsonArray)node["children"]!;
             for (var i = 0; i < children.Count; i++) Visit(children[i], $"{at}/children/{i}");
         }
+        // A child is in one place: a slot that names it, or the part's content.
+        void Places(OuroScreenPart part, string component, JsonObject props, JsonArray children, string at)
+        {
+            var placed = new HashSet<string>(StringComparer.Ordinal);
+            var ids = children.Select(c => c is JsonObject o && IsString(o["id"], out var id) ? id : null).ToArray();
+            foreach (var slot in part.Slots ?? [])
+            {
+                void Wrong(string message) => problems.Add(new($"{at}/props/{slot}", $"{slot} {message}"));
+                // ValidateTree has said so when it isn't text.
+                foreach (var id in NamedIn(props[slot]))
+                {
+                    var child = Array.IndexOf(ids, id) is >= 0 and var i ? (JsonObject)children[i]! : null;
+                    if (child is null) Wrong($"names {Quote(id)}, which isn't one of its children. Fix: put it in children, or leave it out here.");
+                    else if (placed.Contains(id)) Wrong($"names {Quote(id)}, which already has a place. Fix: name each child once.");
+                    placed.Add(id);
+                    if (child is null) continue;
+                    if (part.ShowsOnly?.Contains(slot) == true && FirstUsable(catalog, child) is { } used) Wrong($"only shows things, and {Quote(used)} is something a person uses. Fix: put it in another place.");
+                    if (part.ButtonsOnly?.Contains(slot) == true && !(IsString(child["component"], out var kind) && kind == "Screen.Button")) Wrong($"holds only buttons, and {Quote(id)} isn't a Screen.Button. Fix: make it one, or put it in another place.");
+                }
+            }
+            if (part.OneContent && ids.Count(id => id is null || !placed.Contains(id)) is not 1 and var rest)
+                problems.Add(new($"{at}/children", $"{component} holds one child besides those {string.Join(" and ", part.Slots!)} name, and this has {rest}. Fix: give it one, and name each of the others in its place."));
+            if (part.ContentOnly is not { } only) return;
+            for (var i = 0; i < ids.Length; i++)
+                if (ids[i] is { } id && !placed.Contains(id) && !(IsString(children[i]!["component"], out var kind) && kind == only))
+                    problems.Add(new($"{at}/children/{i}", $"{component} is made of {only}, and {Quote(id)} isn't one. Fix: make it one{(part.Slots is { Count: > 0 } slots ? $", or name it in {string.Join(" or ", slots)}" : "")}."));
+        }
         Visit(tree, "");
         return problems;
+    }
+
+    // The ids a slot's prop names, one or a list of them.
+    private static IEnumerable<string> NamedIn(JsonNode? given)
+    {
+        foreach (var n in given is JsonArray list ? list.AsEnumerable() : [given])
+            if (IsString(n, out var id)) yield return id;
+    }
+
+    // The id of the first node from here down that has events, or null.
+    private static string? FirstUsable(OuroScreenCatalog catalog, JsonNode? n)
+    {
+        if (!IsNode(n, out var node, out var id, out var component)) return null;
+        if (catalog.Components.GetValueOrDefault(component)?.Events.Count > 0) return id;
+        return NodesIn(node).Select(c => FirstUsable(catalog, c)).FirstOrDefault(found => found is not null);
     }
 
     // Whether a list holds one value twice, as JavaScript's Set counts them: text, numbers, true, false and null by value,
@@ -507,6 +598,7 @@ public static class OuroScreenRules
             var props = PropsOf(node);
             if (IsTrue(props["disabled"])) return No("/id", $"{Quote(id)} is disabled.");
             if (component == "Screen.Button" && IsTrue(props["busy"])) return No("/id", $"{Quote(id)} is busy.");
+            if (component == "Screen.Item" && !IsTrue(props["pressable"])) return No("/id", $"{Quote(id)} isn't pressable.");
             if (TopCover(catalog, (JsonObject)tree!) is { } cover && !path.Contains(cover)) return No("/id", $"{Quote(id)} is behind {Quote(IdOf(cover))}.");
             bool IsExact(JsonObject n) => catalog.Components.GetValueOrDefault(ComponentOf(n))?.Exact == true || IsTrue(PropsOf(n)["exact"]);
             var before = PathTo((JsonObject)drawn!, id);
