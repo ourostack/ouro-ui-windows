@@ -370,6 +370,11 @@
       "from": "dist/hx/ideas.cases.json",
       "coreTag": "v1.18.28",
       "sha256": "8588c2302808361ceb75d11ed11e0913eb767a67f56aac0fe921fc3bc0c4bdb2"
+    },
+    "vendor/core/action-reports.cases.json": {
+      "from": "dist/hx/action-reports.cases.json",
+      "coreTag": "v1.18.38",
+      "sha256": "fff703367e57c55c4ac6814f1970c0d19629ed40dec57ca95941a2bfbdb59568"
     }
   }
 }
