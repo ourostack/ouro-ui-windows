@@ -82,3 +82,12 @@ test("--keep-cases refuses a kept file that is wrong in any way, and lets the up
   delete (unrecorded.files as Record<string, unknown>)[TURN];
   assert.match((await keptProblems(unrecorded, map, here("old turn"), manifest))[0], /its release isn't known/);
 });
+
+test("the Item's spec can wait at its own release, and no other component's can", () => {
+  const spec = (name: string) => {
+    const here = `vendor/core/components/${name}.spec.json`;
+    return ownTagProblems({ coreTag: "v2.0.0", files: { [here]: { coreTag: "v1.0.0" } } }, { [here]: `dist/hx/components/${name}.spec.json` });
+  };
+  assert.deepEqual(spec("item"), []);
+  assert.match(spec("button")[0], /has a coreTag of its own/);
+});

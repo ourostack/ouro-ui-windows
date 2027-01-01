@@ -29,7 +29,7 @@ public sealed partial class OuroPage : UserControl
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
     };
     private readonly StackPanel children = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly ContentControl viewport = new();
+    private readonly Border viewport = new();
     private readonly RefreshContainer pull = new() { IsTabStop = false };
     private readonly OuroButton refresh = new()
     {
@@ -253,15 +253,15 @@ public sealed partial class OuroPage : UserControl
         var button = OuroUI.Paint(refresh, refresh.Tone, refresh.Variant);
         if (Refreshable)
         {
-            if (ReferenceEquals(viewport.Content, scroll)) viewport.Content = null;
+            if (ReferenceEquals(viewport.Child, scroll)) viewport.Child = null;
             if (!ReferenceEquals(pull.Content, scroll)) pull.Content = scroll;
-            viewport.Content = pull;
+            viewport.Child = pull;
         }
         else
         {
-            if (ReferenceEquals(viewport.Content, pull)) viewport.Content = null;
+            if (ReferenceEquals(viewport.Child, pull)) viewport.Child = null;
             if (ReferenceEquals(pull.Content, scroll)) pull.Content = null;
-            if (!ReferenceEquals(viewport.Content, scroll)) viewport.Content = scroll;
+            if (!ReferenceEquals(viewport.Child, scroll)) viewport.Child = scroll;
         }
         AutomationProperties.SetName(this, Title);
         Announce(IsBusy ? RefreshingLabel : "");
