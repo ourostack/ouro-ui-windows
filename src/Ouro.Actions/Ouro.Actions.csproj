@@ -8,6 +8,9 @@
     <PackageTags>ouro;mcp;app-actions;agents;winui</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Ouro.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <!-- Core's generators and the target that runs them, so an app that installed the package can generate its actions. -->
     <None Include="buildTransitive\Ouro.Actions.targets" Pack="true" PackagePath="buildTransitive\" />

@@ -39,7 +39,6 @@ Start-Sleep -Milliseconds 1500
 Add-Step "start"
 
 (Find-Id "composed.item").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue("eggs")
-Start-Sleep -Milliseconds 300
 $before = Get-Status
 Invoke-OuroButton (Find-Id "composed.add_item")
 [void](Wait-Status $before)
