@@ -11,7 +11,7 @@ namespace Ouro.Tests;
 /// Replays <c>nothing-plugged-in</c> in a program of its own, and says what it sent and stored. Nothing else runs in that program, and its
 /// home, temporary and working folders start empty, so whatever turns up came from the report.
 /// </summary>
-/// <remarks>On Windows a program's home folder can't be moved this way, so there only its temporary and working folders are watched. CI runs this on Linux.</remarks>
+/// <remarks>The program stays for a second after the replay, so work left for later than that isn't seen. On Windows a program's home folder can't be moved this way, so there only its temporary and working folders are watched. CI runs this on Linux.</remarks>
 internal static class ReportsWatch
 {
     internal const string Case = "nothing-plugged-in";
@@ -19,7 +19,7 @@ internal static class ReportsWatch
     /// <summary>The folders a program stores things in, each watched.</summary>
     internal static string[] Places => OperatingSystem.IsWindows() ? ["work", "temp"] : ["work", "temp", "home"];
 
-    /// <summary>Hears every connection, name lookup and web request this program starts.</summary>
+    /// <summary>Hears every connection, name lookup, web request and datagram this program sends.</summary>
     private sealed class Network : EventListener
     {
         // Created on first use, because the base class calls in before this class's own fields are set.
@@ -28,12 +28,15 @@ internal static class ReportsWatch
 
         protected override void OnEventSourceCreated(EventSource source)
         {
-            if (source.Name is "System.Net.Http" or "System.Net.Sockets" or "System.Net.NameResolution") EnableEvents(source, EventLevel.LogAlways);
+            if (source.Name is "System.Net.Http" or "System.Net.Sockets" or "System.Net.NameResolution")
+                // A datagram has no event of its own, only a count, which .NET tells as often as it's asked to.
+                EnableEvents(source, EventLevel.LogAlways, EventKeywords.All, new Dictionary<string, string?> { ["EventCounterIntervalSec"] = "0.1" });
         }
 
         protected override void OnEventWritten(EventWrittenEventArgs e)
         {
             if (e.EventName != "EventCounters") Said.Enqueue($"{e.EventSource.Name} {e.EventName}");
+            else if (e.Payload?[0] is IDictionary<string, object?> counter && counter["Name"] is "datagrams-sent" && counter["Max"] is > 0d) Said.Enqueue($"{e.EventSource.Name} datagrams-sent");
         }
     }
 
@@ -93,7 +96,8 @@ internal static class ReportsWatch
         using var network = new Network();
         if (what == "leak") await Leak(root);
         else foreach (var difference in await ReportsReplay.Differences(ReportsReplay.Cases()[Case])) Console.WriteLine(difference);
-        foreach (var heard in Network.Heard) Console.WriteLine($"sent: {heard}");
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        foreach (var heard in Network.Heard.Distinct()) Console.WriteLine($"sent: {heard}");
         Console.WriteLine("ended");
     }
 
@@ -103,7 +107,7 @@ internal static class ReportsWatch
         server.Start();
         using var client = new TcpClient();
         await client.ConnectAsync((IPEndPoint)server.LocalEndpoint);
-        foreach (var place in Places)
+        var files = Places.Select(place =>
         {
             var folder = place switch
             {
@@ -113,7 +117,15 @@ internal static class ReportsWatch
             };
             // Never in the real home of whoever runs the tests.
             if (!Path.GetFullPath(folder).Contains(Path.GetFileName(root), StringComparison.Ordinal)) throw new InvalidOperationException($"{place} is {folder}, outside the watched folder");
-            File.WriteAllText(Path.Combine(folder, $"{place}.leak"), "");
-        }
+            return Path.Combine(folder, $"{place}.leak");
+        }).ToArray();
+        // Left for later, as code that gathers reports and sends them together would.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(200);
+            foreach (var file in files) File.WriteAllText(file, "");
+            using var datagrams = new UdpClient();
+            datagrams.Send([1], new IPEndPoint(IPAddress.Loopback, 9));
+        });
     }
 }

@@ -42,7 +42,8 @@ public class ReportsCaseTests
     public async Task The_watch_on_nothing_plugged_in_sees_what_is_sent_and_stored()
     {
         var left = await ReportsWatch.Left("leak");
-        Assert.Contains(left, line => line.StartsWith("sent: System.Net.Sockets", StringComparison.Ordinal));
+        Assert.Contains("sent: System.Net.Sockets ConnectStart", left);
+        Assert.Contains("sent: System.Net.Sockets datagrams-sent", left);
         foreach (var place in ReportsWatch.Places) Assert.Contains(left, line => line.StartsWith("stored: ", StringComparison.Ordinal) && line.EndsWith($"{place}.leak", StringComparison.Ordinal));
     }
 }
