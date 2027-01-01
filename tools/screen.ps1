@@ -167,12 +167,15 @@ $view = (Find "screen.photos.viewport").Current.BoundingRectangle
 [OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 80), [int]($view.Y + 480))
 Settle
 $result.refreshPull = (Times "photos pressed, by pointer.") -eq 1
-# A page whose content all fits still pulls.
-Start-Screen "screen-plain" "screen.row-3"
-$view = (Find "screen.photos").Current.BoundingRectangle
-[OuroScreenTouch]::Swipe([int]($view.X + $view.Width / 2), [int]($view.Y + 240), [int]($view.Y + 640))
-Settle
-$result.refreshPullWhenAllFits = (Times "photos pressed, by pointer.") -eq 1
+# A page whose content all fits still pulls, from a row and from the empty space under the last one.
+$result.pullsWhenAllFits = @(foreach ($from in 110, 240) {
+  Start-Screen "screen-plain" "screen.row-3"
+  $view = (Find "screen.photos").Current.BoundingRectangle
+  [OuroScreenTouch]::Swipe([int]($view.X + 60), [int]($view.Y + $from), [int]($view.Y + $from + 400))
+  Settle
+  "from $($from): $(Times "photos pressed, by pointer.")"
+}) -join ", "
+$result.refreshPullWhenAllFits = $result.pullsWhenAllFits -eq "from 110: 1, from 240: 1"
 Start-Screen
 (Find "screen.photos.refresh").GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 Settle
