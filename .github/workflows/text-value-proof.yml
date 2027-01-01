@@ -1,0 +1,30 @@
+name: Immediate text value proof
+on:
+  push:
+    branches: ["lane/**"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          & tools/newcomer/app.ps1 -Work out\newcomer -Evidence evidence
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-evidence
+          path: evidence

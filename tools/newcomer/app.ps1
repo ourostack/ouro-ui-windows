@@ -46,19 +46,28 @@ foreach ($way in $apps.Keys) {
     $said = @()
     [OuroHeard]::Times = 0
     [OuroHeard]::Listen($window)
-    foreach ($typed in "", "  ", "oat milk") {
-      (Find-ByAutomationId $window "input.name").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($typed)
-      # OuroTextField.Text follows its box a moment later, so a press in the same instant reads the text before.
-      Start-Sleep -Milliseconds 300
-      Invoke-OuroButton $button
+    $inputPattern = (Find-ByAutomationId $window "input.name").GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    $buttonPattern = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+    $typedWords = @("", "  ") + @(1..20 | ForEach-Object { "oat milk $_" })
+    $checks = @()
+    foreach ($typed in $typedWords) {
+      $inputPattern.SetValue($typed)
+      $buttonPattern.Invoke()
       Start-Sleep -Milliseconds 700
       # Empty, the line is not in the tree yet.
       $status = Find-ByAutomationId $window "Result"
-      $said += if ($status) { $status.Current.Name } else { "" }
+      $actual = if ($status) { $status.Current.Name } else { "" }
+      $said += $actual
+      $expected = if ($checks.Count -lt 2) { "Give the item a name, such as oat milk." } else { "Added $typed. $($checks.Count - 1) on your list." }
+      $checks += [ordered]@{ typed = $typed; expected = $expected; actual = $actual; passed = $actual -eq $expected }
+    }
+    $checks | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 "$Evidence\newcomer-$way.json"
+    if ($env:GITHUB_STEP_SUMMARY) {
+      "### Immediate SetValue then Invoke ($way)`n" + '```json' + "`n" + ($checks | ConvertTo-Json -Depth 4) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
     }
     & "$PSScriptRoot\..\screenshot.ps1" -ProcessName HelloOuro -Out "$Evidence\newcomer-$way.png"
-    Write-Host "newcomer ${way}: button '$($button.Current.Name)'; nothing typed: '$($said[0])'; spaces: '$($said[1])'; oat milk: '$($said[2])'; announced $([OuroHeard]::Times) times"
-    $ok = $button.Current.Name -eq "Add to list" -and $said[0] -eq "Give the item a name, such as oat milk." -and $said[1] -eq $said[0] -and $said[2] -eq "Added oat milk. 1 on your list." -and [OuroHeard]::Times -eq 3
+    Write-Host "newcomer ${way}: button '$($button.Current.Name)'; $(@($checks | Where-Object { $_.passed }).Count)/$($checks.Count) immediate presses matched; announced $([OuroHeard]::Times) times"
+    $ok = $button.Current.Name -eq "Add to list" -and @($checks | Where-Object { -not $_.passed }).Count -eq 0 -and [OuroHeard]::Times -eq $typedWords.Count
   } catch { Write-Host "newcomer ${way}: $_" }
   finally { [System.Windows.Automation.Automation]::RemoveAllEventHandlers(); Get-Process HelloOuro -ErrorAction SilentlyContinue | ForEach-Object { $_.Kill(); $_.WaitForExit(5000) | Out-Null } }
   if (-not $ok) { $bad++; Write-Host "::error::The README's app doesn't work from its $way" }
