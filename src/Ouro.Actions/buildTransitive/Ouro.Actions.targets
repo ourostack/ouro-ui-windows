@@ -1,4 +1,9 @@
 <Project>
+  <!-- OuroReports takes an action's name only as a constant, because a variable could hold what a person typed. The .NET SDK warns about
+       that (CA1857); here it stops the build. -->
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);CA1857</WarningsAsErrors>
+  </PropertyGroup>
   <!-- dotnet build -t:OuroActions, for an app that installed Ouro.Actions or Ouro.UI.Windows: copies core's generator into the app's
        ouro folder, where its actions file imports defineAction from, and writes the generated files. -->
   <Target Name="OuroActions">

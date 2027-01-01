@@ -114,7 +114,7 @@ Hosted Windows CI runs the native keyboard and agent scenarios in `tools/ideas.p
 
 | Package | What it is |
 | --- | --- |
-| `Ouro.Actions` (`src/Ouro.Actions`, plain .NET) | The runtime every door goes through: input checked against the schema, idempotency keys, an audit of every call, a yes from the person before a consequential action an agent prepared, and core's typed refusal for a person-only action at every agent door. Also the App Action URI reader, the MCP server, Ouro's composed tree (`OuroComposed`: core's `composed.mts` in C#, which validates an agent's tree against the app's catalog) and the A2UI adapter (`OuroA2UI`: core's `a2ui.mts` in C#), and the screen parts' rules (`OuroScreenRules`: core's `screen.mts` in C#, a preview). |
+| `Ouro.Actions` (`src/Ouro.Actions`, plain .NET) | The runtime every door goes through: input checked against the schema, idempotency keys, an audit of every call, a yes from the person before a consequential action an agent prepared, and core's typed refusal for a person-only action at every agent door. Also the App Action URI reader, the MCP server, Ouro's composed tree (`OuroComposed`: core's `composed.mts` in C#, which validates an agent's tree against the app's catalog) and the A2UI adapter (`OuroA2UI`: core's `a2ui.mts` in C#), the screen parts' rules (`OuroScreenRules`: core's `screen.mts` in C#, a preview), and [reports of what somebody did and whether it worked](#know-whether-it-worked) (`OuroReports`). |
 | `Ouro.UI.Windows` (`src/Ouro.UI.Windows`, WinUI 3) | `OuroComposedSurface`, which draws an agent's card, as a composed tree or as A2UI messages; `OuroScreen`, a preview, which draws an app's own screen from the same tree; and `OuroButton`, `OuroBadge`, `OuroCard`, `OuroItem`, `OuroCheckbox`, `OuroSwitch`, `OuroSelect`, `OuroField`, `OuroTextField`, `OuroSeparator`, `OuroDescriptionList`, `OuroTabs`, `OuroTabBar`, `OuroSidebar`, `OuroItemGroup`, `OuroSwipeActions`, `OuroReorderable`, `OuroConversationList`, `OuroDialog`, `OuroSheet`, `OuroConfirmDialog`, `OuroMessage`, `OuroReactionBar` and `OuroMessageList`, `OuroComposer`, `OuroTable`, `OuroPageHeader`, `OuroUpdateSurface`, from core's specs (`vendor/core/components`) and tokens, and `OuroRing`, a preview, from core's Turn rule. Each follows light and dark mode, a Windows contrast theme, the text size and the animation setting. An `OuroButton` with an `Action` runs it through `Ouro.Actions`. |
 | Ouro Shop (`samples/OuroShop`) | A shopping list whose buttons people press and agents call, with a gallery of every tone and variant, and of the fields, lists and update states (`--page updates`), and a card its agent composed (`--page composed`), and the same card arriving as A2UI messages (`--page a2ui`). The MSIX registers its App Actions and its MCP server. |
 
@@ -319,6 +319,46 @@ dotnet run
 ```
 
 `Confirm` asks the person before a consequential action an agent prepared. To keep a record of every call, give the runtime `new OuroJsonlAudit(path)` as its third argument.
+
+### Know whether it worked
+
+An app can say what somebody did, whether it worked and how long it took, in the same small report as [web](https://ui.ouroboros.bot/docs/action-reports/) and Apple. Plug in one function where the app starts, then wrap the few actions you want to know about:
+
+```csharp
+OuroReports.OnActionReport(report => counts.Add(report));
+
+await OuroReports.ReportAction("recipe-save", () => SaveAsync(recipe));
+```
+
+Each report, as JSON, looks like this. `outcome` is `worked`, `failed` or `cancelled`:
+
+```json
+{ "action": "recipe-save", "outcome": "worked", "ms": 412 }
+```
+
+- **Nothing leaves until you plug something in.** The kit names and calls no analytics service. `OnActionReport` returns a function that unplugs yours.
+- **What somebody typed stays out.** An action's name has to be a constant, so a variable there stops the build (`CA1857`). A name is lower-case words joined by `-` or `_`, starting with a letter, up to 40 characters, with no three digits together. Anything else is reported as `other`.
+- **Your action stays as it was.** You get its own answer or its own error, and a plugged-in function that fails loses only its report. It runs on the thread the action ended on, so switch to the window's before you touch a control.
+
+It worked when your function finishes. It failed when that throws, or answers `false`, a refused `HttpResponseMessage` or an `OuroOutcome` that isn't done. When your answer says no another way, pass `worked`:
+
+```csharp
+await OuroReports.ReportAction("recipe-save", () => SaveAsync(recipe), worked: answer => answer.Saved);
+```
+
+A cancelled task is `cancelled`. A `TimeoutException`, or an `HttpClient` that ran out of time, is `failed`. A `CancellationTokenSource` with a time limit looks like somebody's stop, so if your function uses one, also pass the token that only the person cancels: `cancellation: stop.Token`.
+
+An `OuroButton` with an `Action` runs it for you, so wrap the work in your handler's `case`. An agent's calls run there too and are counted with people's.
+
+When the result arrives somewhere else in your code, start the report first in the press's handler and finish it where you learn the result. Only the first finish counts:
+
+```csharp
+var finish = OuroReports.StartActionReport("recipe-save");
+// where the answer arrives
+finish(answer.Saved ? OuroActionOutcome.Worked : OuroActionOutcome.Failed);
+```
+
+When your app is trying two versions, pass the one the person saw, as `saw: new("save-words", "short")`, and the report names both.
 
 ### Try the sample
 
