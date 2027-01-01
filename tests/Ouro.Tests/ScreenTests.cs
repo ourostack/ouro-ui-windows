@@ -255,13 +255,34 @@ public class ScreenTests
         var (turns, got, gate) = Turns(Photos(3), e => Photos(3, sent: true));
         var first = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer));
         // The second tap lands while the app is still answering the first, on the button as it was.
-        Assert.True(turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer)).IsCompleted);
+        var second = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer));
+        Assert.False(second.IsCompleted);
         Assert.Single(got);
         gate.SetResult();
-        await first;
+        await Task.WhenAll(first, second);
         Assert.Equal(OuroPressOrigin.Pointer, Assert.Single(got).Origin);
         Assert.Equal((1, 1), (turns.Counted, turns.Refused));
         Assert.Equal("/id \"send\" is disabled.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+    }
+
+    [Fact]
+    public async Task Each_queued_event_waits_for_its_own_answer()
+    {
+        var firstAnswer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondAnswer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var turns = new OuroScreenTurns { Catalog = OuroScreenRules.Catalog(), Tree = Photos(3) };
+        turns.Answer = e => e.Id == "all" ? firstAnswer.Task : secondAnswer.Task;
+
+        var first = turns.Act(new OuroScreenEvent("all", "press"));
+        var second = turns.Act(new OuroScreenEvent("send", "press"));
+
+        Assert.False(first.IsCompleted);
+        Assert.False(second.IsCompleted);
+        firstAnswer.SetResult();
+        await first.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.False(second.IsCompleted);
+        secondAnswer.SetResult();
+        await second.WaitAsync(TimeSpan.FromSeconds(1));
     }
 
     [Fact]
@@ -269,9 +290,9 @@ public class ScreenTests
     {
         var (turns, got, gate) = Turns(Photos(3), e => e.Id == "all" ? Photos(5) : null);
         var first = turns.Act(new OuroScreenEvent("all", "press", null, OuroPressOrigin.Keyboard));
-        _ = turns.Act(new OuroScreenEvent("delete", "press", null, OuroPressOrigin.Pointer));
+        var second = turns.Act(new OuroScreenEvent("delete", "press", null, OuroPressOrigin.Pointer));
         gate.SetResult();
-        await first;
+        await Task.WhenAll(first, second);
         Assert.Equal(new[] { "all" }, got.Select(e => e.Id));
         Assert.Equal("/id \"delete\" changed after the person acted.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
         // The person sees five now, and their tap on it counts.
