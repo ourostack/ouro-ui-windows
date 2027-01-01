@@ -95,6 +95,10 @@ else {
     }
     row(`${n.component} reads as ${want.says}`, n.id, Boolean(e && e.controlType === `ControlType.${want.type}` && want.ok(e)), e ? `${e.controlType} "${e.name}"${e.helpText ? `, help "${e.helpText}"` : ""}${e.value != null ? `, value "${e.value}"` : ""}${e.toggleState ? `, ${e.toggleState}` : ""}${e.headingLevel ? `, level ${e.headingLevel}` : ""}` : "not found");
   }
+  const [week, items] = ["week", "items"].map((id) => find(`composed.${id}`, "Group")?.rect);
+  const beside = week && items && items.x >= week.x + week.width;
+  const middle = (r: any) => r.y + r.height / 2;
+  row("cards side by side in a row are centred on their line", "root", beside ? Math.abs(middle(week) - middle(items)) <= 1 : null, beside ? `middles at ${middle(week)} and ${middle(items)}` : "the two cards aren't side by side");
   const components = new Set(all(tree).map((n) => n.component));
   row("the card uses every catalog component", "*", components.size === 14, [...components].join(", "));
 }

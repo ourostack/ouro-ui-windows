@@ -130,7 +130,7 @@ public sealed partial class OuroPageHeader : ContentControl
         line = GetTemplateChild("Line") as Rectangle;
         row = GetTemplateChild("Row") as Grid;
         heading = GetTemplateChild("Heading") as FrameworkElement;
-        bar = new OuroWrapPanel { Spacing = Gap, Grows = false };
+        bar = new OuroWrapPanel { Spacing = Gap, Grows = false, Centres = false };
         row?.Children.Add(bar);
         Fill();
         Refresh();
