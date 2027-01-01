@@ -49,6 +49,9 @@ public static partial class OuroReports
 {
     private static readonly ConcurrentDictionary<object, Func<OuroActionReport, Task?>> Sinks = new();
 
+    /// <summary>What times an action. Tests hold it still, to check a time to the millisecond.</summary>
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
     /// <summary>
     /// Plugs in the function that receives your app's reports, and returns one that unplugs it. Until you call it, no report goes anywhere.
     /// </summary>
@@ -139,7 +142,8 @@ public static partial class OuroReports
     /// <param name="saw">The version the person saw, when the app is trying more than one.</param>
     public static Action<OuroActionOutcome> StartActionReport([ConstantExpected] string name, OuroActionTry? saw = null)
     {
-        var from = Stopwatch.GetTimestamp();
+        var clock = Clock;
+        var from = clock.GetTimestamp();
         var action = Checked(name, "action");
         var experiment = saw is null ? null : Checked(saw.Experiment, "experiment");
         var version = saw is null ? null : Checked(saw.Version, "version");
@@ -147,7 +151,7 @@ public static partial class OuroReports
         return outcome =>
         {
             if (Interlocked.Exchange(ref finished, 1) == 1) return;
-            Send(new OuroActionReport(action, outcome, (long)Math.Round(Stopwatch.GetElapsedTime(from).TotalMilliseconds), experiment, version));
+            Send(new OuroActionReport(action, outcome, (long)Math.Round(clock.GetElapsedTime(from).TotalMilliseconds), experiment, version));
         };
     }
 

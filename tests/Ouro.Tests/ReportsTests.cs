@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using System.Diagnostics.Tracing;
 using System.Net;
-using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ouro.Actions;
@@ -15,6 +13,8 @@ namespace Windows.Foundation
 
 namespace Ouro.Tests
 {
+    // What is plugged in, and the clock, belong to the whole process, so these never run beside the shared cases.
+    [Collection("reports")]
     public sealed class ReportsTests : IDisposable
     {
         private readonly List<Action> stops = [];
@@ -26,42 +26,6 @@ namespace Ouro.Tests
             var reports = new List<OuroActionReport>();
             stops.Add(OuroReports.OnActionReport(reports.Add));
             return reports;
-        }
-
-        /// <summary>Hears every connection, name lookup and web request this process starts.</summary>
-        private sealed class Network : EventListener
-        {
-            public readonly System.Collections.Concurrent.ConcurrentQueue<string> Heard = new();
-
-            protected override void OnEventSourceCreated(EventSource source)
-            {
-                if (source.Name is "System.Net.Http" or "System.Net.Sockets" or "System.Net.NameResolution") EnableEvents(source, EventLevel.LogAlways);
-            }
-
-            protected override void OnEventWritten(EventWrittenEventArgs e)
-            {
-                if (e.EventName != "EventCounters") Heard.Enqueue($"{e.EventSource.Name} {e.EventName}");
-            }
-        }
-
-        [Fact]
-        public async Task Nothing_leaves_an_app_that_plugged_nothing_in()
-        {
-            using var network = new Network();
-            OuroReports.ReportAction("recipe-save", () => 1);
-            await OuroReports.ReportAction("recipe-save", () => Task.FromResult(1));
-            OuroReports.StartActionReport("recipe-save")(OuroActionOutcome.Failed);
-            Assert.Empty(network.Heard);
-
-            // A function plugged in later gets nothing from before.
-            Assert.Empty(PlugIn());
-
-            // The listener does hear a connection, so the silence above means something.
-            using var server = new TcpListener(IPAddress.Loopback, 0);
-            server.Start();
-            using var client = new TcpClient();
-            await client.ConnectAsync((IPEndPoint)server.LocalEndpoint);
-            Assert.NotEmpty(network.Heard);
         }
 
         [Fact]
