@@ -418,7 +418,8 @@ const checks: Record<string, (kind: string) => Result> = {
   "text.reflows": (kind) => {
     const small = new Map(of("light", kind).map((x) => [key(x), x]));
     // A panel whose title is hidden has no title text to measure (its words are the content's).
-    const big = of("text225", kind).filter((x) => small.has(key(x)) && x.r.accessory !== "true" && x.r.collapsed !== "true" && x.r.hideTitle !== "true");
+    // Nor has a button that shows a symbol in place of its words.
+    const big = of("text225", kind).filter((x) => small.has(key(x)) && x.r.symbol !== "true" && x.r.accessory !== "true" && x.r.collapsed !== "true" && x.r.hideTitle !== "true");
     return all(big.map((x) => {
       const before = Number(small.get(key(x))!.r.textHeight), after = Number(x.r.textHeight);
       // The page header's case is as wide as a page, with its action at the far end at 100%, so stacking here comes from the text size.

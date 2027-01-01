@@ -94,7 +94,8 @@
     },
     "vendor/core/components/item.spec.json": {
       "from": "dist/hx/components/item.spec.json",
-      "sha256": "0a233d9af86442c57da9af298c76e91df47d40e9bc35610bba84bd12e6da7ccd"
+      "coreTag": "v1.18.8",
+      "sha256": "aba38750dd1d8514265fb9ae04e236fb8b0822668e9ac50c61d8c085709059e1"
     },
     "vendor/core/components/checkbox.spec.json": {
       "from": "dist/hx/components/checkbox.spec.json",

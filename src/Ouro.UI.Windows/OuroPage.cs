@@ -89,9 +89,9 @@ public sealed partial class OuroPage : UserControl
         layout.Children.Add(bar);
 
         children.Spacing = 16;
-        // A finger that lands between the rows or under the last one pulls too: without a background, it would touch nothing.
-        children.Background = scroll.Background = OuroUI.Brush(0);
-        scroll.SizeChanged += (_, _) => Overflow();
+        // A finger that lands between the rows or under the last one pulls too: what holds them fills the view, and has a background to touch.
+        children.Background = OuroUI.Brush(0);
+        scroll.SizeChanged += (_, _) => { FillView(); Overflow(); };
         children.SizeChanged += (_, _) => Overflow();
         Loaded += (_, _) => DispatcherQueue.TryEnqueue(Overflow);
         scroll.Content = children;
@@ -147,7 +147,10 @@ public sealed partial class OuroPage : UserControl
         var inset = value != "edge";
         children.Margin = inset ? new Thickness(16) : new Thickness(0);
         children.Spacing = inset ? 16 : 0;
+        FillView();
     }
+
+    private void FillView() => children.MinHeight = Math.Max(0, scroll.ActualHeight - children.Margin.Top - children.Margin.Bottom);
 
     /// <summary>
     /// Where each part in view is before new content arrives, from the one that crosses the top edge down; null when the person is at the

@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item",
-  "version": "1.3.0",
+  "version": "1.1.0",
   "summary": "A row in a list: a title, a description, leading media and trailing actions; pressable when it opens something.",
   "role": "group",
   "properties": [
@@ -46,26 +46,17 @@
         "lg"
       ],
       "default": "sm",
-      "description": "icon is a 40-point muted tile with a symbol or one emoji centred in it, hidden from assistive technology, and it stays a tile at the largest text sizes; sm, md and lg are 40, 64 and 112-point pictures."
-    },
-    {
-      "name": "fill",
-      "type": "string",
-      "description": "A colour of the app's own behind the row, such as #4eac63, the same in light and dark. The words are black or white, whichever reads better on it. How everything in and around the row is drawn: standard/hx/fills.md."
+      "description": "icon is a 40-point muted tile with a symbol, hidden from assistive technology; sm, md and lg are 40, 64 and 112-point pictures."
     }
   ],
   "slots": [
     {
       "name": "media",
-      "description": "An icon or a picture before the words. It only shows something: a control goes in actions or content. With a description or content it lines up with the top of the words, 3 points lower for icon and sm, and otherwise with their middle."
+      "description": "An icon or a picture before the words."
     },
     {
       "name": "actions",
-      "description": "Controls after the words, such as a badge or a button, centred on the title and description and never on the content. At the largest text sizes they go under the words, after any content."
-    },
-    {
-      "name": "content",
-      "description": "More under the description, such as badges, a quote or reactions. It lines up with the words, and gets the whole row at the largest text sizes. The row reads, and Tab goes, in this order: the row, its content, its actions."
+      "description": "Controls after the words, such as a badge or a button. They go under the words at the largest text sizes."
     }
   ],
   "events": [
@@ -81,15 +72,15 @@
     },
     {
       "name": "hover",
-      "description": "A pressable row under a pointer: a muted fill, or the hover shade of its own."
+      "description": "A pressable row under a pointer: a muted fill."
     },
     {
       "name": "pressed",
-      "description": "A pressable row held down: the muted fill a step stronger, or the pressed shade of its own."
+      "description": "A pressable row held down: the muted fill a step stronger."
     },
     {
       "name": "focused",
-      "description": "A pressable row with keyboard focus: the platform's focus ring. On a row with a fill it is inside the edge, in the words' colour."
+      "description": "A pressable row with keyboard focus: the platform's focus ring."
     }
   ],
   "tokens": {
@@ -109,8 +100,7 @@
     "mediaSm": 40,
     "mediaMd": 64,
     "mediaLg": 112,
-    "outlineInset": 16,
-    "fillInset": 16
+    "outlineInset": 16
   },
   "claims": [
     "keyboard.operable",
@@ -122,12 +112,12 @@
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "Its title; a pressable row is described by its description too. Words in its content are not part of its name, and may be beside the button instead of inside it.",
-    "keyboard": "A pressable row is one tab stop; Enter and Space press it. Controls in its content, then in its actions, are their own tab stops, and pressing one never presses the row. A tap on anything else in the content presses the row.",
+    "name": "Its title; a pressable row is described by its description too.",
+    "keyboard": "A pressable row is one tab stop; Enter and Space press it. Its actions are their own tab stops.",
     "web": "A <div> (or li, article); with href the title's link stretches over the row.",
-    "apple": "With onPress, one button named by its title, with its description as its value; what is in its content and actions stays its own: controls are pressed alone, and words are read after the row.",
-    "windows": "Pressable: UI Automation ControlType.Button with the Invoke pattern, named by its title, help text its description. Otherwise ControlType.Group named by its title. What is in its content and actions keeps its own elements.",
-    "android": "Pressable: one merged Role.Button node with OnClick, named by its title and description. Otherwise one merged node with no click action. Only the title and description merge: what is in its content and actions keeps its own nodes."
+    "apple": "With onPress, one button named by its title, with its description as its value; its actions stay their own controls.",
+    "windows": "Pressable: UI Automation ControlType.Button with the Invoke pattern, named by its title, help text its description. Otherwise ControlType.Group named by its title. Actions keep their own controls.",
+    "android": "Pressable: one merged Role.Button node with OnClick, named by its title and description. Otherwise one merged node with no click action. Actions keep their own nodes."
   },
   "cases": [
     {
@@ -166,134 +156,6 @@
         "focusable": false
       },
       "focusOrder": []
-    },
-    {
-      "id": "pressable-with-content",
-      "props": {
-        "title": "Maya",
-        "description": "6 minutes ago",
-        "mediaSize": "icon"
-      },
-      "slots": {
-        "content": "Like",
-        "actions": "React"
-      },
-      "person": "A row with a tile, the name and the time, a Like button under them, and a React button at the end, level with the name and time.",
-      "agent": {
-        "role": "button",
-        "name": "Maya",
-        "focusable": true
-      },
-      "focusOrder": [
-        {
-          "role": "button",
-          "name": "Maya"
-        },
-        {
-          "slot": "content"
-        },
-        {
-          "slot": "actions"
-        }
-      ]
-    },
-    {
-      "id": "pressable-with-words",
-      "props": {
-        "title": "Lentil soup",
-        "description": "30 minutes"
-      },
-      "slots": {
-        "content": "Vegan"
-      },
-      "person": "A row with a Vegan badge under the time. A tap on the badge opens the row.",
-      "agent": {
-        "role": "button",
-        "name": "Lentil soup",
-        "focusable": true,
-        "children": [
-          {
-            "role": "text",
-            "name": "Vegan"
-          }
-        ]
-      },
-      "focusOrder": [
-        {
-          "role": "button",
-          "name": "Lentil soup"
-        }
-      ]
-    },
-    {
-      "id": "filled",
-      "props": {
-        "title": "Maya",
-        "description": "6 minutes ago",
-        "mediaSize": "icon",
-        "fill": "#4eac63"
-      },
-      "slots": {
-        "actions": "React"
-      },
-      "person": "A green row, edge to edge, with its name and time in black, a black tile, and a shut ring's round button at the end, black with a green smiling face.",
-      "agent": {
-        "role": "group",
-        "name": "Maya",
-        "focusable": false
-      },
-      "focusOrder": [
-        {
-          "slot": "actions"
-        }
-      ]
-    },
-    {
-      "id": "filled-with-card",
-      "props": {
-        "title": "Leo",
-        "description": "2 hours ago",
-        "fill": "#51554d"
-      },
-      "slots": {
-        "content": "Like"
-      },
-      "person": "A dark row with white words. Under them is a white card with dark words in it, a dark badge with white words, and an outline Like button with a dark edge and dark words.",
-      "agent": {
-        "role": "group",
-        "name": "Leo",
-        "focusable": false
-      },
-      "focusOrder": [
-        {
-          "slot": "content"
-        }
-      ]
-    },
-    {
-      "id": "static-with-content",
-      "props": {
-        "title": "Leo",
-        "description": "2 hours ago"
-      },
-      "slots": {
-        "content": "Like",
-        "actions": "React"
-      },
-      "person": "The same row without a tile. Only its two buttons can be pressed.",
-      "agent": {
-        "role": "group",
-        "name": "Leo",
-        "focusable": false
-      },
-      "focusOrder": [
-        {
-          "slot": "content"
-        },
-        {
-          "slot": "actions"
-        }
-      ]
     }
   ],
   "platforms": {

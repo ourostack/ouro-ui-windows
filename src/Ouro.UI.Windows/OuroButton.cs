@@ -212,7 +212,7 @@ public sealed partial class OuroButton : Button
         OuroUI.Report(this, IsBusy ? "Busy" : "", "button",
             ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)),
             ("edge", OuroPaint.Hex(paint.Edge)), ("behind", OuroPaint.Hex(onFill?.Fill ?? paint.Behind(OuroUI.Surface(this)))),
-            ("pressScale", OuroUI.PressScale), ("trimmed", label.IsTextTrimmed), ("textHeight", Math.Round(label.ActualHeight)));
+            ("pressScale", OuroUI.PressScale), ("symbol", IsSymbol), ("trimmed", label.IsTextTrimmed), ("textHeight", Math.Round(label.ActualHeight)));
     }
 }
 

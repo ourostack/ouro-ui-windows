@@ -1,8 +1,8 @@
 // What comes from ouro-ui-core is vendored from a release, by SHA-256, and never edited (AGENTS.md).
 // core-provenance.json names the core tag and, for each file here, the path it came from and its hash. Most come from
 // the release's dist/; the composed tree's conformance cases live only in core's source tree, so they come from the
-// tag itself (`"source": "tag"`). A case file with a coreTag of its own is at that release instead, the newest one the C#
-// here passes.
+// tag itself (`"source": "tag"`). A case file or a component's spec with a coreTag of its own is at that release instead, the
+// newest one the C# here passes.
 //
 //   node scripts/provenance.mjs check            every vendored file matches its recorded hash, every recorded hash
 //                                                matches the release's dist-manifest.json or the file at the tag, and
