@@ -40,10 +40,10 @@ internal sealed class Keys(string app)
         return shop;
     }
 
-    public object Run(JsonElement scenarios)
+    public object Run(IEnumerable<JsonElement> scenarios)
     {
         var done = new List<object>();
-        foreach (var s in scenarios.EnumerateArray())
+        foreach (var s in scenarios)
         {
             if (!s.TryGetProperty("do", out var steps)) continue;
             foreach (var on in s.GetProperty("cases").EnumerateObject())

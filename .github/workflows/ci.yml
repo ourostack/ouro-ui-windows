@@ -161,14 +161,21 @@ jobs:
           name: nvda-evidence
           path: evidence
 
-  windows:
+  windows-part:
     # The kit on a free windows-latest runner (Windows Server, so no App Actions runtime, no Agent Registry and no
     # Mica: README). Build the kit and Ouro Shop, package and install the MSIX, then check that agents and people agree
     # (X-ray), that every component passes core's claims under the Windows settings they name, that the composed tree
-    # is drawn and pressed as it says, and measure the feel.
-    name: windows
+    # is drawn and pressed as it says, and measure the feel. One desktop has one keyboard and one window in front, so the work
+    # is shared out over several machines, by how long each step took on 2027-01-01, to end in single-digit minutes (#235). `windows` below
+    # puts their evidence together, judges it, and is the check a merge needs. A step names the part that runs it (tools/ci-parts.test.mts).
+    name: windows-part (${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy:
+      # Each part's failures are worth reading, whatever another part did.
+      fail-fast: false
+      matrix:
+        part: [app, touch, pages, keys-1, keys-2, themes]
     defaults:
       run:
         shell: powershell
@@ -209,16 +216,18 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $size = { param($d) [math]::Round(((Get-ChildItem -Recurse $d | Measure-Object Length -Sum).Sum / 1MB), 1) }
           [ordered]@{ buildSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1); appOutputMB = (& $size out/app); mcpOutputMB = (& $size out/mcp) } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:EV\build.json"; Get-Content "$env:EV\build.json"
+      - name: The Windows settings every part starts from
+        run: tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
       - name: UI Automation is loaded as soon as an app uses the kit
         # Without it, some windows opened with nothing for a screen reader or an agent to read (#158).
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           dotnet publish tools/startup -c Release -o out/startup
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           out\startup\OuroStartupCheck.exe
           exit $LASTEXITCODE
       - name: The optional idea board, by keyboard and through the app's agent interface
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           & tools/ideas.ps1 -Command $env:APP -Out "$env:EV\ideas.json"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -232,6 +241,7 @@ jobs:
           } finally { & tools/a11y.ps1 -TextScale 100 -Contrast off }
           '```json' + "`n" + (Get-Content "$env:EV\ideas.json" -Raw) + "`n" + '```' | Add-Content $env:GITHUB_STEP_SUMMARY
       - name: Package, sign and install the MSIX
+        if: matrix.part == 'app' || matrix.part == 'pages'
         run: |
           & tools/pack.ps1 -AppDir out\app -McpDir out\mcp -Generated samples\OuroShop\Generated -Manifest samples\OuroShop\package\AppxManifest.xml -Out out\msix
           Copy-Item out\msix\package.json "$env:EV\package.json"
@@ -239,6 +249,7 @@ jobs:
           Copy-Item "$($pkg.InstallLocation)\Assets\Actions\app-actions.json" "$env:EV\registered-app-actions.json"
           Copy-Item "$($pkg.InstallLocation)\Assets\Mcp\manifest.json" "$env:EV\registered-mcpb-manifest.json"
       - name: Ask Windows for its App Actions catalog and Agent Registry
+        if: matrix.part == 'app'
         continue-on-error: true
         run: |
           out\catalog\OuroShop.Catalog.exe | Set-Content -Encoding utf8 "$env:EV\catalog.json"; Get-Content "$env:EV\catalog.json"
@@ -252,12 +263,14 @@ jobs:
           Get-Content "$env:EV\odr-mcp-list.txt" | Add-Content $text
           & tools/render-text.ps1 -In $text -Out "$env:EV\app-action-registration.png" -Title "Ouro Shop: what Windows registered (rendered from CI output)"
       - name: Windows registered both agent doors, with the actions the declarations generate
+        if: matrix.part == 'app'
         run: |
           node tools/registration-check.mts "$env:EV\package.json" "$env:EV\registered-app-actions.json" samples/OuroShop/Generated/app-actions.json "$env:EV\registered-mcpb-manifest.json" samples/OuroShop/Generated/mcpb.manifest.json "$env:EV\registration-check.json"
           $r = Get-Content "$env:EV\registration-check.json" | ConvertFrom-Json
           $odr = Get-Content "$env:EV\odr-mcp-list.txt" -Raw
           "Windows registered the doors [$($r.doors -join ', ')] for $($r.actions.Count) App Actions and $($r.tools.Count) MCP tools. Whether Windows lists them to agents: $(if ($odr -match 'not on this machine') { 'not checked, the runner has no On-device Agent Registry' } else { 'odr.exe answered, see odr-mcp-list.txt' })" | Add-Content $env:GITHUB_STEP_SUMMARY
       - name: MCP server, from the package, asks the person before a consequential call
+        if: matrix.part == 'app'
         run: |
           $answer = Start-Process powershell -PassThru -NoNewWindow -RedirectStandardOutput "$env:EV\answer-dialog.log" -ArgumentList "-NoProfile", "-File", "tools\answer-dialog.ps1", "-Title", "`"Ouro Shop: Share list`"", "-Press", "No", "-Out", "$env:EV\confirm-mcp.json", "-Screenshot", "$env:EV\confirm-mcp.png"
           node tools/mcp-probe.mts "$env:EV\mcp-probe.json" "$env:LOCALAPPDATA\Microsoft\WindowsApps\OuroShop.Mcp.exe"
@@ -266,7 +279,7 @@ jobs:
           Get-Content "$env:EV\answer-dialog.log" -ErrorAction SilentlyContinue
           exit $code
       - name: Drag a Reorderable row from its handle, and click it, with a real mouse
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           & tools/pointer.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\pointer-reorder-row.json" -Grab row
           $row = $LASTEXITCODE
@@ -276,12 +289,12 @@ jobs:
           $click = $LASTEXITCODE
           exit ([int]($row -ne 0 -or $handle -ne 0 -or $click -ne 0))
       - name: Dismiss a Sheet with touch
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'touch' }}
         run: |
           & tools/sheet-touch.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\sheet-touch.json"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Read and reach all of a panel in a short window with text at 225%
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'touch' }}
         run: |
           & tools/a11y.ps1 -TextScale 225
           $code = 1
@@ -292,7 +305,7 @@ jobs:
           exit $code
       - name: How much of each frame a long conversation takes
         # After packaging: a failure here would skip it, and the pages below open ouro-shop:// links that only the package registers.
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           $out = "$env:EV\long-chat-frames.json"
           $app = Start-Process -FilePath out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $out -PassThru
@@ -310,7 +323,7 @@ jobs:
           if (-not $t.newMessage.inView) { Write-Host "::error::A message arrived for a reader at the bottom, and the list didn't follow it"; exit 1 }
           if ($t.newMessage.longestFrameMs -ge 50) { Write-Host "::error::A new message held a frame for $($t.newMessage.longestFrameMs) ms, over 50 ms"; exit 1 }
       - name: Turn a Ring by touch, by key and through UI Automation, with and without motion, and film a flick
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'touch' }}
         run: |
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
           & tools/ring.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\ring.json" -Film "$env:EV\ring-film" -Screenshot "$env:EV\ring.png"
@@ -328,12 +341,12 @@ jobs:
           } else { Write-Host "::warning::No film of the ring: ffmpeg isn't here, so its frames are in ring-film" }
           exit $code
       - name: Press an app's own screen by touch, by key and through UI Automation, and refuse a press that no longer counts
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'touch' }}
         run: |
           & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Read each page as people and agents see it, under each setting
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |
           $pages = { param([string]$s, [string]$extra = "", [switch]$Shots)
             $a = @{}; if ($Shots) { $a.Screenshot = "$env:EV\list-$s.png" }
@@ -390,50 +403,43 @@ jobs:
           & $pages contrast -Shots
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
       - name: The composed tree, drawn and pressed (fields, a run, a confirm, a handoff), sent itself and as A2UI
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |
           & tools/composed.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\composed-presses.json" -Screenshot "$env:EV\composed-confirm.png"
           & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page a2ui --theme light" -ProcessName OuroShop.WinUI -ReadyId composed.add_item -Out "$env:EV\uia-a2ui-light.json" -Screenshot "$env:EV\a2ui-light.png"
           & tools/a2ui.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\a2ui-presses.json"
-          node tools/composed.mts $env:EV
-          $code = $LASTEXITCODE
-          Get-Content "$env:EV\composed.md" | Add-Content $env:GITHUB_STEP_SUMMARY
-          exit $code
-      - name: X-ray (agents and people agree)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - name: The keys each spec names, with a real keyboard, for the components before reorderable
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
         run: |
-          node tools/xray.mts samples/OuroShop/shopping.actions.mts $env:EV
-          $code = $LASTEXITCODE
-          Get-Content "$env:EV\xray.md" | Add-Content $env:GITHUB_STEP_SUMMARY
-          exit $code
-      - name: Every spec case, with a real keyboard, in every theme
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+          out\walk\OuroShop.Walk.exe keys $env:APP "$env:EV\keys-1.json" tools\walk\keys.json until reorderable
+          exit $LASTEXITCODE
+      - name: The keys each spec names, with a real keyboard, for reorderable and the components after it
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-2' }}
         run: |
-          $failed = 0
-          out\walk\OuroShop.Walk.exe keys $env:APP "$env:EV\keys.json" tools\walk\keys.json
-          if ($LASTEXITCODE) { $failed = 1 }
-          $read = { param([string]$setting, [string[]]$look)
-            out\walk\OuroShop.Walk.exe read $env:APP "$env:EV\tree-$setting.json" $setting @look
-            if ($LASTEXITCODE) { $script:failed = 1 }
-          }
-          foreach ($theme in "pearl", "abyss", "brass", "chart", "cookbook", "coral") {
-            foreach ($mode in "light", "dark") { & $read "$theme-$mode" @("--ouro-theme", $theme, "--theme", $mode) }
-          }
+          out\walk\OuroShop.Walk.exe keys $env:APP "$env:EV\keys-2.json" tools\walk\keys.json from reorderable
+          exit $LASTEXITCODE
+      - name: Every spec case, in one theme and under a contrast theme
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-2' }}
+        run: |
+          & tools/themes.ps1 -Themes coral
+          $code = $LASTEXITCODE
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
-          foreach ($mode in "light", "dark") { & $read "pearl-$mode-contrast" @("--ouro-theme", "pearl", "--theme", $mode) }
+          & tools/themes.ps1 -Themes pearl -Suffix "-contrast"
+          if ($LASTEXITCODE) { $code = $LASTEXITCODE }
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
-          exit $failed
+          exit $code
+      - name: Every spec case, in the other themes
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'themes' }}
+        run: |
+          & tools/themes.ps1 -Themes pearl, abyss, brass, chart, cookbook
+          exit $LASTEXITCODE
       - name: Core's behaviour cases, replayed with real keys, clicks and UI Automation
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
         run: |
           out\walk\OuroShop.Walk.exe replay $env:APP "$env:EV\replay.json" vendor\core\components
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tools/replay.mts $env:EV
-          $code = $LASTEXITCODE
-          Get-Content "$env:EV\replay.md" | Add-Content $env:GITHUB_STEP_SUMMARY
-          exit $code
+          exit $LASTEXITCODE
       - name: Core's list journey, read as assistive technology reads it and compared with web's and with the reading accepted before
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
         run: |
           out\walk\OuroShop.Walk.exe journey $env:APP "$env:EV\list.windows.json" vendor\core\journeys\list.journey.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -442,22 +448,15 @@ jobs:
           node tools/journey.mts "$env:EV\list.windows.json"
           if ($LASTEXITCODE) { $code = $LASTEXITCODE }
           exit $code
-      - name: Core's claims, for every component
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          node tools/claims.mts $env:EV
-          $code = $LASTEXITCODE
-          Get-Content "$env:EV\claims.md" | Add-Content $env:GITHUB_STEP_SUMMARY
-          exit $code
       - name: Measure feel (unpackaged and MSIX)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           & tools/measure.ps1 -Label "Ouro Shop (unpackaged)" -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\measure-app.json"
           & tools/measure.ps1 -Label "Ouro Shop (MSIX)" -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\OuroShop.exe" -ProcessName OuroShop.WinUI -Out "$env:EV\measure-msix.json"
           node tools/measure-report.mts "$env:EV\measure.md" "$env:EV\measure-app.json" "$env:EV\measure-msix.json"
           Get-Content "$env:EV\measure.md" | Add-Content $env:GITHUB_STEP_SUMMARY
       - name: Somebody who installed the package can build and use the README's window
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           & tools/newcomer/app.ps1 -Work out\newcomer -Evidence $env:EV
           exit $LASTEXITCODE
@@ -480,5 +479,71 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          name: windows-evidence-${{ matrix.part }}
+          path: evidence
+          overwrite: true
+
+  windows:
+    # The check a merge needs: every part passed, and what they saw together holds. Core's claims, the X-ray and the composed tree each read evidence from
+    # more than one part. ourostack/ouro-ui's cross-kit table reads this job's log by its name.
+    name: windows
+    needs: windows-part
+    # Always: a required check that is skipped counts as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows-evidence-*
+          path: parts
+      - name: Put the parts' evidence together
+        run: |
+          mkdir -p evidence
+          for part in parts/*/; do cp -R "$part." evidence/; done
+          jq -s add evidence/keys-1.json evidence/keys-2.json > evidence/keys.json
+      - name: The composed tree (fields, a run, a confirm, a handoff), sent itself and as A2UI
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          node tools/composed.mts evidence || code=$?
+          cat evidence/composed.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: X-ray (agents and people agree)
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          node tools/xray.mts samples/OuroShop/shopping.actions.mts evidence || code=$?
+          cat evidence/xray.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Core's behaviour cases, as core says they end
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          node tools/replay.mts evidence || code=$?
+          cat evidence/replay.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Core's claims, for every component
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          node tools/claims.mts evidence || code=$?
+          cat evidence/claims.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
           name: windows-evidence
           path: evidence
+          overwrite: true
+      - name: Every part passed
+        if: always()
+        env:
+          RESULT: ${{ needs.windows-part.result }}
+        run: |
+          echo "The parts together: $RESULT"
+          [ "$RESULT" = success ] || { echo "::error::A windows-part job didn't pass: $RESULT"; exit 1; }
