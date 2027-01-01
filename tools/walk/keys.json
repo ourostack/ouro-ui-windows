@@ -33,6 +33,17 @@
       "cases": { "clearable": {} },
       "do": ["focus Edit|Search recipes", "keys Tab", "at Button|Clear", "keys Enter", "hears change ", "state Edit|Search recipes = value \"\"", "at Edit|Search recipes"] },
 
+    { "component": "page", "says": ["Where there is a refresh button it is the first tab stop, before what the page holds."], "walk": true,
+      "cases": { "plain": { "n": "Open settings" }, "button-keeps-its-width": { "n": "Share" }, "own-colour-refreshable": { "n": "Look for new ones" }, "refreshing": { "n": "Refresh" } },
+      "do": ["focus Button|{n}", "at Button|{n}"] },
+    { "component": "page", "says": ["Space, the arrow keys, Page Up and Page Down, Home and End scroll the page as the platform's own do."],
+      "cases": { "scrolling": {} },
+      "do": ["focus #screen.scrolling.viewport", "keys Space Down PageDown End Home Up PageUp", "at #screen.scrolling.viewport"] },
+    { "component": "page", "says": ["With a keyboard, Cmd-R refreshes on Apple, and Ctrl-R or F5 on Windows and Android.", "On the web those keys stay the browser's."], "events": ["refresh"],
+      "unobserved": "Cmd-R and browser behavior are platform-specific and are not Windows inputs.",
+      "cases": { "own-colour-refreshable": {} },
+      "do": ["focus Button|Look for new ones", "keys Ctrl+R", "hears refresh", "keys F5", "hears refresh", "at Button|Look for new ones"] },
+
     { "component": "select", "says": ["One tab stop for the button"], "walk": true },
     { "component": "select", "says": ["Space, Enter or Down opens the list on the chosen option, or on the first when none is chosen", "the arrows move through it", "Enter chooses and Escape closes it without choosing, and either way focus returns to the button"], "events": ["press", "change"], "closes": ["Escape", "choice"],
       "cases": { "course": {} },

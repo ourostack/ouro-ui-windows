@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item-group",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "A labelled list of Items, with a line between the rows, an optional numbering and a message when it has none.",
   "role": "group",
   "properties": [
@@ -19,7 +19,7 @@
         "outline"
       ],
       "default": "divided",
-      "description": "divided draws a line between rows; plain draws none; outline puts the whole list in one bordered box."
+      "description": "divided draws a line between rows, but none above or below a row with a fill (standard/hx/fills.md); plain draws none; outline puts the whole list in one bordered box."
     },
     {
       "name": "ordered",
@@ -30,7 +30,7 @@
     {
       "name": "empty",
       "type": "string",
-      "description": "What to show in place of the list when there are no rows, such as \"No recipes yet\"."
+      "description": "What to show in place of the list and its label when there are no rows, such as \"No recipes yet\". Without it, a list with no rows shows only its label."
     }
   ],
   "slots": [
@@ -67,7 +67,7 @@
   "accessibility": {
     "name": "Its label, with the count of rows (\"Recipes, list, 3 items\"); an ordered list also gives each row's place.",
     "keyboard": "The group is not a tab stop. Each pressable row is its own tab stop, in order.",
-    "web": "A <ul> (an <ol> when ordered) named by its label or an aria-label, each Item wrapped in an <li>; with no rows and an empty message, the message replaces the list.",
+    "web": "A <ul> (an <ol> when ordered) named by its label or an aria-label, each Item wrapped in an <li>; with no rows and an empty message, the message replaces the list and its label.",
     "apple": "A container of OuroItems, with the label as the accessibility label of the group.",
     "windows": "UI Automation ControlType.List named by its label, each row a ControlType.ListItem; the Items keep their own Invoke pattern.",
     "android": "A collection (CollectionInfo with the row count) named by its label, each row a collection item; an ordered list adds each row's position."
@@ -109,7 +109,7 @@
         "label": "Recipes",
         "empty": "No recipes yet"
       },
-      "person": "No rows: the words \"No recipes yet\" in muted text take the list's place.",
+      "person": "No rows: the words \"No recipes yet\" in muted text take the place of the list and its label.",
       "agent": {
         "role": "text",
         "name": "No recipes yet",

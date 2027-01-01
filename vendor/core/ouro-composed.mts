@@ -54,11 +54,11 @@ const TONES = ["neutral", "info", "success", "warning", "danger"] as const;
  */
 export const COMPONENTS: Readonly<Record<string, ComponentSpec>> = Object.freeze({
   Card: {
-    description: "A raised surface that groups one thing's content; its children stack vertically.",
+    description: "A raised surface that groups one thing's content; its children stack vertically, as in a vertical Stack.",
     props: { children: { description: "What the card holds, top to bottom.", required: true, type: { kind: "children" } } },
   },
   Stack: {
-    description: "Lays children out in a column or a row with HX spacing.",
+    description: "Lays children out in a column or a row with HX spacing. In a column, children keep their own width from the leading edge, and cards, images, alerts, fields and separators fill it. In a row, children keep their own size, centred on their line.",
     props: {
       children: { description: "What the stack holds, in order.", required: true, type: { kind: "children" } },
       direction: { description: "vertical stacks top to bottom; horizontal lays out a row that wraps.", type: { kind: "enum", values: ["vertical", "horizontal"], default: "vertical" } },
@@ -282,7 +282,7 @@ export function agentPressProblem(cat: Catalog, name: unknown): { message: strin
 // ---------------------------------------------------------------------------------------------------------------
 
 // ---- Ouro HX's accessible-name rule (standard/hx/accessible-names.md). src/accessible-name.mts is its source, and
-// ---- pnpm hx:names copies it into src/actions.mts, src/composed.mts and src/chat-choice.mts byte for byte. Begin.
+// ---- pnpm hx:names copies it into src/actions.mts, src/composed.mts, src/chat-choice.mts and src/ideas.mts byte for byte. Begin.
 
 /** What can be wrong with an accessible name, in the order the rule checks it. */
 export type NameProblem = "empty" | "not-one-line" | "no-letter-or-number" | "machine-id" | "visible-words-missing";

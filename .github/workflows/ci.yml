@@ -387,6 +387,7 @@ jobs:
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page ring $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.ring.size -Out "$env:EV\uia-ring-$s.json" @q
             $v = @{}; if ($Shots) { $v.Screenshot = "$env:EV\screen-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-screen-$s.json" @v
+            if ($Shots) { & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-plain $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-screen-plain-$s.json" -Screenshot "$env:EV\screen-plain-$s.png" }
           }
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
           & $pages light "--theme light" -Shots

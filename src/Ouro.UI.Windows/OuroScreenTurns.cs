@@ -9,7 +9,7 @@ namespace Ouro.UI.Windows;
 /// <summary>A screen's events, in turn: each is checked when its turn comes, and only one that counts reaches the app.</summary>
 internal sealed class OuroScreenTurns
 {
-    private readonly Queue<(JsonObject Event, JsonObject Drawn)> waiting = new();
+    private readonly Queue<(JsonObject Event, JsonObject Drawn, TaskCompletionSource? Completion)> waiting = new();
     private bool answering;
 
     /// <summary>The catalog the newest tree passed with.</summary>
@@ -39,8 +39,18 @@ internal sealed class OuroScreenTurns
     public Task Act(OuroScreenEvent e)
     {
         if (Tree is null) return Task.CompletedTask;
-        waiting.Enqueue((e.ToJson(), Tree));
+        waiting.Enqueue((e.ToJson(), Tree, null));
         return Turns();
+    }
+
+    /// <summary>Acts like <see cref="Act"/> but completes when this event has had its turn, even if it waited.</summary>
+    public Task ActAndWait(OuroScreenEvent e)
+    {
+        if (Tree is null) return Task.CompletedTask;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        waiting.Enqueue((e.ToJson(), Tree, completion));
+        _ = Turns();
+        return completion.Task;
     }
 
     private async Task Turns()
@@ -51,18 +61,28 @@ internal sealed class OuroScreenTurns
         {
             while (waiting.TryDequeue(out var next))
             {
-                IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") } : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
-                if (problems.Count > 0)
+                try
                 {
-                    // A refused event does nothing.
-                    Refused++;
-                    Refusal = problems[0];
+                    IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") } : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
+                    if (problems.Count > 0)
+                    {
+                        // A refused event does nothing.
+                        Refused++;
+                        Refusal = problems[0];
+                        Changed?.Invoke();
+                        next.Completion?.TrySetResult();
+                        continue;
+                    }
+                    Counted++;
                     Changed?.Invoke();
-                    continue;
+                    if (Answer is { } answer) await answer(Read(next.Event));
+                    next.Completion?.TrySetResult();
                 }
-                Counted++;
-                Changed?.Invoke();
-                if (Answer is { } answer) await answer(Read(next.Event));
+                catch (Exception error)
+                {
+                    next.Completion?.TrySetException(error);
+                    throw;
+                }
             }
         }
         finally

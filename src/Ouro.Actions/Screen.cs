@@ -99,6 +99,20 @@ public static class OuroScreenRules
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["press"] = new("A person pressed it.", new Dictionary<string, OuroScreenField>()) },
             NamedBy: "label"),
+        ["Screen.Page"] = new(
+            new("A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree.", new Dictionary<string, OuroComposedProp>
+            {
+                ["title"] = new("The page's name, in the bar.", OuroPropKind.String, true),
+                ["fill"] = new("A colour of the app's own for the bar, such as #6b3f1d, the same in light and dark. The kit draws what is on it black or white, whichever reads better.", OuroPropKind.String),
+                ["layout"] = Choice("inset puts margins around the children and a gap between them; edge has neither, for rows that run from side to side.", ["inset", "edge"], "inset"),
+                ["refreshable"] = Flag("A person can ask for what's new, by pulling the page down or with the platform's other ways."),
+                ["refreshing"] = Flag("What's new is on its way, whoever asked. The page can still be used, and can't be refreshed again."),
+                ["refreshLabel"] = new("The name of the button or action that refreshes, when Refresh isn't right.", OuroPropKind.String),
+                ["refreshingLabel"] = new("What assistive technology says while it refreshes, when Refreshing isn't right.", OuroPropKind.String),
+                ["children"] = new("What it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1.", OuroPropKind.Children, true),
+            }),
+            new Dictionary<string, OuroScreenEventSpec> { ["refresh"] = new("A person asked for what's new.", new Dictionary<string, OuroScreenField>()) },
+            NamedBy: "title"),
     });
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -298,6 +312,7 @@ public static class OuroScreenRules
         var problems = OuroComposed.ValidateTree(catalog.Shown, tree).ToList();
         // ValidateTree has said so; the walk below would exhaust the stack, or couldn't read a key named twice.
         if (OuroComposed.TooNested(tree) is not null || OuroComposed.Twice(tree, "") is not null) return problems;
+        var isPage = IsString(tree?["component"], out var rootComponent) && rootComponent == "Screen.Page";
         var seen = new HashSet<string>(StringComparer.Ordinal);
         void Visit(JsonNode? n, string at)
         {
@@ -306,6 +321,10 @@ public static class OuroScreenRules
             if (!seen.Add(id)) problems.Add(new($"{at}/id", $"{Quote(id)} is another node's id. Fix: give each its own, and never one that meant something else."));
             var props = (JsonObject)node["props"]!;
             var part = catalog.Components.GetValueOrDefault(component);
+            if (component == "Screen.Page" && at.Length > 0)
+                problems.Add(new($"{at}/component", "Screen.Page is a whole screen, so it holds the others. Fix: make it the root."));
+            if (isPage && component == "Heading" && Level(props["level"]) == 1)
+                problems.Add(new($"{at}/props/level", "The page's title is its one level 1 heading. Fix: use level 2 or 3."));
             if (part?.NamedBy is { } namedBy)
             {
                 var hasWords = props.TryGetPropertyValue(namedBy, out var words);
@@ -323,6 +342,14 @@ public static class OuroScreenRules
                 {
                     problems.Add(new($"{at}/props/{namedBy}", $"{component} needs {namedBy} or an @label: a screen reader speaks it."));
                 }
+            }
+            if (component == "Screen.Page")
+            {
+                foreach (var key in new[] { "refreshLabel", "refreshingLabel" })
+                    if (IsString(props[key], out var words) && OuroAccessibleName.Fault(words) is { } fault)
+                        problems.Add(new($"{at}/props/{key}", $"{key} {fault}"));
+                if (IsString(props["fill"], out var fill) && !Regex.IsMatch(fill, "^#[0-9a-f]{6}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    problems.Add(new($"{at}/props/fill", $"fill is {Quote(fill)}, which isn't a colour. Fix: # and six hex digits, such as #4eac63."));
             }
             // An event names one of these, so each is there once, as a child's id is.
             foreach (var e in part?.Events.Values ?? Enumerable.Empty<OuroScreenEventSpec>())
@@ -507,6 +534,8 @@ public static class OuroScreenRules
             var props = PropsOf(node);
             if (IsTrue(props["disabled"])) return No("/id", $"{Quote(id)} is disabled.");
             if (component == "Screen.Button" && IsTrue(props["busy"])) return No("/id", $"{Quote(id)} is busy.");
+            if (component == "Screen.Page" && name == "refresh" && !IsTrue(props["refreshable"])) return No("/id", $"{Quote(id)} isn't refreshable.");
+            if (component == "Screen.Page" && name == "refresh" && IsTrue(props["refreshing"])) return No("/id", $"{Quote(id)} is refreshing.");
             if (TopCover(catalog, (JsonObject)tree!) is { } cover && !path.Contains(cover)) return No("/id", $"{Quote(id)} is behind {Quote(IdOf(cover))}.");
             bool IsExact(JsonObject n) => catalog.Components.GetValueOrDefault(ComponentOf(n))?.Exact == true || IsTrue(PropsOf(n)["exact"]);
             var before = PathTo((JsonObject)drawn!, id);

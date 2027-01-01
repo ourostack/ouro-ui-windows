@@ -52,7 +52,7 @@ What's still missing:
 
 ## An app's own screen (a preview)
 
-`OuroScreen` draws one of your app's own screens from Ouro's composed tree, as `OuroComposedSurface` draws an agent's card. It is a preview, as core's [screen components](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-12-29-screen-components.md) are: it may change without notice until an app has shipped with it on iPhone, Android and the web. Today it draws HX's components that only show things, `Screen.Button` (Ouro HX's button, with every prop of core's `button.spec.json` but `action`, plus `exact`) and your own `App.` parts, each made by the control you give it in `Parts`. Sheets, lists, text fields and a host that runs an app's code come later.
+`OuroScreen` draws one of your app's own screens from Ouro's composed tree, as `OuroComposedSurface` draws an agent's card. It is a preview, as core's [screen components](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-12-29-screen-components.md) are: it may change without notice until an app has shipped with it on iPhone, Android and the web. Today it draws HX's components that only show things, `Screen.Button` (Ouro HX's button, with every prop of core's `button.spec.json` but `action`, plus `exact`), `Screen.Page` and your own `App.` parts, each made by the control you give it in `Parts`.
 
 ```csharp
 var catalog = OuroScreenRules.Catalog(myParts);       // your App. parts, checked; null for none
@@ -68,8 +68,9 @@ var problems = screen.Show(catalog, tree);           // empty, or why the last g
 - **A tree with problems isn't drawn.** The last good one stays and `Show` returns why. So does a tree with an `App.` part that has no control in `Parts`.
 - **Each event is checked before the app gets it.** A press by pointer, touch, keyboard or screen reader (UI Automation's Invoke) is one `press` event, with how it arrived in `Origin`. Events wait their turn: each is checked when the app has answered the one before, against the newest tree and the one on the screen when the person acted, both just as the app sent them (`OuroScreenRules.EventProblems`). One that doesn't count does nothing: a second tap on a button the app has since disabled, or a tap on an `exact` "Delete 3 photos" that now says 5.
 - **Parts are kept by id.** When a new tree arrives, a node whose id is still there keeps its control, its focus and its place, even when it moves.
+- **`Screen.Page` is the root.** It holds the title and a single scrolling area, with the theme's margins and gaps by default. When refreshable, its button, pull gesture, Ctrl+R and F5 send one `refresh` event. While the host answers it announces `refreshingLabel`, keeps the content usable and refuses another refresh; new content preserves the visible row's place.
 - **An agent's card can't hold one.** Every check that takes an agent's catalog refuses a name with a dot in it, so `OuroComposedSurface` never draws `Screen.Button`, even in an app that draws it on its own screens. A screen's catalog is an `OuroScreenCatalog`, which nothing that takes an agent's catalog takes.
-- `OuroScreenRules` (in `Ouro.Actions`) is core's `screen.mts` in C#, and passes every case in core's `screens.cases.json`. Ouro Shop's `--page screen` is the gallery's screen; CI presses it by touch, by key and through UI Automation (`tools/screen.ps1`).
+- `OuroScreenRules` (in `Ouro.Actions`) is core's `screen.mts` in C#, and passes every case in core's `screens.cases.json`; `Screen.Page` also has its own cases in `screens-page.cases.json`. Ouro Shop's `--page screen` is the gallery's screen; CI presses it by touch, by key and through UI Automation (`tools/screen.ps1`).
 
 ## Got an idea?
 
