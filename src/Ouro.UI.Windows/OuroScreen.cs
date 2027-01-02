@@ -231,8 +231,8 @@ public sealed partial class OuroScreen : UserControl
         if (takesFocus || focused is null || !Within(focused, layer.Frame)) focused = null;
         var focusedId = focused is null ? "" : AutomationProperties.GetAutomationId(focused);
         var state = focused?.FocusState ?? FocusState.Unfocused;
-        var isPage = tree["component"]!.GetValue<string>() == "Screen.Page";
-        // A page fills the screen and scrolls itself. Anything else is as tall as it needs.
+        var isPage = tree["component"]!.GetValue<string>() is "Screen.Page" or "Screen.TwoPages";
+        // A page, or two, fills the screen and scrolls itself. Anything else is as tall as it needs.
         layer.Frame.VerticalAlignment = isPage ? VerticalAlignment.Stretch : VerticalAlignment.Top;
         if (!ReferenceEquals(layer, current)) turnsOver++;
         current = layer;
@@ -252,10 +252,13 @@ public sealed partial class OuroScreen : UserControl
         else if (changes) Fade();
         ForgetHolders();
         if (changes) FrameworkElementAutomationPeer.FromElement(this)?.RaiseStructureChangedEvent(AutomationStructureChangeType.ChildrenInvalidated, null);
-        if (takesFocus && top is OuroPage titled) titled.FocusTitle(() => layer.Drawn.Values.Select(d => d.Element).OfType<OuroHeading>().FirstOrDefault(), () => ReferenceEquals(layer, current));
+        var two = top as OuroTwoPages;
+        // A page that was one of two, and is the whole screen now.
+        if (top is OuroPage alone) (alone.HasRoom, alone.KeysGoTo) = (true, null);
+        if (takesFocus && (two?.Main ?? top as OuroPage) is { } titled) titled.FocusTitle(() => OwnHeading(layer, titled), () => ReferenceEquals(layer, current));
         AutomationProperties.SetName(this, isPage ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.
-        if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused)
+        if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused && two?.Shows(again) != false)
         {
             var how = state == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic;
             if (again.IsLoaded) DispatcherQueue.TryEnqueue(() => { if (!ReferenceEquals(FocusManager.GetFocusedElement(again.XamlRoot), again)) again.Focus(how); });
@@ -273,6 +276,10 @@ public sealed partial class OuroScreen : UserControl
         }
         if (IsLoaded) Repaint();
     }
+
+    // The level 1 heading the page holds, for one with no bar.
+    private static OuroHeading? OwnHeading(Layer on, OuroPage page) =>
+        on.Drawn.Values.Select(d => d.Element).OfType<OuroHeading>().FirstOrDefault(h => OuroFocus.Holds(page, h));
 
     // The new page goes to full and each one in front of it to clear, from where they are now; any behind it stays as it is.
     private void Fade()
@@ -423,7 +430,7 @@ public sealed partial class OuroScreen : UserControl
             case "Screen.Page":
                 var page = old?.Element as OuroPage ?? new OuroPage();
                 // Read before anything moves: the rows first, then what holds them.
-                var places = page.Places(was.Where(p => p.Key != id).OrderBy(p => p.Value.Leaf ? 0 : 1).Select(p => (p.Key, p.Value.Element)));
+                var places = page.HasRoom ? page.Places(Rows(was)) : null;
                 d = old ?? new Drawn(component, page);
                 drawn[id] = d;
                 page.SetNodeId(id);
@@ -445,6 +452,18 @@ public sealed partial class OuroScreen : UserControl
                 Sync(page.FooterPanel, footer);
                 page.FooterChanged();
                 page.Keep(places, kept => drawn.GetValueOrDefault(kept)?.Element);
+                break;
+            case "Screen.TwoPages":
+                var two = old?.Element as OuroTwoPages ?? new OuroTwoPages();
+                d = old ?? new Drawn(component, two);
+                drawn[id] = d;
+                var both = current!;
+                two.OwnHeading = of => OwnHeading(both, of);
+                two.Parts = () => Rows(both.Drawn);
+                var pages = children.Select(c => (c["id"]!.GetValue<string>(), (OuroPage)Draw(c, was))).ToList();
+                // One that was the whole screen until now.
+                foreach (var (_, one) in pages) if (!Within(one, two)) Detach(one);
+                two.Set(pages, Text(props, "main"), Text(props, "top"));
                 break;
             default:
                 if (component.StartsWith("App.", StringComparison.Ordinal))
@@ -482,6 +501,10 @@ public sealed partial class OuroScreen : UserControl
         else if (label is not null) AutomationProperties.SetName(d.Element, label);
         return d.Element;
     }
+
+    // What can keep a page's place: the rows first, then what holds them.
+    private static IEnumerable<(string Id, FrameworkElement Element)> Rows(Dictionary<string, Drawn> parts) =>
+        parts.OrderBy(p => p.Value.Leaf ? 0 : 1).Select(p => (p.Key, p.Value.Element));
 
     // A page's footer centres a line of words, and makes anything else as wide as itself.
     private static void Foot(Drawn part)
