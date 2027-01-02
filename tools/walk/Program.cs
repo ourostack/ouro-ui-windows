@@ -126,6 +126,11 @@ internal static class Program
         finally { shop.Dispose(); }
     }
 
+    /// <summary>Whether an open panel has its buttons, and focus too when it takes it: a sheet beside the page leaves focus there.</summary>
+    private static bool Settled(AutomationElement panel, string id) =>
+        panel.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)) is not null
+        && (!panel.Current.IsKeyboardFocusable || Shop.Focused() is { } now && Shop.Describe(now).Case == $"case.{id}");
+
     /// <summary>A panel opened from its button with Enter: its tree, where focus went, the stops both ways, and how it was left.</summary>
     private static object Panel(Shop shop, string id)
     {
@@ -133,8 +138,20 @@ internal static class Program
         Shop.Focus(opener);
         Hands.Press("Enter");
         var panel = Wait.For(() => Shop.ById(shop.Window, $"case.{id}"), 5000) ?? throw new InvalidOperationException($"{id} didn't open");
+        // Tab walks the page faster than a slow machine finishes what each press starts, and a panel opened behind that isn't laid out yet: it has no controls, and
+        // focus is still on its opener. One that never gets them is read as it is, for the claims to fail.
+        Wait.For(() => Settled(panel, id) ? "" : null, 15_000);
         Thread.Sleep(600);
+        // A panel that is still being sized has buttons and focus, and a scroller it then takes away again: its tree is the one it has twice in a row.
         var tree = Shop.Read(panel);
+        for (var i = 0; i < 12; i++)
+        {
+            Thread.Sleep(300);
+            var now = Shop.Read(panel);
+            var same = JsonSerializer.Serialize(now, Json) == JsonSerializer.Serialize(tree, Json);
+            tree = now;
+            if (same) break;
+        }
         object? bounds = null;
         if (id.StartsWith("sheet.", StringComparison.Ordinal))
         {
