@@ -176,7 +176,8 @@ public sealed partial class OuroScreen : UserControl
     /// <summary>
     /// What a person did, once it counts: checked against the newest tree when its turn comes. The next event waits until
     /// this task ends, so answer with the tree it leads to (<see cref="Show"/>) before it does: a reply that starts a send
-    /// disables or removes its button, so a second tap is refused.
+    /// disables or removes its button, so a second tap is refused. If it throws, the presses waiting behind it are dropped, what
+    /// was typed still comes, and the app gets the error.
     /// </summary>
     public Func<OuroScreenEvent, Task>? OnEvent
     {

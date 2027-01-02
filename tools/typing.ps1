@@ -1,7 +1,7 @@
 # Types on the gallery's screen-typing page (OuroScreen drawing Screen.TextFields) with a real keyboard, while its app takes a second to answer each
 # event. Checks that nothing typed is lost, that what was typed reaches the app before the press or the Enter that followed it, and that minimising the
 # window sends it to an app that never answers. First the app checks itself (--typing). With -Japanese it also composes words with Windows' Japanese input
-# method, which tools/japanese.ps1 installs: a slow tree and a finger must not disturb or lose a half-composed word, and the Enter that finishes one isn't
+# method, which tools/japanese.ps1 turns on: a slow tree and a finger must not disturb or lose a half-composed word, and the Enter that finishes one isn't
 # a submit.
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [switch]$Japanese)
 $ErrorActionPreference = "Stop"
@@ -87,7 +87,8 @@ $result.heard = Heard
 $result.text = Words "screen.to"
 $result.nothingLost = $result.text -eq "555-010-0123"
 # It counts on from the tree's edit, 4: the whole text was replaced by 12 keys, so the last edit is 16.
-$result.changeBeforePress = $result.heard -like "to says 555 at 7;*to says 555-010-0123 at 16; send press"
+# How many pauses it heard of depends on the machine: a Japanese input method is slow to start.
+$result.changeBeforePress = $result.heard -like "to says 555*; to says 555-010-0123 at 16; send press"
 
 # Enter sends what was typed first, and the app's answers leave the person in the field.
 Start-Typing

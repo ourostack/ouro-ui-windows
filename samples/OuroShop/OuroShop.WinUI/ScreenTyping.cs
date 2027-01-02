@@ -223,8 +223,8 @@ internal static class ScreenTyping
         {
             var box = await t.Show(Form(Field("to", "To", more: p => p["required"] = true)));
             t.Check(AutomationProperties.GetName(box) == "To, required", $"it is named {AutomationProperties.GetName(box)}");
-            await t.Show(Form(Field("to", "To", more: p => { p["required"] = true; p["@label"] = "Who gets the lemons"; })));
-            t.Check(AutomationProperties.GetName(box) == "Who gets the lemons, required", $"with an @label it is named {AutomationProperties.GetName(box)}");
+            await t.Show(Form(Field("to", "To", more: p => { p["required"] = true; p["@label"] = "To, for the lemons"; })));
+            t.Check(AutomationProperties.GetName(box) == "To, for the lemons, required", $"with an @label it is named {AutomationProperties.GetName(box)}");
             await t.Show(Form(Field("to", "To")));
             t.Check(AutomationProperties.GetName(box) == "To", $"afterwards it is named {AutomationProperties.GetName(box)}");
             t.Check(AutomationProperties.GetIsDataValidForForm(box), "without an error it says it is invalid");
