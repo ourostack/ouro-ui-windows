@@ -54,6 +54,8 @@ public sealed partial class OuroTwoPages : UserControl
             if (fold == value) return;
             fold = value;
             panel.InvalidateMeasure();
+            // A device that folds changes the room with the fold, so neither is used without the other.
+            panel.UpdateLayout();
             Lay(Focused());
         }
     }
