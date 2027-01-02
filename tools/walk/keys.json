@@ -31,7 +31,7 @@
       "unobserved": "Windows draws one native Edit rather than separate digit boxes; its native arrow keys move the caret." },
     { "component": "otp-field", "says": [], "events": ["change"],
       "cases": { "wrong-code": {} },
-      "do": ["focus Edit|Six-digit code", "keys End", "paste 654321", "hears change 654321", "state Edit|Six-digit code = value \"654321\"", "at Edit|Six-digit code"] },
+      "do": ["focus Edit|Six-digit code", "keys End", "paste 654321", "hears change 654321", "state Edit|Six-digit code = value \"654321\"", "keys Backspace", "hears change 65432", "at Edit|Six-digit code"] },
     { "component": "text-field", "says": ["One tab stop for the input"], "events": ["change", "submit"],
       "cases": { "email-with-description": { "n": "Email, required", "t": "mia" }, "with-error": { "n": "Recipe title", "t": "Soup" } },
       "do": ["focus Edit|{n}", "type {t}", "hears change {t}", "state Edit|{n} = value \"{t}\"", "keys Enter", "hears submit {t}", "at Edit|{n}"] },

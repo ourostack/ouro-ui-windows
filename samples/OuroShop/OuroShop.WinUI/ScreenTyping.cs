@@ -191,6 +191,15 @@ internal static class ScreenTyping
             group.IsLoading = false;
             t.Check(peer.GetAutomationControlType() == AutomationControlType.Text, "the empty message didn't replace loading");
         }),
+        ("Native code editing normalizes decimal digits without a second change", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            box.Text = "\uFF11\u0662\u0969";
+            await ScreenFades.Until(() => box.Text == "123" && t.Heard.Count > 0);
+            t.HeardIs("code says 123 at 1");
+            await Task.Delay(600);
+            t.HeardIs("code says 123 at 1");
+        }),
         ("A native text replacement sends one full code at once, with no submit or completion event", async t =>
         {
             var box = await t.Show(Form(Code()), "code");
@@ -212,7 +221,6 @@ internal static class ScreenTyping
             t.Check(box.Text == "654321", $"the code is {box.Text}");
             await Task.Delay(600);
             t.HeardIs("code says 654321 at 7");
-            t.Check(box.SelectionStart == 6, $"the caret is at {box.SelectionStart}");
             t.Check(AutomationProperties.GetName(box) == "Six-digit code, required", $"the code is named {AutomationProperties.GetName(box)}");
             t.Check(!AutomationProperties.GetIsDataValidForForm(box), "the wrong code wasn't marked invalid");
         }),
