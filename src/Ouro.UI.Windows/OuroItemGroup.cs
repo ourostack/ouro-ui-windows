@@ -215,6 +215,7 @@ public sealed partial class OuroItemGroup : Control
         }
         foreach (var placeholder in placeholders) placeholder.Background = OuroUI.Brush(OuroUI.LoadingPaint(this));
         loadingText.Text = loadingLabel.Length > 0 ? loadingLabel : "Loading";
+        loadingText.Visibility = ShowsLoading ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetAccessibilityView(loadingText, ShowsLoading ? AccessibilityView.Content : AccessibilityView.Raw);
         if (ShowsLoading && IsLoaded && OuroUI.AnimationsEnabled)
         {
@@ -294,6 +295,10 @@ internal sealed partial class OuroItemGroupRowAutomationPeer(OuroItemGroupRow ow
 /// <summary>An item group to UI Automation: a List named by its label, or its empty message as a Text when it has no rows.</summary>
 public sealed partial class OuroItemGroupAutomationPeer(OuroItemGroup owner) : FrameworkElementAutomationPeer(owner)
 {
+    protected override IList<AutomationPeer> GetChildrenCore() =>
+        (base.GetChildrenCore() ?? []).Where(p => p is not FrameworkElementAutomationPeer { Owner: { } element } ||
+            element.Visibility == Visibility.Visible && AutomationProperties.GetAccessibilityView(element) != AccessibilityView.Raw).ToList();
+
     protected override AutomationControlType GetAutomationControlTypeCore() => owner.ShowsLoading ? AutomationControlType.Group : owner.ShowsEmpty ? AutomationControlType.Text : AutomationControlType.List;
 
     protected override string GetClassNameCore() => nameof(OuroItemGroup);

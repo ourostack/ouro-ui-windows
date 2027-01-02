@@ -158,7 +158,13 @@ public sealed partial class OuroTextField : Control
         var text = Text;
         scoped = null;
         if (composing) Compose(false);
-        input?.UnregisterPropertyChangedCallback(TextBox.TextProperty, inputTextCallback);
+        if (input is not null)
+        {
+            input.UnregisterPropertyChangedCallback(TextBox.TextProperty, inputTextCallback);
+            input.BeforeTextChanging -= LimitCode;
+            input.TextChanged -= NormalizeCode;
+            input.Paste -= PasteCode;
+        }
         secret?.UnregisterPropertyChangedCallback(PasswordBox.PasswordProperty, secretPasswordCallback);
         base.OnApplyTemplate();
         label = GetTemplateChild("LabelText") as TextBlock;
@@ -181,14 +187,10 @@ public sealed partial class OuroTextField : Control
                 var normalized = CodeLength == 0 ? raw : OuroCode.Digits(raw, CodeLength);
                 if (CodeLength > 0 && OuroCode.Digits(raw, int.MaxValue).Length > CodeLength)
                     normalized = (string)GetValue(TextProperty);
-                if (native.Text != normalized)
-                {
-                    var at = native.SelectionStart;
-                    native.Text = normalized;
-                    native.Select(Math.Min(at, normalized.Length), 0);
-                }
                 Text = normalized;
             });
+            input.BeforeTextChanging += LimitCode;
+            input.TextChanged += NormalizeCode;
             input.Paste += PasteCode;
             input.TextCompositionStarted += (_, _) => Compose(true);
             input.TextCompositionEnded += (_, _) => Compose(false);
@@ -223,6 +225,20 @@ public sealed partial class OuroTextField : Control
     {
         composing = on;
         ComposingChanged?.Invoke(on);
+    }
+
+    private void LimitCode(TextBox sender, TextBoxBeforeTextChangingEventArgs e)
+    {
+        if (CodeLength > 0 && OuroCode.Digits(e.NewText, int.MaxValue).Length > CodeLength) e.Cancel = true;
+    }
+
+    private void NormalizeCode(object sender, TextChangedEventArgs e)
+    {
+        if (CodeLength == 0 || input is not { } box || !ReferenceEquals(sender, box) || box.Text == Text) return;
+        // WinUI can finish a native edit after its property callback returns.
+        var at = box.SelectionStart;
+        box.Text = Text;
+        box.Select(Math.Min(at, Text.Length), 0);
     }
 
     private async void PasteCode(object sender, TextControlPasteEventArgs e)
