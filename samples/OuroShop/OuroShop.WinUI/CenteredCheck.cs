@@ -136,6 +136,9 @@ internal sealed class CenteredCheck
             if (Lines(Words(id)!).Count < 2) wrong.Add($"{id} is on one line");
         foreach (var (t, drawn) in lines)
             if (t.IsTextTrimmed || drawn.Any(l => l.Left < -1 || l.Right > width + 1) || Cut(t, drawn)) wrong.Add($"\"{t.Text}\" is cut short");
+        var texts = lines.Keys.OrderBy(t => Box(t).Top).ToList();
+        foreach (var (above, below) in texts.Zip(texts.Skip(1)))
+            if (Box(above).Bottom > Box(below).Top + 1 && Box(above).Right > Box(below).Left + 1 && Box(below).Right > Box(above).Left + 1) wrong.Add($"\"{above.Text}\" runs into \"{below.Text}\"");
         wrong.AddRange(ReadWrong(tree));
         Say(c["why"]!.GetValue<string>(), wrong.Count == 0, string.Join("; ", wrong.Count == 0 ? saw : [.. wrong, .. saw]));
     }
