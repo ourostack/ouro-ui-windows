@@ -1,15 +1,21 @@
 {
   "$schema": "./component.schema.json",
   "name": "page",
-  "version": "1.0.1",
-  "summary": "A whole screen: a bar with the page's title, and under it what the page holds, which scrolls and can be refreshed.",
+  "version": "1.3.1",
+  "summary": "A whole screen: a bar with the page's title, under it what the page holds, which scrolls, can be refreshed, and can load more at its end, and a footer that stays at the bottom.",
   "role": "group",
   "properties": [
     {
       "name": "title",
       "type": "string",
       "required": true,
-      "description": "The page's name, in the middle of the bar. It is the page's one level-1 heading, so a Heading in the page is level 2 or 3."
+      "description": "The page's name, in the middle of the bar. It is the page's one level-1 heading, so a Heading in the page is level 2 or 3. Always required; hideTitle leaves it out visually."
+    },
+    {
+      "name": "hideTitle",
+      "type": "boolean",
+      "default": false,
+      "description": "The page has no bar, as in an app's first run. The title isn't drawn and isn't a heading; it still names the page for assistive technology. What the page holds may then have one level-1 Heading, which is the page's heading. It never goes with refreshable, whose button is in the bar, or with fill, which colours the bar."
     },
     {
       "name": "fill",
@@ -24,7 +30,7 @@
         "edge"
       ],
       "default": "inset",
-      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, cards, images, alerts, fields and separators fill the width, and anything else keeps its own from the leading edge."
+      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, centred groups, cards, images, alerts, fields, separators and buttons with fullWidth fill the width, and anything else keeps its own from the leading edge."
     },
     {
       "name": "refreshable",
@@ -47,24 +53,75 @@
       "name": "refreshingLabel",
       "type": "string",
       "description": "What assistive technology says while it refreshes. Default \"Refreshing\"."
+    },
+    {
+      "name": "more",
+      "type": "enum",
+      "values": [
+        "none",
+        "near",
+        "press",
+        "loading"
+      ],
+      "default": "none",
+      "description": "Whether there is more to add after what the page holds. near and press both draw a button at the end; with near the page also asks by itself when a person comes near the end, and with press it waits for the button, as after one that failed. loading says it is on its way."
+    },
+    {
+      "name": "moreLabel",
+      "type": "string",
+      "description": "The words on the button at the end. Default \"Show more\"."
+    },
+    {
+      "name": "loadingMoreLabel",
+      "type": "string",
+      "description": "What assistive technology says while more is on its way. Default \"Loading more\"."
+    },
+    {
+      "name": "show",
+      "type": "string",
+      "description": "The id of something in the page to bring into view and point out, such as what a notification was about. It is something the page always shows, so nothing in a sheet, a question or a toast, no button behind a swipe and no reaction in a ring. The host leaves it out again after shown, and can then ask for the same one again."
+    },
+    {
+      "name": "fadesIn",
+      "type": "boolean",
+      "default": false,
+      "description": "When it takes the place of a page with another id as the whole screen, it fades in over that page, as when an app goes from its first run to its tabs. Left out, one page follows another as the platform does it. It is only for the whole screen, never for a page in a tab or one of two. The new page goes from clear to full over the one before, which stays as it is behind it, so the background never shows through. The platform has one time and curve for every such fade. The bar fades with its page. From the first moment only the new page can be pressed, typed in, scrolled, focused or read. The one before acts as if it had gone: a field in it sends its last change and puts the keyboard away, a press that began on it does nothing, and it asks for nothing more. A change of page during a fade starts from what is on the screen. A page that wasn't drawn fades in over all of them, and one that is still there comes back to full while everything in front of it fades out. It is the same page as before: its fields keep what was typed, it keeps its scroll place, and it does not ask again for more it has asked for. Once it is no longer drawn it has gone, and starts afresh. One without fadesIn ends the fade at once and comes as the platform does it. A newer tree for the same page changes what it holds and lets the fade go on. With reduced motion the new page is simply there, with no fade, and turning that on during a fade ends it. An app's first page never fades in. screenPages in src/screen.mts says which pages are drawn, and the fades in screens.cases.json fix it."
     }
   ],
   "slots": [
     {
       "name": "content",
       "description": "What the page holds, from the top down."
+    },
+    {
+      "name": "footer",
+      "description": "What stays at the bottom while the rest scrolls: a button or two and a short line, from the top down. It holds only buttons and text."
     }
   ],
   "events": [
     {
       "name": "refresh",
       "description": "A person asked for what's new: they pulled the page down far enough and let go, or used the button, the action or the keys. It is sent once until the host has answered."
+    },
+    {
+      "name": "more",
+      "description": "A person came near the end, or pressed the button there. One is on its way at a time, whoever asked: from the moment it is sent the button is as it is with loading, until the host has answered or refused it. After that what the tree's more says holds, so a host still getting them says loading. With near the page asks by itself when less than one screen is left below what shows, not counting the footer, while its tab is showing, it has been laid out and nothing covers it. It asks by itself once for each last row, so an answer that adds nothing can't start a loop, and neither can one that goes to loading and back; the button still asks. After none or press, near may ask again for the same one, and so it may when the event was refused, once a newer tree still says near and the page is free. The last row is found by its id: the last thing the page holds, and while that is a Stack, a centred group or an item group with something in it, the last thing in that. What is in the footer is never the last row. A sheet, a question, a picker and a toast are skipped wherever they are, and a Stack or group that holds nothing else counts as empty. A List's lines have no ids, so the List itself is the row. A change to anything else about it doesn't count."
+    },
+    {
+      "name": "shown",
+      "description": "The page is done with what show names: it is in view and its mark is on, or the person scrolled elsewhere before it got there, which ends it with the mark on it where it is. It is sent once for each time the host asks, and again, with no scrolling and no second mark, only if it was refused and the next tree still has the same show. What show names waits while the page's tab isn't showing, the page hasn't been laid out or something covers it; if one of those begins on the way there, it goes on afterwards.",
+      "value": {
+        "part": {
+          "type": "string",
+          "description": "The id it was given in show."
+        }
+      }
     }
   ],
   "states": [
     {
       "name": "rest",
-      "description": "The page fills the window. The bar stays at the top while what is under it scrolls, and its colour also fills the space behind the status bar, a notch and a title bar. On a bar with a fill, the clock and the other status symbols are black or white like its words. A line under the bar parts it from the page; a bar with a fill has none. A title too long for its line wraps and the bar grows; it is never cut short. The words clear every unsafe area, and so do the first and last things the page holds once scrolled to; rows with the edge layout still fill the width. The page alone scrolls, up and down, and it can always be pulled when it is refreshable, even when everything fits. A kit adds no other scrolling or margin around it. The keyboard never covers the field being typed in."
+      "description": "The page fills the window. The bar stays at the top while what is under it scrolls, and its colour also fills the space behind the status bar, a notch and a title bar. On a bar with a fill, the clock and the other status symbols are black or white like its words. A line under the bar parts it from the page; a bar with a fill has none. A title too long for its line wraps and the bar grows; it is never cut short. The words clear every unsafe area, and so do the first and last things the page holds once scrolled to; rows with the edge layout still fill the width. The page alone scrolls, up and down, and it can always be pulled when it is refreshable, even when everything fits. A kit adds no other scrolling or margin around it. Neither the keyboard nor the footer covers the field being typed in. With hideTitle there is no bar and no line: the page starts under the clock or the notch, and a strip in the page's colour stays behind them, so nothing shows through there when it scrolls. The footer stays at the page's bottom, above the tabs and clear of the phone's home bar, and its page colour goes on behind that bar. It sits there when everything fits too, so it never moves when what is above it gets longer or shorter. Its parts are in a column in the middle, as wide as the page's margins allow in both layouts and 560 points at most, with 8 points between them and above and below. A button in it is as wide as the column, and lines of text have their words in the middle. Nothing in it is cut short: it grows with its words. A line parts it from the page while there is more of the page under it, and goes once the page is scrolled to its end. The last thing the page holds, the button for more too, scrolls clear of it. It stays while at least half of the page's height is free for the rest, counting only the height the keyboard leaves. So while somebody types it sits on top of the keyboard, without the space for the home bar. When there isn't that much room, as at the largest text sizes, in a short window or with the keyboard up on a phone on its side, it comes after everything else, at the page's bottom or below it, and scrolls with the page; the line is then left out. Going from one to the other keeps the page's scroll place, its parts and focus, except that whatever has focus, a field or a button, stays in view. pageFooterPlace in src/screen.mts works it out at the person's own text size, and the footers in screens.cases.json fix it. A floating keyboard changes nothing. Each of two pages has its own footer, as wide as that page. A toast shows above every footer that stays and that it would otherwise cover, whichever page that is in. A footer that scrolls is like the rest of the page to it. With near or press, a secondary button sits in the middle under everything the page holds, with the theme's margins around it in both layouts. Most people never see it with near, because more has come by then. What show names scrolls to the middle of what the bar, the footer and the keyboard leave free, or as near as the page can scroll, or with its top under the bar when it is taller than that. Something in a footer that stays is in view already. If it is all in view already, nothing moves. A line in the theme's primary, with one in the page's colour inside it, runs round it just inside its edges, on top of whatever colour it has; it stays 2.5 seconds, also after the host has left show out, and then fades. A person who scrolls on the way there stops the page's own scrolling, and is never pulled back."
     },
     {
       "name": "pressed",
@@ -72,11 +129,11 @@
     },
     {
       "name": "focused",
-      "description": "The refresh button's focus ring, 2 points outside it: the theme's, or on a bar with a fill the words' colour."
+      "description": "The refresh button's focus ring, 2 points outside it: the theme's, or on a bar with a fill the words' colour. The button for more has the theme's. Something that takes focus behind the footer or the bar scrolls clear of both."
     },
     {
       "name": "busy",
-      "description": "A spinner turns in the refresh button, in its symbol's colour, or where there is no button under the bar, in the theme's primary whatever the bar's fill, and the button, action and keys do nothing. The button keeps focus if it had it. It starts as soon as a person asks, and stays until the host has answered and refreshing is false. New rows then appear without moving what the person is reading: someone at the very top stays there and sees the new ones, and anyone lower keeps the row they were on in the same place, found by its id."
+      "description": "A spinner turns in the refresh button, in its symbol's colour, or where there is no button under the bar, in the theme's primary whatever the bar's fill, and the button, action and keys do nothing. The button keeps focus if it had it. It starts as soon as a person asks, and stays until the host has answered and refreshing is false. New rows then appear without moving what the person is reading: someone at the very top stays there and sees the new ones, and anyone lower keeps the row they were on in the same place, found by its id. While more is loading, or was asked for and isn't answered yet, a spinner in the theme's primary takes the place of the button's words, the button keeps its size, and it does nothing. What comes is added at the end and moves nothing the person sees. If the button had focus, it goes to the first thing they can use after what was the last row, the footer left out; with nothing there to use, or nothing added, it stays on the button, or once that has gone, moves to the last thing in the page that can be used, the footer left out, or to the page's title when there is nothing."
     }
   ],
   "tokens": {
@@ -86,13 +143,24 @@
     "pageFill": "background",
     "spinner": "primary",
     "focus": "ring",
-    "refreshIcon": "foreground"
+    "refreshIcon": "foreground",
+    "moreSpinner": "primary",
+    "shownLine": "primary",
+    "shownInnerLine": "background",
+    "footerFill": "background",
+    "footerLine": "border"
   },
   "metrics": {
     "barHeight": 44,
     "margin": 16,
     "gap": 16,
-    "refreshTarget": 44
+    "refreshTarget": 44,
+    "shownLineWidth": 3,
+    "shownInnerLineWidth": 1,
+    "shownDuration": 2500,
+    "footerWidth": 560,
+    "footerGap": 8,
+    "footerLeastFree": 0.5
   },
   "claims": [
     "contrast.text",
@@ -106,12 +174,12 @@
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "The page is named by its title, a level-1 heading.",
-    "keyboard": "Where there is a refresh button it is the first tab stop, before what the page holds. Space, the arrow keys, Page Up and Page Down, Home and End scroll the page as the platform's own do. With a keyboard, Cmd-R refreshes on Apple, and Ctrl-R or F5 on Windows and Android. On the web those keys stay the browser's.",
-    "web": "A <header> with an <h1>, and a <main> named by it. The document's title and its theme-color follow the page. A refreshable page always has a refresh button at the end of the bar, and touch can pull too; the browser's own pull to reload is off on it. While it refreshes the button is aria-disabled, so it keeps focus. A role=status says refreshingLabel once.",
-    "apple": "A NavigationStack bar, inline, whose title has the header trait. refreshable gives the pull, and an accessibility action on the page named refreshLabel does the same. On a Mac, and with a pointer, the bar has the refresh button. A polite announcement says refreshingLabel once.",
-    "windows": "UI Automation ControlType.Pane named by the title, whose text has HeadingLevel 1. RefreshContainer gives touch the pull, and the bar always has the refresh button. A polite live region says refreshingLabel once.",
-    "android": "A Scaffold with a CenterAlignedTopAppBar whose title has the heading semantics and whose pane title is the page's. PullToRefreshBox gives the pull, and a custom accessibility action named refreshLabel does the same. A polite live region says refreshingLabel once."
+    "name": "The page is named by its title, a level-1 heading; with hideTitle the title is only the page's name. While more is on its way, loadingMoreLabel is said once, politely.",
+    "keyboard": "Where there is a refresh button it is the first tab stop, before what the page holds. Space, the arrow keys, Page Up and Page Down, Home and End scroll the page as the platform's own do. With a keyboard, Cmd-R refreshes on Apple, and Ctrl-R or F5 on Windows and Android. On the web those keys stay the browser's. The button for more is the last tab stop in what scrolls, and the footer comes after it, whether it stays or scrolls. A screen reader reads in the same order. When the page brings something into view, focus goes to it, and Tab goes on from there, unless the person is typing in a field: then focus stays, and what came into view is said politely by its name or its words. With reduced motion the page jumps there, and the line comes and goes without fading. When a page with fadesIn takes the place of another, focus goes to its title once, as the fade begins, and with reduced motion too. Wherever a rule here or in two-pages sends focus to a page's title, with hideTitle it goes to the page's level-1 heading instead, or to the page itself, named by its title, when it has none. In tabs that is the title of the page that is showing, and of two pages the main one. If that page has show, focus goes to what it names and skips the title. The end of a fade moves and says nothing. Without fadesIn, focus goes where the platform's own change of page puts it.",
+    "web": "A <header> with an <h1>, and a <main> named by it. With hideTitle there is neither, and the <main> has the title as its aria-label. The footer is the last thing in the <main>, and it stays above the on-screen keyboard, which on some browsers covers what is fixed to the window's bottom. The document's title and its theme-color follow the page. A refreshable page always has a refresh button at the end of the bar, and touch can pull too; the browser's own pull to reload is off on it. While it refreshes the button is aria-disabled, so it keeps focus. A role=status says refreshingLabel once. What show names takes focus from code. If it can't take focus already it gets tabindex=-1, so it is no extra tab stop, and draws no focus ring besides its mark. A button, a pressable row or a ring keeps its place in the tab order, and its own focus ring shows once the mark has gone.",
+    "apple": "A NavigationStack bar, inline, whose title has the header trait. With hideTitle the bar is hidden and the page is a container with the title as its label. The footer is a safe area inset. refreshable gives the pull, and an accessibility action on the page named refreshLabel does the same. On a Mac, and with a pointer, the bar has the refresh button. A polite announcement says refreshingLabel once. What show names gets VoiceOver's focus, and with a keyboard the first thing in it that can be used does.",
+    "windows": "UI Automation ControlType.Pane named by the title, whose text has HeadingLevel 1. With hideTitle the Pane keeps the name and there is no title. RefreshContainer gives touch the pull, and the bar always has the refresh button. A polite live region says refreshingLabel once. What show names gets Narrator's focus through a UI Automation focus change, and with a keyboard the first thing in it that can be used gets focus.",
+    "android": "A Scaffold with a CenterAlignedTopAppBar whose title has the heading semantics and whose pane title is the page's. With hideTitle there is no app bar and the page keeps the pane title. The footer is the Scaffold's bottomBar, with the navigation bar's and the keyboard's insets. PullToRefreshBox gives the pull, and a custom accessibility action named refreshLabel does the same. A polite live region says refreshingLabel once. What show names gets TalkBack's focus, and with a keyboard the first thing in it that can be used does."
   },
   "cases": [
     {
@@ -259,6 +327,256 @@
           "slot": "content"
         }
       ]
+    },
+    {
+      "id": "more-to-press-for",
+      "props": {
+        "title": "Orders",
+        "more": "press"
+      },
+      "slots": {
+        "content": "Lemons"
+      },
+      "person": "The bar, the row, and under the row a Show more button in the middle.",
+      "agent": {
+        "role": "group",
+        "name": "Orders",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Orders"
+          },
+          {
+            "role": "text",
+            "name": "Lemons"
+          },
+          {
+            "role": "button",
+            "name": "Show more"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "role": "button",
+          "name": "Show more"
+        }
+      ]
+    },
+    {
+      "id": "loading-more",
+      "props": {
+        "title": "Orders",
+        "more": "loading",
+        "moreLabel": "Older orders",
+        "loadingMoreLabel": "Looking for older orders"
+      },
+      "slots": {
+        "content": "Lemons"
+      },
+      "person": "The bar and the row, and under the row a button of the same size with a spinner turning in it instead of words.",
+      "agent": {
+        "role": "group",
+        "name": "Orders",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Orders"
+          },
+          {
+            "role": "text",
+            "name": "Lemons"
+          },
+          {
+            "role": "button",
+            "name": "Older orders"
+          },
+          {
+            "role": "status",
+            "name": "Looking for older orders"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "role": "button",
+          "name": "Older orders"
+        }
+      ]
+    },
+    {
+      "id": "shows-one",
+      "props": {
+        "title": "Orders",
+        "layout": "edge",
+        "show": "limes"
+      },
+      "slots": {
+        "content": "Lemons, Limes"
+      },
+      "person": "Two rows from side to side. A line runs round Limes, just inside its edges, and is gone after two and a half seconds.",
+      "agent": {
+        "role": "group",
+        "name": "Orders",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Orders"
+          },
+          {
+            "role": "text",
+            "name": "Lemons"
+          },
+          {
+            "role": "text",
+            "name": "Limes"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        }
+      ]
+    },
+    {
+      "id": "footer-stays",
+      "props": {
+        "title": "Flavour of the week"
+      },
+      "slots": {
+        "content": "Lemon, Lime, Mint",
+        "footer": "Order"
+      },
+      "person": "The bar, three rows, and an Order button at the very bottom, from margin to margin. With only three rows there is empty space between them and the button. With thirty, they scroll behind it and it doesn't move.",
+      "agent": {
+        "role": "group",
+        "name": "Flavour of the week",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Flavour of the week"
+          },
+          {
+            "role": "text",
+            "name": "Lemon"
+          },
+          {
+            "role": "text",
+            "name": "Lime"
+          },
+          {
+            "role": "text",
+            "name": "Mint"
+          },
+          {
+            "role": "button",
+            "name": "Order"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "slot": "footer"
+        }
+      ]
+    },
+    {
+      "id": "no-bar-with-footer",
+      "props": {
+        "title": "Reminders",
+        "hideTitle": true
+      },
+      "slots": {
+        "content": "One last thing, Set it up",
+        "footer": "Not now, You can do it later in Settings"
+      },
+      "person": "No bar. One last thing is a large heading at the top, under the clock, with a Set it up button below it. At the bottom, clear of the home bar, are Not now and a short line under it, in the middle.",
+      "agent": {
+        "role": "group",
+        "name": "Reminders",
+        "children": [
+          {
+            "role": "heading",
+            "name": "One last thing"
+          },
+          {
+            "role": "button",
+            "name": "Set it up"
+          },
+          {
+            "role": "button",
+            "name": "Not now"
+          },
+          {
+            "role": "text",
+            "name": "You can do it later in Settings"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "slot": "footer"
+        }
+      ]
+    },
+    {
+      "id": "footer-after-more",
+      "props": {
+        "title": "Orders",
+        "more": "press"
+      },
+      "slots": {
+        "content": "Lemons",
+        "footer": "New order"
+      },
+      "person": "The bar, the row, a Show more button under the row in the middle, and New order at the very bottom.",
+      "agent": {
+        "role": "group",
+        "name": "Orders",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Orders"
+          },
+          {
+            "role": "text",
+            "name": "Lemons"
+          },
+          {
+            "role": "button",
+            "name": "Show more"
+          },
+          {
+            "role": "button",
+            "name": "New order"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "role": "button",
+          "name": "Show more"
+        },
+        {
+          "slot": "footer"
+        }
+      ]
     }
   ],
   "platforms": {
@@ -273,10 +591,10 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroPage (not yet built)"
+      "type": "Ouro.UI.Windows.OuroPage"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroPage (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroPage",
       "deviations": [
         "No refresh button in the bar: the pull and the accessibility action do the same."
       ],

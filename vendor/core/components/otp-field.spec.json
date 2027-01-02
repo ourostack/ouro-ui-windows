@@ -198,7 +198,8 @@
       "deviations": [
         "A box for each digit in a group, where native kits draw one field. The boxes after the first are named Character 2 of 6 and so on, in English unless the app passes slotLabel, and Tab goes to the first empty box, or the last when the code is full.",
         "Required is the boxes' own state, so the name doesn't say it, and the description is read before the error.",
-        "Only 0 to 9 count, and a paste starts at the box it was pasted in.",
+        "Only 0 to 9 count. Part of a code pasted fills from the box it was pasted in, and a whole one replaces what was there from any box.",
+        "A digit typed in a box that has one replaces it, also in a full code.",
         "Also onValueComplete, for a page to check a full code.",
         "Also letters (validationType), dots over the code (mask) and boxes in groups (groupSize)."
       ],

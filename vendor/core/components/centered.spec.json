@@ -208,10 +208,10 @@
       "type": "OuroCentered (not yet built)"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroCentered (not yet built)"
+      "type": "Ouro.UI.Windows.OuroCentered"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroCentered (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroCentered"
     }
   }
 }

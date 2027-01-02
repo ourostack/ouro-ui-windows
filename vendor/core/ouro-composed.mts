@@ -54,7 +54,7 @@ const TONES = ["neutral", "info", "success", "warning", "danger"] as const;
  */
 export const COMPONENTS: Readonly<Record<string, ComponentSpec>> = Object.freeze({
   Card: {
-    description: "A raised surface that groups one thing's content; its children stack vertically, as in a vertical Stack.",
+    description: "A raised surface that groups one thing's content; its children stack vertically, as in a vertical Stack. Padding is 24 points and the corner is the theme's xl step, 1.4 times its scaled radius (card.spec.json).",
     props: { children: { description: "What the card holds, top to bottom.", required: true, type: { kind: "children" } } },
   },
   Stack: {
@@ -66,7 +66,7 @@ export const COMPONENTS: Readonly<Record<string, ComponentSpec>> = Object.freeze
     },
   },
   Heading: {
-    description: "A title. Level 1 is a card's or page's title, 2 a section, 3 a subsection.",
+    description: "A title. Level 1 is a card's or page's title, 2 a section, 3 a subsection. Their base font sizes are 30, 24 and 20 points, in the theme's heading font at semibold; they follow the person's text-size setting (standard/hx/composed-appearance.md).",
     props: {
       text: { description: "The heading's words.", required: true, type: { kind: "string" } },
       level: { description: "1, 2 or 3.", type: { kind: "level", default: 2 } },
@@ -88,7 +88,7 @@ export const COMPONENTS: Readonly<Record<string, ComponentSpec>> = Object.freeze
     },
   },
   Badge: {
-    description: "A short label for a status or a category, such as \"Vegetarian\".",
+    description: "A short label for a status or a category, such as \"Vegetarian\". neutral is a solid secondary badge: its fill and words use the theme's secondary and secondary-foreground unchanged in light and dark (badge.spec.json).",
     props: {
       text: { description: "One to three words.", required: true, type: { kind: "string" } },
       tone: { description: "neutral unless the label is a status.", type: { kind: "enum", values: TONES, default: "neutral" } },

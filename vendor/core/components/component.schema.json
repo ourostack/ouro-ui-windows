@@ -80,7 +80,7 @@
       "additionalProperties": { "type": "string", "pattern": "^(\\{tone\\}|[a-z]+[a-z0-9-]*)(-foreground)?$" }
     },
     "metrics": {
-      "description": "Sizes in points: CSS pixels on web, points on Apple, effective pixels on Windows.",
+      "description": "Sizes in points: CSS pixels on web, points on Apple, dp on Android, effective pixels on Windows. Multipliers are dimensionless.",
       "type": "object",
       "additionalProperties": { "type": "number" }
     },
@@ -147,6 +147,16 @@
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
           "props": { "type": "object" },
           "slots": { "type": "object", "additionalProperties": { "type": "string" } },
+          "room": {
+            "description": "Where the kit draws the case. Left out, the case doesn't say.",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "width": { "description": "How wide the vertical Stack it is in is, in points.", "type": "number", "exclusiveMinimum": 0 },
+              "textSize": { "description": "The size a person chose for text: the largest the platform has.", "const": "largest" }
+            }
+          },
           "person": { "description": "What a person sees, in one sentence.", "type": "string", "minLength": 1 },
           "agent": {
             "type": "object",
@@ -155,6 +165,7 @@
             "properties": {
               "role": { "enum": ["button", "text", "heading", "group", "listitem", "textbox", "image", "progressbar", "status", "checkbox"] },
               "name": { "type": "string" },
+              "description": { "description": "The case's description, which a screen reader reads after the name and apart from it. Left out, the case doesn't say.", "type": "string", "minLength": 1 },
               "focusable": { "description": "Whether Tab can reach it. A button, a checkbox or a text box can unless this is false.", "type": "boolean" },
               "children": { "type": "array", "items": { "type": "object", "required": ["role", "name"], "additionalProperties": false, "properties": { "role": { "enum": ["button", "text", "heading", "group", "listitem", "textbox", "image", "progressbar", "status", "checkbox"] }, "name": { "type": "string" } } } }
             }
