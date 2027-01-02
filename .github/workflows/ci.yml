@@ -447,7 +447,7 @@ jobs:
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
           exit $code
       - name: Two pages, in each of core's rooms and through its changes, then in the gallery's window by key
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'themes' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           & tools/two-pages.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\two-pages.json" -Shots $env:EV
           exit $LASTEXITCODE

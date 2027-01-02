@@ -261,7 +261,7 @@ public sealed partial class OuroPage : UserControl
     /// <summary>Puts its footer, what a keyboard covers and its rows where they go, now that it shows again.</summary>
     internal void ComeBack(IEnumerable<(string Id, FrameworkElement Element)> parts)
     {
-        if (keyboard is not null) Cover(keyboard.OccludedRect);
+        AskKeyboard();
         Place();
         if (leftAt is null || comingBack) return;
         comingBack = true;
