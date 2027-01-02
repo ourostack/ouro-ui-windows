@@ -1,0 +1,110 @@
+{
+  "description": "The shared appearance screen (standard/hx/composed-appearance.md): in Pearl, light and dark, a card has 24 points of padding and the xl corner (25.2 points); headings have base sizes 30, 24, 20 and default 24; the default neutral badge is solid secondary with no darkening. Native corner-shape conventions are recorded in card.spec.json.",
+  "catalog": "catalog.json",
+  "messages": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "appearance",
+        "catalogId": "https://ui.ouroboros.bot/a2ui/v1/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "Card",
+            "children": [
+              "title",
+              "section",
+              "subsection",
+              "default_heading",
+              "badge"
+            ]
+          },
+          {
+            "id": "title",
+            "component": "Heading",
+            "text": "Pantry",
+            "level": 1
+          },
+          {
+            "id": "section",
+            "component": "Heading",
+            "text": "What is ready",
+            "level": 2
+          },
+          {
+            "id": "subsection",
+            "component": "Heading",
+            "text": "For tonight",
+            "level": 3
+          },
+          {
+            "id": "default_heading",
+            "component": "Heading",
+            "text": "For tomorrow"
+          },
+          {
+            "id": "badge",
+            "component": "Badge",
+            "text": "Vegetarian"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "surfaces": {
+      "appearance": {
+        "id": "root",
+        "component": "Card",
+        "props": {},
+        "children": [
+          {
+            "id": "title",
+            "component": "Heading",
+            "props": {
+              "text": "Pantry",
+              "level": 1
+            },
+            "children": []
+          },
+          {
+            "id": "section",
+            "component": "Heading",
+            "props": {
+              "text": "What is ready",
+              "level": 2
+            },
+            "children": []
+          },
+          {
+            "id": "subsection",
+            "component": "Heading",
+            "props": {
+              "text": "For tonight",
+              "level": 3
+            },
+            "children": []
+          },
+          {
+            "id": "default_heading",
+            "component": "Heading",
+            "props": {
+              "text": "For tomorrow",
+              "level": 2
+            },
+            "children": []
+          },
+          {
+            "id": "badge",
+            "component": "Badge",
+            "props": {
+              "text": "Vegetarian",
+              "tone": "neutral"
+            },
+            "children": []
+          }
+        ]
+      }
+    }
+  }
+}

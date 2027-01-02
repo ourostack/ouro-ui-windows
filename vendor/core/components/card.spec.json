@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "card",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "summary": "A surface that groups one thing's content: a title, a description, an action beside them, a body and a footer.",
   "role": "group",
   "properties": [
@@ -23,7 +23,7 @@
         "plain"
       ],
       "default": "outline",
-      "description": "outline is a bordered surface in the theme's card colours; plain has no frame or padding."
+      "description": "outline is a bordered surface in the theme's card colours, with the theme's xl corner: radius times radius-scale times 1.4. plain has no frame or padding."
     },
     {
       "name": "size",
@@ -33,7 +33,7 @@
         "sm"
       ],
       "default": "md",
-      "description": "Padding: md 24, sm 16."
+      "description": "Padding in points: md 24, sm 16, on every platform. A composed Card uses md; a narrow screen alone does not change its padding."
     }
   ],
   "slots": [
@@ -67,7 +67,8 @@
     "paddingMd": 24,
     "paddingSm": 16,
     "gapMd": 16,
-    "gapSm": 12
+    "gapSm": 12,
+    "radiusMultiplier": 1.4
   },
   "claims": [
     "focus.order",
@@ -95,7 +96,7 @@
         "content": "Flour, rice, black beans.",
         "action": "Edit"
       },
-      "person": "A bordered card titled Pantry, with an Edit button beside the title.",
+      "person": "A bordered card titled Pantry, with an Edit button beside the title, 24 points of padding and the theme's xl corner.",
       "agent": {
         "role": "group",
         "name": "Pantry",
@@ -123,23 +124,85 @@
           "slot": "content"
         }
       ]
+    },
+    {
+      "id": "small-outline",
+      "props": {
+        "title": "Pantry",
+        "size": "sm"
+      },
+      "slots": {
+        "content": "Flour, rice, black beans."
+      },
+      "person": "A bordered card titled Pantry, with 16 points of padding and the same xl corner as md.",
+      "agent": {
+        "role": "group",
+        "name": "Pantry",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Pantry"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        }
+      ]
+    },
+    {
+      "id": "plain",
+      "props": {
+        "title": "Pantry",
+        "variant": "plain"
+      },
+      "slots": {
+        "content": "Flour, rice, black beans."
+      },
+      "person": "Pantry and its content with no frame, surface fill or padding; the xl corner does not draw a frame around a plain card.",
+      "agent": {
+        "role": "group",
+        "name": "Pantry",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Pantry"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        }
+      ]
     }
   ],
   "platforms": {
     "web": {
       "type": "Card (registry/ouro/components/ouro/card)",
       "deviations": [
-        "With href the whole card is one link named by its title; native cards are not links."
+        "With href the whole card is one link named by its title; native cards are not links.",
+        "Uses the theme's corner-shape (squircle by default); a round fallback keeps the same xl radius when the browser cannot draw that shape."
       ]
     },
     "apple": {
-      "type": "OuroCard"
+      "type": "OuroCard",
+      "deviations": [
+        "Uses SwiftUI's continuous corner, the native approximation of HX's squircle, with the same xl radius. Padding does not differ on iPhone: callers wanting 16 points choose sm, not an implicit compact composed Card."
+      ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroCard, a templated WinUI ContentControl"
+      "type": "Ouro.UI.Windows.OuroCard, a templated WinUI ContentControl",
+      "deviations": [
+        "Uses WinUI's round CornerRadius because its native border has no continuous corner; it keeps the same xl radius."
+      ]
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroCard, in Jetpack Compose (ourostack/ouro-ui-android)"
+      "type": "bot.ouro.ui.hx.OuroCard, in Jetpack Compose (ourostack/ouro-ui-android)",
+      "deviations": [
+        "Uses Compose's round corner because RoundedCornerShape has no continuous corner; it keeps the same xl radius."
+      ]
     }
   }
 }

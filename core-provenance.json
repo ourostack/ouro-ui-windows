@@ -1,9 +1,9 @@
 {
-  "coreTag": "v1.18.26",
+  "coreTag": "v1.18.44",
   "files": {
     "vendor/core/ouro-actions.mts": {
       "from": "dist/actions/ouro-actions.mts",
-      "sha256": "17af2c38b5567234f5f0c49c76a5adb533c81a0300f9591506a18c4f43997e07"
+      "sha256": "6a9826fe56952ce4a9a95739590397cb93a392e8020a9d7438eb0052e9898d69"
     },
     "vendor/core/ouro-actions-windows.mts": {
       "from": "dist/actions/ouro-actions-windows.mts",
@@ -11,7 +11,7 @@
     },
     "vendor/core/components.claims.json": {
       "from": "dist/hx/components.claims.json",
-      "sha256": "b2b7dbd8f2ebfba5bc70d383942f99550b8bac7d61f7a3f656bff2075549763d"
+      "sha256": "0c4b6692cd87d3103d774eb496bdf1efdd02ee8f0258ccd8e9b8e9ace50ac72a"
     },
     "vendor/core/ouro-same-tree.mts": {
       "from": "dist/hx/ouro-same-tree.mts",
@@ -51,7 +51,6 @@
     },
     "vendor/core/accessible-names.cases.json": {
       "from": "dist/hx/accessible-names.cases.json",
-      "coreTag": "v1.18.8",
       "sha256": "29373254818962a897d739ee494d6c22a84f69bbf815c1fad4af385f7bc03d3d"
     },
     "vendor/core/ouro-turn.mts": {
@@ -60,34 +59,31 @@
     },
     "vendor/core/turn.cases.json": {
       "from": "dist/hx/turn.cases.json",
-      "coreTag": "v1.18.8",
       "sha256": "ce3f5c381aaaf2c6d58ad31c09bf55f94af06c44c74c98449200c2f635f4a4e8"
     },
     "vendor/core/ideas.cases.json": {
       "from": "dist/hx/ideas.cases.json",
-      "coreTag": "v1.18.28",
       "sha256": "8588c2302808361ceb75d11ed11e0913eb767a67f56aac0fe921fc3bc0c4bdb2"
     },
     "vendor/core/action-reports.cases.json": {
       "from": "dist/hx/action-reports.cases.json",
-      "coreTag": "v1.18.38",
       "sha256": "fff703367e57c55c4ac6814f1970c0d19629ed40dec57ca95941a2bfbdb59568"
     },
     "vendor/core/components/component.schema.json": {
       "from": "dist/hx/components/component.schema.json",
-      "sha256": "ba0d7fbb6628a0caef9f204e6ee14ff55d68816123331e0444eaf925e9040f82"
+      "sha256": "0c0722d05079d1ace3e97e0828192d93af016e72d2e88c2ce98e3ea78a90758a"
     },
     "vendor/core/components/button.spec.json": {
       "from": "dist/hx/components/button.spec.json",
-      "sha256": "469c4146e29961e7283059209c892df2658f1fa88d2da1c5273d4b1cb1ef14ff"
+      "sha256": "094cdd0f1f2b68436896fada2ef720b767efa9449effeeabef85d5d29daac27f"
     },
     "vendor/core/components/badge.spec.json": {
       "from": "dist/hx/components/badge.spec.json",
-      "sha256": "a1de0795653717d8620952eb74d295d4ac37845a5651b67ec0f29c30f12775af"
+      "sha256": "1b8fc0352b67956d99c29f763b4a206803750e7258c35a88bf74d25a4a3155f3"
     },
     "vendor/core/components/card.spec.json": {
       "from": "dist/hx/components/card.spec.json",
-      "sha256": "e6f5b6490491960578f214bbd3665cf6669fc9b2521939492892257b1d64f764"
+      "sha256": "f38a1f0133a580b682a0efdd76209617ab154f493b3429140e7204b0e91d74ef"
     },
     "vendor/core/components/page-header.spec.json": {
       "from": "dist/hx/components/page-header.spec.json",
@@ -95,22 +91,19 @@
     },
     "vendor/core/components/page.spec.json": {
       "from": "dist/hx/components/page.spec.json",
-      "sha256": "29aacf97a5eff8f7cbb14365452a704174c79b8ce1bec2e43c742570d966148c"
+      "sha256": "d8da408fdeedc2aaf3b62654aa3f584809424a1839c0c530a195f9a2c3901769"
     },
     "vendor/core/components/two-pages.spec.json": {
       "from": "dist/hx/components/two-pages.spec.json",
-      "coreTag": "v1.18.42",
-      "sha256": "2a816780bbc74ee6b2b1da3fd625430ad21b35d292f9b3e223e85bf186462224"
+      "sha256": "ca3bb4cd6901e9e3bb78a1d66ee128e85b623cf21fd00ec83e68be3715f98988"
     },
     "vendor/core/components/centered.spec.json": {
       "from": "dist/hx/components/centered.spec.json",
-      "coreTag": "v1.18.43",
-      "sha256": "51c919d573e9c70e3b4ab420c030ff7ceb06e3f566c9ae6a65f52ac79010bbc2"
+      "sha256": "ae8998051aedc33ce0c5c611e414773844f472d149ae1bc36f22c635e2932ecf"
     },
     "vendor/core/components/item.spec.json": {
       "from": "dist/hx/components/item.spec.json",
-      "coreTag": "v1.18.8",
-      "sha256": "aba38750dd1d8514265fb9ae04e236fb8b0822668e9ac50c61d8c085709059e1"
+      "sha256": "0a233d9af86442c57da9af298c76e91df47d40e9bc35610bba84bd12e6da7ccd"
     },
     "vendor/core/components/checkbox.spec.json": {
       "from": "dist/hx/components/checkbox.spec.json",
@@ -122,7 +115,7 @@
     },
     "vendor/core/components/otp-field.spec.json": {
       "from": "dist/hx/components/otp-field.spec.json",
-      "sha256": "8913f8078508fc1d8576795feb9353df8437c38f9c51dbd31258238b8fe4c0e8"
+      "sha256": "75a1959fc448c637dcc1fde39fc737b0edeb564d7e1f5f67664eae13041cfc3e"
     },
     "vendor/core/components/separator.spec.json": {
       "from": "dist/hx/components/separator.spec.json",
@@ -210,7 +203,7 @@
     },
     "vendor/core/ouro-composed.mts": {
       "from": "dist/composed/ouro-composed.mts",
-      "sha256": "315c53fdb338cb3807152dae5d94cb45fe06616016f6297a6891e3792f8e5d80"
+      "sha256": "ce7bf8452dde2dc5ecfa50b3c62fdd6c8ed46fd8506cb8f9349712191bedcb60"
     },
     "vendor/core/ouro-mcp-app.mts": {
       "from": "dist/composed/ouro-mcp-app.mts",
@@ -218,27 +211,23 @@
     },
     "vendor/core/ouro-screen.mts": {
       "from": "dist/composed/ouro-screen.mts",
-      "sha256": "ee8889c7118cd3dae68867e319add9115370638fd9a5f836df4559b0aeec906c"
+      "sha256": "84afef5321baf1a475289887a337116085410708f2307bfb76e4ef2e6c54915f"
     },
     "vendor/core/screens.cases.json": {
       "from": "dist/hx/screens.cases.json",
-      "coreTag": "v1.18.8",
-      "sha256": "42d29a330df1ef8a86fd1f202a6f2a975c571fee0b9143aa9234348a0dc1738c"
+      "sha256": "e3e459ed52dcd1fbb75a2f29af68550c11d770d7dcd939ddcfd3c83f16b9a385"
     },
     "vendor/core/screens-page.cases.json": {
       "from": "dist/hx/screens.cases.json",
-      "coreTag": "v1.18.43",
       "sha256": "e3e459ed52dcd1fbb75a2f29af68550c11d770d7dcd939ddcfd3c83f16b9a385"
     },
     "vendor/core/screens-fades.cases.json": {
       "from": "dist/hx/screens.cases.json",
-      "coreTag": "v1.18.42",
-      "sha256": "0e6ab97c1e8172b2a1b823ea7c651c2f860d9a624ca7f23809db4ee7b138d6ab"
+      "sha256": "e3e459ed52dcd1fbb75a2f29af68550c11d770d7dcd939ddcfd3c83f16b9a385"
     },
     "vendor/core/screens-otp.cases.json": {
       "from": "dist/hx/screens.cases.json",
-      "coreTag": "v1.18.26",
-      "sha256": "b21e10dc2ea509fa7904ea5f9ce7759065093ead12055f706ae5f13837994525"
+      "sha256": "e3e459ed52dcd1fbb75a2f29af68550c11d770d7dcd939ddcfd3c83f16b9a385"
     },
     "vendor/core/ouro-a2ui.mts": {
       "from": "dist/a2ui/ouro-a2ui.mts",
@@ -250,20 +239,20 @@
     },
     "vendor/core/a2ui/catalog.json": {
       "from": "dist/hx/a2ui/catalog.json",
-      "sha256": "73af6dd98c8100a8fea634139788632b4ee1bb5220a506edc3f643c206422f94"
+      "sha256": "41a9b5a5afcf9a79bb5057d376deaf681cccc61100d95a4c1de98658d25cdcbf"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.cs": {
       "from": "dist/windows/OuroTokens.cs",
-      "sha256": "f282b0b3c1c7fdfa2f570da9d5010a795339aefe979a6484de02c146473fa0b7"
+      "sha256": "88ff7e2b7ec2c464a96bf67d37cda2840e6cccdb69b137677c357a2639a1c6ea"
     },
     "src/Ouro.UI.Windows/Vendor/OuroTokens.xaml": {
       "from": "dist/windows/OuroTokens.xaml",
-      "sha256": "7dad096d53df32b00729656454ee48afc706d39730311b25ede0b2fb48bafb81"
+      "sha256": "5bbf9b2b4fe29a50a6807cc5e46acf8c4ebb3d719a1a17fdc01297ab8c322ff4"
     },
     "vendor/core/a2ui/conformance/recipe.catalog.json": {
       "from": "standard/hx/a2ui/conformance/recipe.catalog.json",
       "source": "tag",
-      "sha256": "2f35b9c647e24e784c869266f7e4127b4ae8bf95c7f7458f59b2f3cd2a454057"
+      "sha256": "52f72a30e3ad1e7483884cef2f94a0144dfba91074c3a244c637299e197a2cb7"
     },
     "vendor/core/a2ui/conformance/cases/action-buttons.json": {
       "from": "standard/hx/a2ui/conformance/cases/action-buttons.json",
@@ -369,6 +358,11 @@
       "from": "standard/hx/a2ui/conformance/cases/updates.json",
       "source": "tag",
       "sha256": "d79ec09dd54469e9f7dee4169d943a6c5cc4b2393ada09d5f78c00c3dfa79a7c"
+    },
+    "vendor/core/a2ui/conformance/cases/appearance.json": {
+      "from": "standard/hx/a2ui/conformance/cases/appearance.json",
+      "source": "tag",
+      "sha256": "877db094994343381873f528fe070f5f461f9252bb08dd701da05e6e989f40b4"
     },
     "vendor/core/composed/updates/invalid-update-missing-id.json": {
       "from": "standard/hx/composed/updates/invalid-update-missing-id.json",

@@ -233,7 +233,7 @@
       "type": "OuroTwoPages (not yet built)"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroTwoPages (not yet built)"
+      "type": "Ouro.UI.Windows.OuroTwoPages"
     },
     "android": {
       "type": "bot.ouro.ui.hx.OuroTwoPages (not yet built)"

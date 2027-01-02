@@ -9,7 +9,7 @@
   "metadata": {
     "extensions": {
       "bot_ouroboros_hx": {
-        "generator": "ouro-a2ui 1.18.26",
+        "generator": "ouro-a2ui 1.18.44",
         "set": "recipe",
         "actions": {
           "get_recipe": {
@@ -117,7 +117,7 @@
   "components": {
     "Card": {
       "type": "object",
-      "description": "A raised surface that groups one thing's content; its children stack vertically, as in a vertical Stack.",
+      "description": "A raised surface that groups one thing's content; its children stack vertically, as in a vertical Stack. Padding is 24 points and the corner is the theme's xl step, 1.4 times its scaled radius (card.spec.json).",
       "properties": {
         "component": {
           "const": "Card"
@@ -171,7 +171,7 @@
     },
     "Heading": {
       "type": "object",
-      "description": "A title. Level 1 is a card's or page's title, 2 a section, 3 a subsection.",
+      "description": "A title. Level 1 is a card's or page's title, 2 a section, 3 a subsection. Their base font sizes are 30, 24 and 20 points, in the theme's heading font at semibold; they follow the person's text-size setting (standard/hx/composed-appearance.md).",
       "properties": {
         "component": {
           "const": "Heading"
@@ -254,7 +254,7 @@
     },
     "Badge": {
       "type": "object",
-      "description": "A short label for a status or a category, such as \"Vegetarian\".",
+      "description": "A short label for a status or a category, such as \"Vegetarian\". neutral is a solid secondary badge: its fill and words use the theme's secondary and secondary-foreground unchanged in light and dark (badge.spec.json).",
       "properties": {
         "component": {
           "const": "Badge"
