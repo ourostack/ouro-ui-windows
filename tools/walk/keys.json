@@ -23,6 +23,12 @@
       "do": ["focus Button|{n}", "keys Space", "hears change off", "state Button|{n} = toggle Off", "keys Space", "hears change on", "at Button|{n}"] },
 
     { "component": "text-field", "says": ["One tab stop for the input"], "walk": true, "events": ["press"] },
+    { "component": "otp-field", "says": ["Tab reaches the field once."], "walk": true, "events": ["press"] },
+    { "component": "otp-field", "says": ["Digits, Backspace and paste change the code."], "events": ["change"],
+      "cases": { "sent-to-a-phone": { "n": "Six-digit code" }, "required": { "n": "Sign-in code, required" } },
+      "do": ["focus Edit|{n}", "type 123456", "hears change 123456", "keys Backspace", "hears change 12345", "state Edit|{n} = value \"12345\"", "paste 654321", "hears change 654321", "state Edit|{n} = value \"654321\"", "at Edit|{n}"] },
+    { "component": "otp-field", "says": ["Where each digit has a box of its own, the arrow keys move between them."],
+      "unobserved": "Windows draws one native Edit rather than separate digit boxes; its native arrow keys move the caret." },
     { "component": "text-field", "says": ["One tab stop for the input"], "events": ["change", "submit"],
       "cases": { "email-with-description": { "n": "Email, required", "t": "mia" }, "with-error": { "n": "Recipe title", "t": "Soup" } },
       "do": ["focus Edit|{n}", "type {t}", "hears change {t}", "state Edit|{n} = value \"{t}\"", "keys Enter", "hears submit {t}", "at Edit|{n}"] },

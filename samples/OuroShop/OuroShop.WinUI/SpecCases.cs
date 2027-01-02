@@ -263,6 +263,16 @@ internal sealed class SpecCases
         Case("text-field", "email-with-description", Field("email-with-description", new() { Label = "Email", Type = OuroTextFieldType.Email, IsRequired = true, Description = "We send your recipes here." }));
         Case("text-field", "password", Field("password", new() { Label = "Password", Type = OuroTextFieldType.Password, Text = "lemon-orzo" }));
         Case("text-field", "with-error", Field("with-error", new() { Label = "Recipe title", Error = "Give the recipe a title." }));
+        OuroOtpField Code(string id, OuroOtpField f)
+        {
+            f.TextChanged += (_, text) => Hear($"otp-field.{id}", $"change {text}");
+            f.GotFocus += (_, _) => Hear($"otp-field.{id}", "press");
+            return f;
+        }
+        Case("otp-field", "sent-to-a-phone", Code("sent-to-a-phone", new() { Label = "Six-digit code", Description = "We texted it to (555) 010-0123." }));
+        Case("otp-field", "wrong-code", Code("wrong-code", new() { Label = "Six-digit code", Value = "123456", Error = "That code isn't right." }));
+        Case("otp-field", "required", Code("required", new() { Label = "Sign-in code", IsRequired = true }));
+        Case("otp-field", "being-checked", Code("being-checked", new() { Label = "Six-digit code", Value = "123456", IsEnabled = false }));
         Extra("text-field", "clearable", Field("clearable", new() { Label = "Search recipes", Type = OuroTextFieldType.Search, Text = "orzo", IsClearable = true }));
         OuroCheckbox Check(string id, OuroCheckbox c)
         {

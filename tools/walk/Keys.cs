@@ -189,6 +189,21 @@ internal sealed class Keys(string app)
                 Hands.Type(what);
                 Thread.Sleep(150);
                 return true;
+            case "paste":
+                Mark();
+                Exception? clipboardError = null;
+                var clipboard = new Thread(() =>
+                {
+                    try { System.Windows.Clipboard.SetText(what); }
+                    catch (Exception error) { clipboardError = error; }
+                });
+                clipboard.SetApartmentState(ApartmentState.STA);
+                clipboard.Start();
+                clipboard.Join();
+                if (clipboardError is not null) throw new InvalidOperationException("Could not put the code on the clipboard.", clipboardError);
+                Hands.Press("Ctrl+V");
+                Thread.Sleep(150);
+                return true;
             case "click":
                 Mark();
                 if (what == "outside") shop.PressOutside();
