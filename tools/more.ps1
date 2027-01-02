@@ -39,6 +39,12 @@ function Start-Page([string]$More, [string]$Theme = "light") {
 function Find([string]$Id) { Find-ByAutomationId (Get-OuroWindow $ProcessName) $Id }
 function Box([string]$Id) { (Find $Id).Current.BoundingRectangle }
 function Shown([string]$Id) { $e = Find $Id; [bool]($e -and -not $e.Current.IsOffscreen -and $e.Current.BoundingRectangle.Height -gt 10) }
+# A row of the app's own that isn't a control, so UI Automation has only its words.
+function LateShown {
+  $named = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, "Order 17: limes, late")
+  $e = (Get-OuroWindow $ProcessName).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $named)
+  [bool]($e -and -not $e.Current.IsOffscreen)
+}
 function Said { (Find "screen.status").Current.Name }
 function Asked { [int][regex]::Match((Said), 'Asked for more: (\d+)').Groups[1].Value }
 function Told { ([regex]::Matches((Said), 'order-\d+')).Count }
@@ -104,7 +110,7 @@ foreach ($theme in "light", "dark") {
   $result["$theme takes the focus"] = (Focused) -eq "screen.order-28"
   Invoke "screen.find-late"
   [void](WaitFor { (Told) -eq 2 })
-  $result["$theme comes back"] = Shown "screen.order-17"
+  $result["$theme comes back"] = LateShown
   Shot "show-own-colour-$theme"
 }
 

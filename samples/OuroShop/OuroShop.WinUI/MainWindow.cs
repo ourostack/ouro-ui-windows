@@ -139,7 +139,7 @@ public sealed class MainWindow : Window
         }
         if (page == "screen-more")
         {
-            Content = new Grid { Background = behind, Children = { MoreGallery.Page(App.Arg("--more") ?? "press") } };
+            Content = new Grid { Background = behind, Children = { MoreGallery.Page(App.Arg("--more") ?? "press", int.Parse(App.Arg("--orders") ?? "30")) } };
             return;
         }
         if (page == "screen-centered")

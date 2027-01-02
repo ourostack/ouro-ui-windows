@@ -399,7 +399,7 @@ public sealed partial class OuroPage : UserControl
         var hadFocus = was.FocusState != FocusState.Unfocused;
         stays = next;
         // A scroll to what show names starts again from the other scroller, once that one has its place.
-        StopWatching();
+        StopGoing();
         children.MinHeight = 0;
         ReleasePull();
         foreach (var (scroller, on) in new[] { (scroll, stays), (whole, !stays) })

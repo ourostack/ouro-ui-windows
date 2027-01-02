@@ -388,7 +388,7 @@ jobs:
       - name: Read a page that is getting more as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
         run: |
-          $picture = { param([string]$s, [string]$extra = "") & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-more --more loading $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-more-$s.json" }
+          $picture = { param([string]$s, [string]$extra = "") & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-more --more loading --orders 3 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-more-$s.json" }
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
           & $picture light "--theme light"
           & $picture dark "--theme dark"

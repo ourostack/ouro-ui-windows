@@ -30,7 +30,7 @@ internal static class MoreGallery
 
     /// <summary>The orders from the first to the last. Number 17 is late.</summary>
     public static IEnumerable<JsonNode> Orders(int count) => Enumerable.Range(1, count).Select(i =>
-        Node($"order-{i}", i == 17 ? "App.Late" : "App.Order", new JsonObject { ["words"] = i == 17 ? "Order 17: limes, late" : $"Order {i}: lemons" }));
+        Node($"order-{i}", i == 17 ? "App.Late" : "App.Order", new JsonObject { ["words"] = i == 17 ? "Order 17: limes, late" : $"Order {i}" }));
 
     /// <summary>A screen that draws those rows.</summary>
     public static OuroScreen Screen()
@@ -38,7 +38,7 @@ internal static class MoreGallery
         var screen = new OuroScreen();
         screen.Parts["App.Order"] = part =>
         {
-            var row = new OuroItem { Title = (string)part.Node["props"]!["words"]! };
+            var row = new OuroItem { Title = (string)part.Node["props"]!["words"]!, Description = "Lemons" };
             row.Click += (_, _) => { };
             return row;
         };
@@ -53,15 +53,16 @@ internal static class MoreGallery
     }
 
     /// <param name="more">What the page says once it has answered: press or near.</param>
-    public static OuroScreen Page(string more)
+    /// <param name="count">How many orders it starts with.</param>
+    public static OuroScreen Page(string more, int count)
     {
         var screen = Screen();
         AutomationProperties.SetAutomationId(screen, "gallery.screen");
-        var (count, loading, show) = (30, false, "");
+        var (loading, show) = (false, "");
         var (asked, shown) = (0, new List<string>());
         JsonObject Tree()
         {
-            var props = new JsonObject { ["title"] = "Orders", ["more"] = loading ? "loading" : more };
+            var props = new JsonObject { ["title"] = "Shop orders", ["more"] = loading ? "loading" : more };
             if (show.Length > 0) props["show"] = show;
             return Node("orders", "Screen.Page", props,
             [

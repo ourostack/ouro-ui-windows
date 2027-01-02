@@ -1,5 +1,6 @@
 // The end of a page, which can get more, and something in the page brought into view and pointed out (core's page.spec.json: more, show and
 // shown). When each may happen is in OuroScreenMore.cs; this draws it.
+using System.Diagnostics;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -19,8 +20,8 @@ namespace Ouro.UI.Windows;
 
 public sealed partial class OuroPage
 {
-    // How long the mark stays before it fades, and how often a scroll that the page began is looked at, in milliseconds.
-    private const int MarkStays = 2500, Look = 250;
+    // How long the mark stays before it fades, in milliseconds, and how many frames a step may take to be drawn.
+    private const int MarkStays = 2500, MostWaits = 30;
     private const float MarkLine = 3, MarkInner = 1;
 
     // What the page holds, above the button for more.
@@ -42,13 +43,15 @@ public sealed partial class OuroPage
     private IReadOnlyList<string>? focusAfter;
     private string[] order = [];
 
-    // A scroll to what show names: where to, where it was when last looked at, and how many looks found it standing still.
+    // A scroll to what show names. The page takes each step itself, so a place it didn't put itself is where the person took it, and nothing it began runs on.
     private double? goingTo;
-    private double wasAt;
-    private int stood;
-    private DispatcherQueueTimer? watch;
+    private double start, put, before, tall, grown;
+    private long began;
+    private int waited;
     // What takes the focus now doesn't scroll the page.
     private bool quiet;
+    // A field somebody types in asks for its caret to be in view whenever the page moves or is drawn again. Until they type on, what came into view stays.
+    private bool typingWaits;
 
     // What is marked, and what draws it.
     private string markedId = "";
@@ -80,12 +83,21 @@ public sealed partial class OuroPage
         moreStatus.VerticalAlignment = VerticalAlignment.Top;
         AutomationProperties.SetLiveSetting(moreStatus, AutomationLiveSetting.Polite);
         layout.Children.Add(moreStatus);
-        scroll.ViewChanged += OnMoved;
-        whole.ViewChanged += OnMoved;
-        // Before the scroller hears it, so that the person's own scroll starts from where the page is.
-        children.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => Interrupt(stop: true)), true);
-        PreviewKeyDown += (_, e) => { if (Scrolls(e.Key)) Interrupt(stop: true); };
-        children.BringIntoViewRequested += (_, e) => { if (quiet) e.Handled = true; };
+        scroll.ViewChanged += (_, _) => LookSoon();
+        whole.ViewChanged += (_, _) => LookSoon();
+        // Before the scroller hears it, so that the page's own steps don't fight it.
+        children.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => Interrupt()), true);
+        children.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse) Interrupt();
+        }), true);
+        PreviewKeyDown += (_, e) =>
+        {
+            typingWaits = false;
+            if (Scrolls(e.Key)) Interrupt();
+        };
+        GotFocus += (_, _) => typingWaits = false;
+        children.BringIntoViewRequested += (_, e) => { if (quiet || typingWaits) e.Handled = true; };
         children.SizeChanged += (_, _) => LookSoon();
         // What the page is in, such as a tab, can show again with no event of its own.
         LayoutUpdated += (_, _) =>
@@ -97,7 +109,7 @@ public sealed partial class OuroPage
         };
         Unloaded += (_, _) =>
         {
-            StopWatching();
+            StopGoing();
             Unmark();
         };
     }
@@ -124,10 +136,7 @@ public sealed partial class OuroPage
         var ask = shows.Ask;
         shows.Set(id);
         if (ask != shows.Ask && goingTo is not null)
-        {
-            StopWatching();
-            Stay();
-        }
+            StopGoing();
         // Drawn again, so the mark goes on it where it is now.
         if (marked is not null && Find(markedId) is var now && !ReferenceEquals(now, marked))
         {
@@ -272,6 +281,7 @@ public sealed partial class OuroPage
             return;
         }
         layout.UpdateLayout();
+        typingWaits = IsTyping(Focused());
         if (PlaceFor(part) is { } to) Go(to);
         else Arrive(part);
     }
@@ -288,57 +298,67 @@ public sealed partial class OuroPage
 
     private void Go(double to)
     {
-        (goingTo, wasAt, stood) = (to, Active.VerticalOffset, 0);
-        if (watch is null)
-        {
-            watch = DispatcherQueue.CreateTimer();
-            watch.Interval = TimeSpan.FromMilliseconds(Look);
-            watch.Tick += (_, _) => Watch();
-        }
-        watch.Start();
-        Active.ChangeView(null, to, null, !OuroUI.AnimationsEnabled);
+        var at = Active.VerticalOffset;
+        (goingTo, start, put, before, tall, grown, began, waited) = (to, at, at, at, Active.ScrollableHeight, 0, Stopwatch.GetTimestamp(), 0);
+        CompositionTarget.Rendering -= Step;
+        CompositionTarget.Rendering += Step;
     }
 
-    private void OnMoved(object? sender, ScrollViewerViewChangedEventArgs e)
-    {
-        if (goingTo is { } to && !e.IsIntermediate && Math.Abs(Active.VerticalOffset - to) < 1) Watch();
-        LookSoon();
-    }
-
-    // Has it arrived, has the page changed on the way, or has the person stopped it? A finger, the scroll bar and a screen reader stop it with no event
-    // of their own, and then it stands still somewhere else.
-    private void Watch()
+    private void Step(object? sender, object e)
     {
         if (goingTo is not { } to) return;
         if (!Free || Find(shows.Id) is not { IsLoaded: true } part)
         {
             // It goes on once the page is free again.
-            StopWatching();
+            StopGoing();
             return;
         }
         var at = Active.VerticalOffset;
-        stood = Math.Abs(at - wasAt) < 0.5 ? stood + 1 : 0;
-        wasAt = at;
-        if (Math.Abs(at - to) >= 1 && stood < 2) return;
-        if (PlaceFor(part) is not { } next) Arrive(part);
-        else if (Math.Abs(next - to) >= 1) Go(next);
-        else Interrupt(stop: false);
+        if (Math.Abs(Active.ScrollableHeight - tall) >= 1)
+        {
+            // The page is another height now, so the part may be somewhere else.
+            var by = Active.ScrollableHeight - tall;
+            layout.UpdateLayout();
+            GoOn();
+            grown = by;
+            return;
+        }
+        if (Math.Abs(at - put) >= 1)
+        {
+            // WinUI moves the page by what came in above, to keep what is in view in its place, and can do so a frame later. Otherwise the step before
+            // isn't drawn yet, or the person took the page elsewhere.
+            if (grown != 0 && (Math.Abs(at - put - grown) < 1 || Math.Abs(at - before - grown) < 1)) GoOn();
+            else if (Math.Abs(at - before) >= 1 || ++waited > MostWaits) Interrupt();
+            return;
+        }
+        if (Math.Abs(at - to) < 1)
+        {
+            GoOn();
+            return;
+        }
+        var t = OuroUI.AnimationsEnabled ? Math.Min(1, Stopwatch.GetElapsedTime(began).TotalMilliseconds / OuroTokens.Duration.Slow) : 1;
+        var ease = OuroTokens.Ease.Out;
+        (before, put, waited) = (at, t < 1 ? start + (to - start) * OuroScreenPages.Ease(t, ease.X1, ease.Y1, ease.X2, ease.Y2) : to, 0);
+        Active.ChangeView(null, put, null, true);
+
+        void GoOn()
+        {
+            if (PlaceFor(part) is { } next) Go(next);
+            else Arrive(part);
+        }
     }
 
-    private void StopWatching()
+    private void StopGoing()
     {
         goingTo = null;
-        watch?.Stop();
+        CompositionTarget.Rendering -= Step;
     }
 
-    private void Stay() => Active.ChangeView(null, Active.VerticalOffset, null, true);
-
     // The person scrolls: the page's own scroll ends, and what it was going to is marked where it is.
-    private void Interrupt(bool stop)
+    private void Interrupt()
     {
         if (goingTo is null) return;
-        StopWatching();
-        if (stop) Stay();
+        StopGoing();
         if (Find(shows.Id) is { } part) Mark(part);
         // A page that has just taken another's place still needs the focus.
         if (Focused() is not { } focused || OnPageThatWent(focused)) TakeTitle(Own);
@@ -354,7 +374,7 @@ public sealed partial class OuroPage
 
     private void Arrive(FrameworkElement part)
     {
-        StopWatching();
+        StopGoing();
         Mark(part);
         GiveFocus(part);
         _ = Say();

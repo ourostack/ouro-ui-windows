@@ -7,6 +7,8 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -100,6 +102,18 @@ internal sealed class MoreCheck
         place.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
         place.Children.Add(screen);
         Draw();
+        place.UpdateLayout();
+        Trace();
+    }
+
+    private readonly List<string> trace = new();
+    private void Trace()
+    {
+        trace.Clear();
+        var clock = Stopwatch.StartNew();
+        if (Find<OuroPage>(screen) is null) return;
+        Scroll.ViewChanged += (s, e) => trace.Add($"{clock.ElapsedMilliseconds}:{((ScrollViewer)s!).VerticalOffset:0}{(e.IsIntermediate ? "" : "!")}");
+        screen.AddHandler(UIElement.BringIntoViewRequestedEvent, new Windows.Foundation.TypedEventHandler<UIElement, BringIntoViewRequestedEventArgs>((_, e) => trace.Add($"{clock.ElapsedMilliseconds}:bring {e.TargetElement?.GetType().Name} {e.Handled}")), true);
     }
 
     private async Task Run()
@@ -305,7 +319,7 @@ internal sealed class MoreCheck
         show = "order-25";
         Draw();
         await Until(() => Shown == 1);
-        Say("Somebody who is typing keeps the focus in the field", ReferenceEquals(FocusManager.GetFocusedElement(place.XamlRoot), box) && InTheMiddle(Row("order-25")) && Marked == "order-25", $"focus on {Focused}, the row at {Y(Row("order-25")):0.#}");
+        Say("Somebody who is typing keeps the focus in the field", ReferenceEquals(FocusManager.GetFocusedElement(place.XamlRoot), box) && InTheMiddle(Row("order-25")) && Marked == "order-25", $"focus on {Focused}, the row at {Y(Row("order-25")):0.#}, shown {Shown}, marked {Marked}; {string.Join(" ", trace)}");
 
         // The app changes the page while it is on its way there.
         Fresh(60);
@@ -317,7 +331,7 @@ internal sealed class MoreCheck
         first = [.. Enumerable.Range(1, 10).Select(i => MoreGallery.Node($"new-{i}", "Text", new() { ["text"] = $"A new line {i}" }))];
         Draw();
         await Until(() => Shown == 1);
-        Say("It still gets there when the page changes on the way", InTheMiddle(Row("order-45")) && Shown == 1, $"at {Y(Row("order-45")):0.#}, shown {Shown}");
+        Say("It still gets there when the page changes on the way", InTheMiddle(Row("order-45")) && Shown == 1, $"at {Y(Row("order-45")):0.#}, shown {Shown}; {string.Join(" ", trace)}");
     }
 
     private async Task Waits()
@@ -330,18 +344,24 @@ internal sealed class MoreCheck
         await Until(() => Shown == 1);
         Say("A page that is hidden waits with both, and goes on when it shows", before == 0 && InTheMiddle(Row("order-25")) && Shown == 1, $"{before} events while hidden, then the row at {Y(Row("order-25")):0.#}, shown {Shown}");
 
-        // Anything else that stops the page on the way is the person: a finger, the scroll bar or a screen reader.
-        Fresh(60);
-        answer = Drop;
-        await Settle(300);
-        show = "order-50";
-        Draw();
-        await Task.Delay(120);
-        var from = Scroll.VerticalOffset;
-        Scroll.ChangeView(null, 100, null, true);
-        await Until(() => Shown == 1);
-        await Settle(800);
-        Say("A page the person takes elsewhere on the way isn't pulled back", Near(Scroll.VerticalOffset, 100) && Shown == 1 && Marked == "order-50", $"stopped at {from:0.#}, now at {Scroll.VerticalOffset:0.#}, shown {Shown}, marked \"{Marked}\"");
+        // Anything else that moves the page on the way is the person.
+        async Task Elsewhere(string who, Action scroll, Func<double> to)
+        {
+            Fresh(60);
+            answer = Drop;
+            await Settle(300);
+            show = "order-50";
+            Draw();
+            await ScreenFades.Until(() => Scroll.VerticalOffset > 200);
+            var from = Scroll.VerticalOffset;
+            scroll();
+            await Until(() => Shown == 1);
+            await Settle(800);
+            Say($"A page {who} takes elsewhere on the way isn't pulled back", from < Scroll.ScrollableHeight / 2 && Near(Scroll.VerticalOffset, to()) && Shown == 1 && Marked == "order-50",
+                $"from {from:0.#}, now at {Scroll.VerticalOffset:0.#} of {Scroll.ScrollableHeight:0}, shown {Shown}, marked \"{Marked}\"; {string.Join(" ", trace)}");
+        }
+        await Elsewhere("the person", () => Scroll.ChangeView(null, 100, null, true), () => 100);
+        await Elsewhere("a screen reader", () => ((IScrollProvider)new ScrollViewerAutomationPeer(Scroll)).SetScrollPercent(-1, 90), () => Scroll.ScrollableHeight * 0.9);
     }
 
     private async Task Still()
