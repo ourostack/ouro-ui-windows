@@ -138,6 +138,7 @@ internal sealed class SpecCases
         };
         Extra("item-group", "changes", changes);
         Case("item-group", "empty-message", new OuroItemGroup { Label = "Recipes", Empty = "No recipes yet" });
+        Case("item-group", "loading", new OuroItemGroup { Label = "Recipes", Empty = "No recipes yet", IsLoading = true });
     }
 
     private void Pages()
@@ -804,6 +805,7 @@ internal sealed class SpecCases
         Open("sheet.beside-page", "Open the preview sheet", () => new OuroSheet { Title = "Preview", Side = OuroSheetSide.Right, Modal = false });
         Open("sheet.leaves", "Open the sheet that closes when left", () => new OuroSheet { Title = "Notes", Side = OuroSheetSide.Right, Modal = false, CloseOnOutsidePress = true });
         Open("confirm-dialog.delete-recipe", "Delete the recipe", () => new OuroConfirmDialog { Title = "Delete recipe?", Description = "This can't be undone.", ConfirmLabel = "Delete", Tone = OuroTone.Destructive });
+        Open("confirm-dialog.deleting", "Deleting the recipe", () => new OuroConfirmDialog { Title = "Delete recipe?", ConfirmLabel = "Delete", Tone = OuroTone.Destructive, IsBusy = true });
         Open("confirm-dialog.consequential-action", "Share the list", () => new OuroConfirmDialog { Title = "Share list?", Action = OuroActions.Catalog.Find("share_shopping_list"), Catalog = OuroActions.Catalog, ConfirmLabel = "Share" });
 
         // Rows whose panel takes the row away, so the button that opened it is gone when it closes.

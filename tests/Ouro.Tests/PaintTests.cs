@@ -20,6 +20,17 @@ public class PaintTests
     }
 
     [Fact]
+    public void Loading_outlines_remain_visible_at_the_quietest_breath_in_every_theme()
+    {
+        foreach (var (_, c) in Modes())
+            foreach (var surface in new[] { c["Background"], c["Card"] })
+            {
+                var fill = OuroPaint.Loading(surface, c["Muted"], c["Foreground"]);
+                Assert.True(OuroPaint.Contrast(OuroPaint.Mix(surface, fill, 0.6), surface) >= 1.3);
+            }
+    }
+
+    [Fact]
     public void Every_tone_and_variant_reads_at_4_5_to_1_in_every_theme_core_ships()
     {
         var modes = Modes();

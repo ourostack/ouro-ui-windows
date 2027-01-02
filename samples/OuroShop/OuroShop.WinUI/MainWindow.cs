@@ -28,7 +28,7 @@ public sealed class MainWindow : Window
     public MainWindow(string page = "list")
     {
         Title = "Ouro Shop";
-        AppWindow.Resize(new global::Windows.Graphics.SizeInt32(page == "screen-code" ? 420 : 1000, 740));
+        AppWindow.Resize(new global::Windows.Graphics.SizeInt32(page is "screen-code" or "group-loading" ? 420 : 1000, 740));
         AppWindow.Move(new global::Windows.Graphics.PointInt32(0, 0));
 
         var heading = new TextBlock { Text = "Shopping list", Style = (Style)Application.Current.Resources["TitleTextBlockStyle"] };
@@ -135,6 +135,11 @@ public sealed class MainWindow : Window
         if (page == "screen-code")
         {
             Content = new Grid { Background = behind, Children = { ScreenTyping.CodeSample() } };
+            return;
+        }
+        if (page == "group-loading")
+        {
+            Content = new Grid { Background = behind, Children = { ScreenTyping.LoadingSample() } };
             return;
         }
         if (page is "screen-footer" or "screen-first-run")
