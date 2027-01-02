@@ -197,6 +197,7 @@ internal static class ScreenTyping
             var box = await t.Show(Form(Code()), "code");
             box.Text = "\uFF11\u0662\u0969";
             await ScreenFades.Until(() => box.Text == "123" && t.Heard.Count > 0);
+            t.Check(box.Text == "123", $"the decimal digits stayed {box.Text}");
             t.HeardIs("code says 123 at 1");
             await Task.Delay(600);
             t.HeardIs("code says 123 at 1");

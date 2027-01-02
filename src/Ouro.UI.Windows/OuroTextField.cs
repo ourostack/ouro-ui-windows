@@ -187,6 +187,7 @@ public sealed partial class OuroTextField : Control
                 var normalized = CodeLength == 0 ? raw : OuroCode.Digits(raw, CodeLength);
                 if (CodeLength > 0 && OuroCode.Digits(raw, int.MaxValue).Length > CodeLength)
                     normalized = (string)GetValue(TextProperty);
+                if (raw != normalized) return;
                 Text = normalized;
             });
             input.BeforeTextChanging += LimitCode;
@@ -234,11 +235,13 @@ public sealed partial class OuroTextField : Control
 
     private void NormalizeCode(object sender, TextChangedEventArgs e)
     {
-        if (CodeLength == 0 || input is not { } box || !ReferenceEquals(sender, box) || box.Text == Text) return;
+        if (CodeLength == 0 || input is not { } box || !ReferenceEquals(sender, box)) return;
+        var normalized = OuroCode.Digits(box.Text, CodeLength);
+        if (box.Text == normalized) return;
         // WinUI can finish a native edit after its property callback returns.
         var at = box.SelectionStart;
-        box.Text = Text;
-        box.Select(Math.Min(at, Text.Length), 0);
+        box.Text = normalized;
+        box.Select(Math.Min(at, normalized.Length), 0);
     }
 
     private async void PasteCode(object sender, TextControlPasteEventArgs e)
