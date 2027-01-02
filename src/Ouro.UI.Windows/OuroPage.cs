@@ -66,6 +66,7 @@ public sealed partial class OuroPage : UserControl
     private string refreshLabel = "Refresh";
     private string refreshingLabel = "Refreshing";
     private bool refreshable, refreshing, localRefreshing, hideTitle, gone, hasRoom = true;
+    private IReadOnlyList<(string Id, double Top)>? leftAt;
     private bool stays = true, placing, pullHeld;
     private double margin = 16, covered, seenHeight;
     private InputPane? keyboard;
@@ -244,11 +245,16 @@ public sealed partial class OuroPage : UserControl
     /// <summary>Which page the refresh keys are for, when two show. Null for this one.</summary>
     internal Func<OuroPage, OuroPage>? KeysGoTo { get; set; }
 
-    /// <summary>Puts its footer, and what a keyboard covers, where they go now that it shows again.</summary>
-    internal void ComeBack()
+    /// <summary>Remembers how far it is scrolled, by row, because it may come back at another width.</summary>
+    internal void Leave(IEnumerable<(string Id, FrameworkElement Element)> parts) => leftAt = Places(parts);
+
+    /// <summary>Puts its footer, what a keyboard covers and its rows where they go, now that it shows again and has its size.</summary>
+    internal void ComeBack(IEnumerable<(string Id, FrameworkElement Element)> parts)
     {
         if (keyboard is not null) Cover(keyboard.OccludedRect);
         Place();
+        Keep(leftAt, id => parts.FirstOrDefault(p => p.Id == id).Element);
+        leftAt = null;
     }
 
     /// <summary>

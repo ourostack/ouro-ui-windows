@@ -22,7 +22,6 @@ public sealed partial class OuroTwoPages : UserControl
     private readonly Border edge = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     // The app's order: the first is at the start of a wide window.
     private readonly List<(string Id, OuroPage Page)> pages = [];
-    private readonly Dictionary<OuroPage, IReadOnlyList<(string Id, double Top)>?> places = [];
     private string main = "", top = "";
     private OuroFold? fold;
     // What had focus on the page that went, and the title that has it since.
@@ -80,7 +79,6 @@ public sealed partial class OuroTwoPages : UserControl
         foreach (var (_, page) in pages.Where(p => next.All(n => !ReferenceEquals(n.Page, p.Page))).ToArray())
         {
             if (ReferenceEquals(left?.Page, page)) left = null;
-            places.Remove(page);
             page.KeysGoTo = null;
             page.HasRoom = true;
             panel.Children.Remove(page);
@@ -143,25 +141,22 @@ public sealed partial class OuroTwoPages : UserControl
         var comes = pages.Where(p => shown.Contains(p.Id) && !p.Page.HasRoom).Select(p => p.Page).ToList();
         var goes = pages.Where(p => !shown.Contains(p.Id) && p.Page.HasRoom).Select(p => p.Page).ToList();
         var state = focused?.FocusState ?? FocusState.Unfocused;
-        foreach (var page in goes) places[page] = page.Places(Parts());
+        foreach (var page in goes) page.Leave(Parts());
         foreach (var page in comes) page.HasRoom = true;
         if (comes.Count > 0)
         {
             panel.UpdateLayout();
-            foreach (var page in comes)
-            {
-                page.ComeBack();
-                if (places.Remove(page, out var was)) page.Keep(was, id => Parts().FirstOrDefault(p => p.Id == id).Element);
-            }
+            foreach (var page in comes) page.ComeBack(Parts());
         }
-        // Focus leaves a page before it goes, or WinUI would put it where it likes.
         if (left is { } back && shown.Contains(pages.Find(p => ReferenceEquals(p.Page, back.Page)).Id ?? ""))
         {
             // Unless the person has gone somewhere else since.
             if (focused is not null && ReferenceEquals(focused, movedTo)) Give(back.Control, back.How);
             (left, movedTo) = (null, null);
+            focused = Focused();
         }
-        else if (focused is not null && goes.Find(p => OuroFocus.Holds(p, focused)) is { } going && Main is { } stays)
+        // Focus leaves a page before it goes, or WinUI would put it where it likes. One page can come back as the other goes.
+        if (focused is not null && goes.Find(p => OuroFocus.Holds(p, focused)) is { } going && Main is { } stays)
         {
             left = (focused, state, going);
             movedTo = stays.TakeTitle(() => OwnHeading(stays));

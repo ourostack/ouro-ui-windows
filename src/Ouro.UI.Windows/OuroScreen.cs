@@ -254,7 +254,16 @@ public sealed partial class OuroScreen : UserControl
         if (changes) FrameworkElementAutomationPeer.FromElement(this)?.RaiseStructureChangedEvent(AutomationStructureChangeType.ChildrenInvalidated, null);
         var two = top as OuroTwoPages;
         // A page that was one of two, and is the whole screen now.
-        if (top is OuroPage alone) (alone.HasRoom, alone.KeysGoTo) = (true, null);
+        if (top is OuroPage alone)
+        {
+            alone.KeysGoTo = null;
+            if (!alone.HasRoom)
+            {
+                alone.HasRoom = true;
+                UpdateLayout();
+                alone.ComeBack(Rows(layer.Drawn));
+            }
+        }
         if (takesFocus && (two?.Main ?? top as OuroPage) is { } titled) titled.FocusTitle(() => OwnHeading(layer, titled), () => ReferenceEquals(layer, current));
         AutomationProperties.SetName(this, isPage ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.

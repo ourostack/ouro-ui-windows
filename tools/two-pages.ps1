@@ -25,8 +25,8 @@ if (Test-Path $rooms) {
   $said = Get-Content -Raw -Encoding utf8 $rooms | ConvertFrom-Json
   foreach ($r in $said) { $result[$r.what] = [bool]$r.ok; if (-not $r.ok) { Write-Host "$($r.what): $($r.saw)" } }
 } else { Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue }
-# 26 rooms and their count, six changes, and four of its own.
-$result.replayedEverything = $said.Count -ge 37
+# 26 rooms and their count, six changes, and six of its own.
+$result.replayedEverything = $said.Count -ge 39
 
 function Get-Hwnd { [IntPtr](Get-OuroWindow $ProcessName).Current.NativeWindowHandle }
 function Set-Size([int]$Width, [int]$Height) { [void][OuroPagesWindow]::MoveWindow((Get-Hwnd), 0, 0, $Width, $Height, $true); Start-Sleep -Milliseconds 700 }

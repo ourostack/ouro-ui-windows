@@ -154,6 +154,7 @@ internal sealed class TwoPagesCheck
         }
         await Layouts(cases["layouts"]!.AsArray(), Tree("two pages"));
         foreach (var c in cases["changes"]!.AsArray()) await Change(c!, Tree(c!["screen"]!.GetValue<string>()));
+        await Swapped(Tree("two pages"));
         await Scrolled();
         await Edge(Tree("two pages"));
         await Alone(Tree("two pages"));
@@ -232,6 +233,28 @@ internal sealed class TwoPagesCheck
         Say(c["why"]!.GetValue<string>(), wrong.Count == 0, wrong.Count == 0 ? $"{step} steps" : string.Join("; ", wrong));
     }
 
+    // The app makes the other page the main one while there is room for one, and the person has gone somewhere else since the first went.
+    private async Task Swapped(JsonObject tree)
+    {
+        void Main(string id)
+        {
+            tree["props"] = new JsonObject { ["main"] = id };
+            Show(tree);
+        }
+        await Fresh(tree);
+        Main("wheel");
+        await Room(1024, 768);
+        fields["find"].Focus(FocusState.Programmatic);
+        await Room(500, 768);
+        fields["note"].Focus(FocusState.Programmatic);
+        await Settle();
+        Main("feed");
+        await Settle();
+        var swapped = Focused();
+        await Room(1024, 768);
+        Say("Focus goes to the title of a page that comes back as the one it was on goes, and back again", (swapped, Focused()) == ("feed", "note"), $"{swapped}, then {Focused()}");
+    }
+
     private static JsonObject Long(string id, string title) =>
         Node(id, "Screen.Page", new JsonObject { ["title"] = title },
             [.. Enumerable.Range(1, 60).Select(i => (JsonNode)Node($"{id}-{i}", "Text", new JsonObject { ["text"] = $"Row {i} of {title}, with more words than a narrow page has room for in one line" }))]);
@@ -249,7 +272,8 @@ internal sealed class TwoPagesCheck
 
     private async Task Scrolled()
     {
-        await Fresh(Node("both", "Screen.TwoPages", new JsonObject { ["main"] = "left" }, Long("left", "Left"), Long("right", "Right")));
+        var far = Long("right", "Right");
+        await Fresh(Node("both", "Screen.TwoPages", new JsonObject { ["main"] = "left" }, Long("left", "Left"), far.DeepClone()));
         await Room(1024, 768);
         View("left").ChangeView(null, 300, null, true);
         View("right").ChangeView(null, 700, null, true);
@@ -264,6 +288,11 @@ internal sealed class TwoPagesCheck
         await Room(1400, 768);
         var wide = Top("right");
         Say("It comes back at the same row when it is wider and its rows take fewer lines", wide.Id == right.Id, $"{right} then {wide}, scrolled {View("right").VerticalOffset:0.#}");
+        await Room(500, 768);
+        Show(far);
+        await Settle();
+        var whole = Top("right");
+        Say("It is at the same row when the app makes it the whole screen after it had no room", whole.Id == right.Id, $"{right} then {whole}, scrolled {View("right").VerticalOffset:0.#}");
     }
 
     private async Task Edge(JsonObject tree)
