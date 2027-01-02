@@ -1,0 +1,217 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "centered",
+  "version": "1.0.0",
+  "summary": "Part of a page with everything in the middle, such as the picture, the title and the words that open a welcome page.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "gap",
+      "type": "enum",
+      "values": [
+        "none",
+        "small",
+        "medium",
+        "large"
+      ],
+      "default": "medium",
+      "description": "Space between its children, the same as a Stack's. Put one in another for a different gap between some of them."
+    }
+  ],
+  "slots": [
+    {
+      "name": "content",
+      "description": "What it holds, from the top down."
+    }
+  ],
+  "events": [],
+  "states": [
+    {
+      "name": "rest",
+      "description": "It fills the width of what it's in and lays its children out as a vertical Stack does, with one difference: each child that keeps its own width, such as a button without fullWidth, a badge, a small picture or a part of the app's own, has its middle in the middle of that width. What fills the width in a Stack, such as a card or a button with fullWidth, still fills it, and so does a vertical Stack in it, whose children start where they would anywhere else. A horizontal Stack in it has its row in the middle, and when it wraps, each of its lines. Every line of a Heading or a Text in it is in the middle too, not only the block: a title on two lines has both there, and the last line of a paragraph as well. Those words are at most maximumTextWidth wide at the text sizes below the accessibility ones, so a wide window doesn't give lines too long to read; at the accessibility sizes they use the whole width. Nothing else changes with the text size: words wrap onto more lines, are never cut short, and stay in the middle. It looks the same way round in a language read from the right, and each line still runs in its own language's direction. It reaches only its own children. Words inside one of them, such as in a card, a list or a Stack, start where they would anywhere else, and so does everything beside it on the page. A page's footer has its words in the middle already, so it takes no centred group. It draws nothing of its own, and with nothing in it takes no space, nor a gap. A sheet, a question or a toast takes none in it either."
+    }
+  ],
+  "tokens": {},
+  "metrics": {
+    "maximumTextWidth": 560
+  },
+  "claims": [
+    "focus.order",
+    "name.spoken",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "It has no name and is not an element of its own. What it holds is read from the top down, each thing as it would be without it: a Heading is still a heading at its level.",
+    "keyboard": "It is not a tab stop. What can be used in it is, from the top down.",
+    "web": "A <div> with no role: a column with align-items: center, and text-align: center on its own headings and paragraphs only, because text-align is inherited and would reach into a card. What fills the width needs align-self: stretch, and a row that wraps justify-content: center.",
+    "apple": "No accessibility element. A VStack with its alignment set to center puts the blocks in the middle, in a frame as wide as it can be, since a VStack is only as wide as its widest child, and multilineTextAlignment(.center) the lines. That second one is passed down the environment, so it goes on its own words and not on the whole stack.",
+    "windows": "A panel outside UI Automation's control view. HorizontalAlignment.Center puts the blocks in the middle, and TextAlignment.Center on its own TextBlocks the lines.",
+    "android": "A Column as wide as it can be, with no semantics. Alignment.CenterHorizontally puts the blocks in the middle, and TextAlign.Center on its own words the lines."
+  },
+  "cases": [
+    {
+      "id": "welcome",
+      "props": {},
+      "slots": {
+        "content": "A picture of a waving hand, the heading Welcome, the words Cook with what you have, and a Not now button"
+      },
+      "person": "On a phone: the hand, the title under it, the words, then Not now, each in the middle.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "focusable": false,
+        "children": [
+          {
+            "role": "image",
+            "name": "A waving hand"
+          },
+          {
+            "role": "heading",
+            "name": "Welcome"
+          },
+          {
+            "role": "text",
+            "name": "Cook with what you have."
+          },
+          {
+            "role": "button",
+            "name": "Not now"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Not now"
+        }
+      ]
+    },
+    {
+      "id": "title-on-two-lines",
+      "props": {},
+      "slots": {
+        "content": "The heading How would you like to be reminded to cook dinner?"
+      },
+      "person": "On a phone 320 points wide: the title on two lines or more. Each line has as much space before it as after it, the last and shortest one too.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "focusable": false,
+        "children": [
+          {
+            "role": "heading",
+            "name": "How would you like to be reminded to cook dinner?"
+          }
+        ]
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "largest-text",
+      "props": {},
+      "slots": {
+        "content": "The heading How would you like to be reminded to cook dinner?, the words You can change this later in Settings, and a Not now button"
+      },
+      "person": "The same phone at the largest text size: more lines, all whole and all in the middle. The words use the whole width, and Not now is whole too.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "focusable": false,
+        "children": [
+          {
+            "role": "heading",
+            "name": "How would you like to be reminded to cook dinner?"
+          },
+          {
+            "role": "text",
+            "name": "You can change this later in Settings."
+          },
+          {
+            "role": "button",
+            "name": "Not now"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Not now"
+        }
+      ]
+    },
+    {
+      "id": "read-from-the-right",
+      "props": {},
+      "slots": {
+        "content": "The heading أهلاً بك في المطبخ, the words اطبخ بما لديك في البيت. and a ليس الآن button"
+      },
+      "person": "In Arabic: the title, the words and the button in the middle, as in English. Each line runs from right to left, so the full stop is at the left end of its line.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "focusable": false,
+        "children": [
+          {
+            "role": "heading",
+            "name": "أهلاً بك في المطبخ"
+          },
+          {
+            "role": "text",
+            "name": "اطبخ بما لديك في البيت."
+          },
+          {
+            "role": "button",
+            "name": "ليس الآن"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "ليس الآن"
+        }
+      ]
+    },
+    {
+      "id": "close-together",
+      "props": {
+        "gap": "small"
+      },
+      "slots": {
+        "content": "The heading Welcome and the words Cook with what you have"
+      },
+      "person": "The title with the words close under it, both in the middle.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "focusable": false,
+        "children": [
+          {
+            "role": "heading",
+            "name": "Welcome"
+          },
+          {
+            "role": "text",
+            "name": "Cook with what you have."
+          }
+        ]
+      },
+      "focusOrder": []
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "Centered (not yet built)"
+    },
+    "apple": {
+      "type": "OuroCentered (not yet built)"
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroCentered (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroCentered (not yet built)"
+    }
+  }
+}

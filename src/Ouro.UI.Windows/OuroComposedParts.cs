@@ -19,7 +19,8 @@ namespace Ouro.UI.Windows;
 /// </summary>
 internal sealed partial class OuroWrapPanel : Panel
 {
-    private readonly List<(UIElement Child, Rect Place)> places = [];
+    private readonly List<(UIElement Child, Rect Place, double Line)> places = [];
+    private bool centresLines;
 
     public double Spacing { get; set; }
 
@@ -28,6 +29,22 @@ internal sealed partial class OuroWrapPanel : Panel
 
     /// <summary>Whether children sit centred on their line, as core says of a Stack's row, instead of at its top.</summary>
     public bool Centres { get; set; } = true;
+
+    /// <summary>Whether each line is in the middle of the width, as core says of a row in a Screen.Centered, instead of at its start.</summary>
+    public bool CentresLines
+    {
+        get => centresLines;
+        set
+        {
+            if (centresLines == value) return;
+            centresLines = value;
+            InvalidateMeasure();
+        }
+    }
+
+    // Words in a centred line keep their own width, or the line would fill the row and start at its edge.
+    private bool Grow(UIElement child) =>
+        Grows && child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch } && !(CentresLines && child is (TextBlock or OuroHeading));
 
     protected override Size MeasureOverride(Size available)
     {
@@ -54,23 +71,25 @@ internal sealed partial class OuroWrapPanel : Panel
         foreach (var r in rows)
         {
             var natural = r.Sum(c => c.Width) + Spacing * (r.Count - 1);
-            var stretchy = !Grows ? 0 : r.Count(c => c.Child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch });
+            var stretchy = r.Count(c => Grow(c.Child));
             var grow = width == double.MaxValue || stretchy == 0 ? 0 : (width - natural) / stretchy;
             double x = 0, tallest = 0;
             var first = places.Count;
             foreach (var (child, w) in r)
             {
-                var final = w + (child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch } ? Math.Max(0, grow) : 0);
+                var final = w + (Grow(child) ? Math.Max(0, grow) : 0);
                 child.Measure(new Size(final, double.PositiveInfinity));
-                places.Add((child, new Rect(x, y, final, child.DesiredSize.Height)));
+                // A button whose words wrap is narrower than the room it was given, and the middle of a line is the middle of what shows.
+                if (CentresLines && !Grow(child)) final = Math.Min(final, child.DesiredSize.Width);
+                places.Add((child, new Rect(x, y, final, child.DesiredSize.Height), 0));
                 tallest = Math.Max(tallest, child.DesiredSize.Height);
                 x += final + Spacing;
             }
-            for (var i = first; Centres && i < places.Count; i++)
+            for (var i = first; i < places.Count; i++)
             {
-                var (child, place) = places[i];
-                place.Y += (tallest - place.Height) / 2;
-                places[i] = (child, place);
+                var (child, place, _) = places[i];
+                if (Centres) place.Y += (tallest - place.Height) / 2;
+                places[i] = (child, place, x - Spacing);
             }
             widest = Math.Max(widest, x - Spacing);
             y += tallest + Spacing;
@@ -80,7 +99,8 @@ internal sealed partial class OuroWrapPanel : Panel
 
     protected override Size ArrangeOverride(Size final)
     {
-        foreach (var (child, place) in places) child.Arrange(place);
+        foreach (var (child, place, line) in places)
+            child.Arrange(new Rect(place.X + (CentresLines ? Math.Max(0, (final.Width - line) / 2) : 0), place.Y, place.Width, place.Height));
         foreach (var child in Children.Where(c => places.All(p => p.Child != c))) child.Arrange(new Rect(0, 0, 0, 0));
         return final;
     }

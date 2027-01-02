@@ -148,8 +148,8 @@ public sealed partial class OuroScreen : UserControl
         public Typing? Typing { get; set; }
         // It holds no other node, so it is a row or a part of one, which a page can keep in place.
         public bool Leaf { get; set; }
-        // Gives it back the alignment it had before a page's footer set its own.
-        public Action? Unfoot { get; set; }
+        // Gives it back the alignment it had before a page's footer or a centred group set its own.
+        public Action? Realign { get; set; }
     }
 
     public OuroScreen()
@@ -513,7 +513,7 @@ public sealed partial class OuroScreen : UserControl
         var props = node["props"]!.AsObject();
         var old = was.GetValueOrDefault(id) is { } w && w.Component == component ? w : null;
         var children = node["children"]!.AsArray().OfType<JsonObject>().ToArray();
-        old?.Unfoot?.Invoke();
+        old?.Realign?.Invoke();
         Drawn d;
         switch (component)
         {
@@ -532,6 +532,23 @@ public sealed partial class OuroScreen : UserControl
                 drawn[id] = d;
                 Sync(d.Holds!, children.Select(c => Draw(c, was)).ToList());
                 if (component == "Card") AutomationProperties.SetName(d.Element, FirstHeading(node) ?? "");
+                break;
+            case "Screen.Centered":
+                var middle = old?.Element as OuroCentered ?? new OuroCentered();
+                d = old ?? new Drawn(component, middle);
+                middle.Spacing = Gap(Text(props, "gap"));
+                drawn[id] = d;
+                Sync(middle, children.Select(c => Draw(c, was)).ToList());
+                foreach (var held in children.Select(c => drawn[c["id"]!.GetValue<string>()]))
+                {
+                    var undo = middle.Centre(held.Element, words: held.Component is "Heading" or "Text");
+                    held.Realign = () =>
+                    {
+                        undo();
+                        held.Realign = null;
+                    };
+                }
+                middle.Centred();
                 break;
             case "Screen.Button":
                 d = old ?? Button(id);
@@ -624,7 +641,8 @@ public sealed partial class OuroScreen : UserControl
         var label = props["@label"] is JsonValue l ? OuroComposed.AsText(l) : null;
         if (component == "Screen.Button") AutomationProperties.SetName(d.Element, label ?? Text(props, "label"));
         else if (d.Element is OuroTextField named) named.SpokenName = label;
-        else if (label is not null) AutomationProperties.SetName(d.Element, label);
+        // A centred group is no stop for a screen reader, so a name on it would say nothing.
+        else if (label is not null && component != "Screen.Centered") AutomationProperties.SetName(d.Element, label);
         return d.Element;
     }
 
@@ -639,11 +657,11 @@ public sealed partial class OuroScreen : UserControl
         var (words, across) = (line?.TextAlignment ?? default, element.HorizontalAlignment);
         if (line is not null) line.TextAlignment = TextAlignment.Center;
         else element.HorizontalAlignment = HorizontalAlignment.Stretch;
-        part.Unfoot = () =>
+        part.Realign = () =>
         {
             if (line is not null) line.TextAlignment = words;
             else element.HorizontalAlignment = across;
-            part.Unfoot = null;
+            part.Realign = null;
         };
     }
 
@@ -769,7 +787,7 @@ public sealed partial class OuroScreen : UserControl
                 e = image;
                 break;
             case "Badge":
-                e = new OuroBadge { Text = Text(props, "text"), Tone = Tone(Text(props, "tone")) };
+                e = new OuroBadge { Text = Text(props, "text"), Tone = Tone(Text(props, "tone")), HorizontalAlignment = HorizontalAlignment.Left };
                 break;
             case "List":
                 var list = new OuroComposedList((props["items"] as JsonArray ?? new JsonArray()).Select(OuroComposed.AsText).ToArray(), Flag(props, "ordered"));

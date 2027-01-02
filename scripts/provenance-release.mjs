@@ -4,9 +4,9 @@
 
 /** The case files that code written here must pass, so they can wait. core-cases.test.mts runs the others on core's own code, which moves with them.
  * The Item's spec waits too: its cases are in the spec itself, and nothing here is generated from it. Take it out once OuroItem passes the newest ones
- * (https://github.com/ourostack/ouro-ui/issues/7781 is about every other spec). The two pages' spec has the opposite reason: it is newer than the rest,
- * which don't have it yet. Take it out once coreTag is v1.18.42 or later. */
-export const WAITS = [...["accessible-names", "screens", "screens-page", "screens-fades", "turn", "ideas", "action-reports"].map((name) => `vendor/core/${name}.cases.json`), ...["item", "two-pages"].map((name) => `vendor/core/components/${name}.spec.json`)];
+ * (https://github.com/ourostack/ouro-ui/issues/7781 is about every other spec). The two pages' spec and the centred group's have the opposite reason: they are newer
+ * than the rest, which don't have them yet. Take two-pages out once coreTag is v1.18.42 or later, and centered once it is v1.18.43 or later. */
+export const WAITS = [...["accessible-names", "screens", "screens-page", "screens-fades", "turn", "ideas", "action-reports"].map((name) => `vendor/core/${name}.cases.json`), ...["item", "two-pages", "centered"].map((name) => `vendor/core/components/${name}.spec.json`)];
 
 /** The release a recorded file comes from. */
 export const tagOf = (recorded, here) => recorded.files[here]?.coreTag ?? recorded.coreTag;

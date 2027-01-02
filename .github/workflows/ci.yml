@@ -423,6 +423,7 @@ jobs:
             $v = @{}; if ($Shots) { $v.Screenshot = "$env:EV\screen-$s.png" }
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-screen-$s.json" @v
             & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-two-pages $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-two-pages-$s.json"
+            & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-centered $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-centered-$s.json"
             if ($Shots) { & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-plain $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-screen-plain-$s.json" -Screenshot "$env:EV\screen-plain-$s.png" }
           }
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
@@ -474,6 +475,11 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           & tools/two-pages.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\two-pages.json" -Shots $env:EV
+          exit $LASTEXITCODE
+      - name: A centred group, measured in each of core's layouts at the usual and the largest text size, and its pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
+        run: |
+          & tools/centered.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\centered.json" -Shots $env:EV
           exit $LASTEXITCODE
       - name: Every spec case, in the other themes
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'themes' }}

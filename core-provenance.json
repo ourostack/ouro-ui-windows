@@ -97,6 +97,11 @@
       "coreTag": "v1.18.42",
       "sha256": "2a816780bbc74ee6b2b1da3fd625430ad21b35d292f9b3e223e85bf186462224"
     },
+    "vendor/core/components/centered.spec.json": {
+      "from": "dist/hx/components/centered.spec.json",
+      "coreTag": "v1.18.43",
+      "sha256": "51c919d573e9c70e3b4ab420c030ff7ceb06e3f566c9ae6a65f52ac79010bbc2"
+    },
     "vendor/core/components/item.spec.json": {
       "from": "dist/hx/components/item.spec.json",
       "coreTag": "v1.18.8",
@@ -213,8 +218,8 @@
     },
     "vendor/core/screens-page.cases.json": {
       "from": "dist/hx/screens.cases.json",
-      "coreTag": "v1.18.42",
-      "sha256": "0e6ab97c1e8172b2a1b823ea7c651c2f860d9a624ca7f23809db4ee7b138d6ab"
+      "coreTag": "v1.18.43",
+      "sha256": "e3e459ed52dcd1fbb75a2f29af68550c11d770d7dcd939ddcfd3c83f16b9a385"
     },
     "vendor/core/screens-fades.cases.json": {
       "from": "dist/hx/screens.cases.json",
