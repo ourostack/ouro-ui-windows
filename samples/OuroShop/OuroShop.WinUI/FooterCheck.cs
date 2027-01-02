@@ -83,7 +83,11 @@ internal sealed class FooterCheck
         var props = new JsonObject { ["title"] = "Reminders", ["hideTitle"] = hideTitle, ["refreshable"] = refreshable };
         if (footed) props["footer"] = new JsonArray("go", "note");
         var nodes = new List<JsonNode> { Node("above", "App.Block", new()), Node("field", "App.Field", new()), Node("tall", "App.Block", new()), Node("last", "App.Block", new()) };
-        if (footed) nodes.AddRange([Node("note", "Text", new() { ["text"] = "Later" }), Node("go", "Screen.Button", new() { ["label"] = "Turn on" })]);
+        if (footed)
+        {
+            nodes.Add(Node("note", "Text", new() { ["text"] = "Later" }));
+            nodes.Add(Node("go", "Screen.Button", new() { ["label"] = "Turn on" }));
+        }
         if (screen.Show(catalog, Node("page", "Screen.Page", props, [.. nodes])) is { Count: > 0 } problems) throw new InvalidOperationException(string.Join("; ", problems));
         canvas.UpdateLayout();
         page = Find<OuroPage>(screen) ?? throw new InvalidOperationException("The screen drew no page.");
