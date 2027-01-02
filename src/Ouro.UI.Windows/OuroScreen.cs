@@ -238,6 +238,8 @@ public sealed partial class OuroScreen : UserControl
                 d = old ?? Button(id);
                 drawn[id] = d;
                 var button = (OuroButton)d.Element;
+                // A page's footer makes it as wide as the footer, after this.
+                button.HorizontalAlignment = HorizontalAlignment.Left;
                 button.Label = Text(props, "label");
                 button.Tone = Text(props, "tone") switch { "secondary" => OuroTone.Secondary, "destructive" => OuroTone.Destructive, "success" => OuroTone.Success, "warning" => OuroTone.Warning, _ => OuroTone.Primary };
                 button.Variant = Text(props, "variant") switch { "soft" => OuroVariant.Soft, "outline" => OuroVariant.Outline, "plain" => OuroVariant.Plain, _ => OuroVariant.Solid };
@@ -253,6 +255,7 @@ public sealed partial class OuroScreen : UserControl
                 drawn[id] = d;
                 page.SetNodeId(id);
                 page.Title = Text(props, "title");
+                page.HideTitle = Flag(props, "hideTitle");
                 page.Fill = Text(props, "fill");
                 page.Refreshable = Flag(props, "refreshable");
                 page.Refreshing = Flag(props, "refreshing");
@@ -260,7 +263,15 @@ public sealed partial class OuroScreen : UserControl
                 page.RefreshingLabel = Text(props, "refreshingLabel") is { Length: > 0 } refreshingLabel ? refreshingLabel : "Refreshing";
                 page.OnRefresh = origin => turns.ActAndWait(new OuroScreenEvent(id, "refresh", null, origin));
                 page.SetLayout(Text(props, "layout"));
-                Sync(page.ChildrenPanel, children.Select(c => Draw(c, was)).ToList());
+                var kidsById = children.ToDictionary(c => c["id"]!.GetValue<string>(), StringComparer.Ordinal);
+                var footed = (props["footer"] as JsonArray ?? new JsonArray()).Select(n => n!.GetValue<string>()).ToList();
+                Sync(page.ChildrenPanel, children.Where(c => !footed.Contains(c["id"]!.GetValue<string>())).Select(c => Draw(c, was)).ToList());
+                var footer = footed.Select(f => Draw(kidsById[f], was)).ToList();
+                foreach (var part in footer)
+                    if (part is TextBlock line) line.TextAlignment = TextAlignment.Center;
+                    else part.HorizontalAlignment = HorizontalAlignment.Stretch;
+                Sync(page.FooterPanel, footer);
+                page.FooterChanged();
                 page.Keep(places, kept => drawn.GetValueOrDefault(kept)?.Element);
                 break;
             default:
@@ -287,6 +298,8 @@ public sealed partial class OuroScreen : UserControl
                 }
                 var words = OuroJson.Write(props);
                 d = old?.Shape == words ? old : Shown(component, node);
+                // A page's footer centres its lines, after this.
+                if (d.Element is TextBlock shown) shown.ClearValue(TextBlock.TextAlignmentProperty);
                 drawn[id] = d;
                 break;
         }
