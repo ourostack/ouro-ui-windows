@@ -123,6 +123,8 @@ internal sealed class FooterCheck
         {
             double Of(string part, string key) => c![part]![key]!.GetValue<double>();
             Fresh(390, hideTitle: Of("room", "top") == 0);
+            // A page that loads asks Windows for its keyboard, and there is none here.
+            await Settle();
             Room(Of("room", "height"), Of("room", "keyboard"), Of("room", "top"), Of("room", "content"), Of("room", "footer"));
             await Settle();
             var (stays, from, scrolls, line) = (Stays, Y(Foot), Active.ScrollableHeight, Line);
@@ -190,10 +192,10 @@ internal sealed class FooterCheck
 
         Show(footed: false);
         await Settle();
-        var gone = Foot.ActualHeight == 0 && Stays && Near(Inner.ActualHeight, 700 - 44);
+        var (gone, tallNow) = (Foot.Visibility == Visibility.Collapsed && Stays && Near(Inner.ActualHeight, 700 - 44), Inner.ActualHeight);
         Show();
         await Settle();
-        Say("A page whose footer goes has its whole height back, and one that gets a footer has it at the bottom", gone && Near(FootEnds, 700), $"gone {gone}, back at {Y(Foot):0.#}");
+        Say("A page whose footer goes has its whole height back, and one that gets a footer has it at the bottom", gone && Near(FootEnds, 700), $"gone {gone}, {tallNow:0.#} tall, back at {Y(Foot):0.#}");
     }
 
     private async Task Keyboard()

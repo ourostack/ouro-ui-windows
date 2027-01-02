@@ -102,7 +102,13 @@ public sealed partial class OuroPage : UserControl
         // A finger that lands between the rows or under the last one pulls too: what holds them fills the view, and has a background to touch.
         children.Background = OuroUI.Brush(0);
         scroll.SizeChanged += (_, _) => { FillView(); Overflow(); };
-        children.SizeChanged += (_, _) => { HoldPull(); Overflow(); };
+        children.SizeChanged += (_, _) =>
+        {
+            HoldPull();
+            Overflow();
+            // What it holds got shorter than the scroller, which goes back to its top once this layout ends. Place asks again after it.
+            if (pullHeld) PlaceSoon();
+        };
         // A finger that catches the page while it still moves. This hears it before WinUI's pull does, which asks as the finger lands.
         children.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => HoldPull()), true);
         scroll.ViewChanged += (_, _) => ShowLine();
@@ -266,6 +272,7 @@ public sealed partial class OuroPage : UserControl
         layout.UpdateLayout();
         seenHeight = Active.ActualHeight;
         FillView();
+        HoldPull();
         Overflow();
         ShowLine();
         // After the scroller has its place again, so this moves it only when what has focus would be out of view.
