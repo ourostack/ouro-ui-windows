@@ -3,6 +3,7 @@
 // 120 Hz screen, so this is the UI thread's time from the start of each frame until what the frame queued has run too, which is what has to
 // fit in 120 Hz's 8.33 ms.
 using System.Diagnostics;
+using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
@@ -28,6 +29,9 @@ internal static class ScrollTiming
         long began = 0;
         var beganWork = Snapshot.Now();
         _ = beganWork.Since(); // Warm the diagnostics before measuring frames.
+        // Counting these takes milliseconds, so it happens a few frames before and after each update, never in its frame.
+        uint read = 0;
+        var diskReads = new Dictionary<string, uint>();
         var frame = 0;
         var most = 0;
         double loadCall = 0, newCall = 0, from = 0, to = 0;
@@ -59,8 +63,8 @@ internal static class ScrollTiming
             if (frame == Settle + Frames)
             {
                 var older = string.Join("; ", Enumerable.Range(1, 100).Select(i => $"older{i}: Guest | 8:00 | Earlier {i}."));
-                var call = Stopwatch.StartNew();
                 var before = Snapshot.Now();
+                var call = Stopwatch.StartNew();
                 list.Messages = messages = older + "; " + messages;
                 loadCall = call.Elapsed.TotalMilliseconds;
                 samples.Add(new { operation = "loadOlder", wallMs = loadCall, work = before.Since() });
@@ -69,12 +73,15 @@ internal static class ScrollTiming
             if (frame >= Settle + Frames + After && frame < Settle + Frames + After + After / 2) scroller.ChangeView(null, scroller.ScrollableHeight, null, true);
             if (frame == Settle + Frames + After * 2)
             {
-                var call = Stopwatch.StartNew();
                 var before = Snapshot.Now();
+                var call = Stopwatch.StartNew();
                 list.Messages = messages + "; new: Guest | 9:59 | A new one.";
                 newCall = call.Elapsed.TotalMilliseconds;
                 samples.Add(new { operation = "newMessage", wallMs = newCall, work = before.Since() });
             }
+            if (frame is Settle + Frames - 5 or Settle + Frames + After * 2 - 5) read = DiskReads();
+            if (frame == Settle + Frames + 5) diskReads["loadOlder"] = DiskReads() - read;
+            if (frame == Settle + Frames + After * 2 + 5) diskReads["newMessage"] = DiskReads() - read;
             most = Math.Max(most, panel.Children.Count);
         };
         // Windows raises this only for a frame that drew something, so the end is a count of frames, not of these.
@@ -110,13 +117,14 @@ internal static class ScrollTiming
                 loadOlder = new { callMs = Math.Round(loadCall, 2), longestFrameMs = Math.Round(Between(Frames, Frames + After).Max(), 2) },
                 newMessage = new { callMs = Math.Round(newCall, 2), longestFrameMs = Math.Round(Between(Frames + After * 2, Frames + After * 3).Max(), 2), inView = newestInView },
                 framesMs = work.Select(w => Math.Round(w.Ms, 2)),
+                diskReads,
                 diagnostics = samples,
             }, new JsonSerializerOptions { WriteIndented = true }));
             Application.Current.Exit();
         }
     }
 
-    private readonly record struct Snapshot(ulong Cpu, ulong Cycles, long Allocated, TimeSpan Pause, int Gen0, int Gen1, int Gen2)
+    private readonly record struct Snapshot(ulong Cpu, ulong Cycles, long Allocated, TimeSpan Pause, int Gen0, int Gen1, int Gen2, TimeSpan Jit, long Compiled)
     {
         // Thread CPU time is coarse and excludes waits. These diagnostics never replace the wall-clock verdict.
         public static Snapshot Now()
@@ -125,7 +133,8 @@ internal static class ScrollTiming
                 !QueryThreadCycleTime(GetCurrentThread(), out var cycles))
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
             return new(kernel + user, cycles, GC.GetAllocatedBytesForCurrentThread(), GC.GetTotalPauseDuration(),
-                GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
+                GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2),
+                JitInfo.GetCompilationTime(currentThread: true), JitInfo.GetCompiledMethodCount(currentThread: true));
         }
 
         public object Since()
@@ -137,11 +146,31 @@ internal static class ScrollTiming
                 cycles = end.Cycles - Cycles,
                 allocatedBytes = end.Allocated - Allocated,
                 gcPauseMs = (end.Pause - Pause).TotalMilliseconds,
+                compileMs = (end.Jit - Jit).TotalMilliseconds,
+                compiledMethods = end.Compiled - Compiled,
                 collections = new[] { end.Gen0 - Gen0, end.Gen1 - Gen1, end.Gen2 - Gen2 },
             };
         }
     }
 
+    /// <summary>How often this process has waited for a page of a file to come from disk, or 0 when Windows doesn't say.</summary>
+    private static uint DiskReads()
+    {
+        const int processes = 5, size = 4 << 20, next = 0, hardFaults = 16, id = 80;
+        var buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (NtQuerySystemInformation(processes, buffer, size, out _) != 0) return 0;
+            for (var at = buffer; ; at += Marshal.ReadInt32(at, next))
+            {
+                if (Marshal.ReadInt64(at, id) == Environment.ProcessId) return (uint)Marshal.ReadInt32(at, hardFaults);
+                if (Marshal.ReadInt32(at, next) == 0) return 0;
+            }
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
+    }
+
+    [DllImport("ntdll.dll")] private static extern int NtQuerySystemInformation(int kind, IntPtr buffer, int size, out int needed);
     [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentThread();
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
