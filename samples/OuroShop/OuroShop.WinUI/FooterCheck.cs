@@ -132,9 +132,11 @@ internal sealed class FooterCheck
             await Settle();
             var clear = Y(Foot) - Y(last) - last.ActualHeight;
             var want = c!["place"]!["stays"]!.GetValue<bool>();
+            // WinUI doesn't scroll a page the keyboard covers whole, and nobody sees where it would be.
+            var shows = Of("room", "height") > Of("room", "keyboard");
             // At the end, the last thing stops its margin above the footer, or higher when everything fits, and a footer that scrolls has come to the bottom.
             Say(c["why"]!.GetValue<string>(), stays == want && Near(from, Of("place", "from")) && Near(scrolls, Of("place", "scrolls")) && clear >= 15
-                && Near(FootEnds, Of("room", "height") - Of("room", "keyboard")) && line == (want && Of("place", "scrolls") > 1) && !Line,
+                && (!shows || Near(FootEnds, Of("room", "height") - Of("room", "keyboard"))) && line == (want && Of("place", "scrolls") > 1) && !Line,
                 $"stays {stays}, from {from:0.#}, scrolls {scrolls:0.#}, line {line} then {Line}, the last thing ends {clear:0.#} above the footer, which ends at {FootEnds:0.#}");
         }
         await Changes();
