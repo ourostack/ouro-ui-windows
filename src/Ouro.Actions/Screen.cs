@@ -30,7 +30,8 @@ public sealed record OuroScreenEventSpec(string Description, IReadOnlyDictionary
 /// <param name="Covers">It covers everything outside it, as a sheet does.</param>
 /// <param name="Exact">What a person does to it, or to anything in it, counts only while it is just as they saw it, as a confirm question is.</param>
 /// <param name="Slots">Its strings props that name its own children, each in one place, such as a page's footer.</param>
-public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false, IReadOnlyList<string>? Slots = null);
+/// <param name="ContentOnly">The one part its children may be, as the two pages of a Screen.TwoPages are.</param>
+public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false, IReadOnlyList<string>? Slots = null, string? ContentOnly = null);
 
 /// <summary>
 /// What draws an app's own screens: HX's components that only show things, Ouro's screen parts and the app's own (core's
@@ -86,6 +87,23 @@ public readonly record struct OuroFooterRoom(double Height, double Keyboard, dou
 /// <param name="Scrolls">How far the page scrolls: enough for the last thing to come clear of the footer, and no more.</param>
 public readonly record struct OuroFooterPlace(bool Stays, double From, double Scrolls);
 
+/// <summary>A fold that crosses a <c>Screen.TwoPages</c> (core's <c>PagesRoom.fold</c>).</summary>
+/// <param name="Upright">It runs up and down, like a book's spine. Otherwise it runs from side to side, like a laptop's hinge.</param>
+/// <param name="From">Where it begins: from the start side for an upright one, which is the right in a right-to-left language, and from the top for one across.</param>
+/// <param name="To">Where it ends; the same as <paramref name="From"/> when it has no width.</param>
+/// <param name="Bent">Half folded, rather than lying flat.</param>
+public readonly record struct OuroFold(bool Upright, double From, double To, bool Bent);
+
+/// <summary>What a <c>Screen.TwoPages</c> has to fill (core's <c>PagesRoom</c>). An on-screen keyboard never changes it.</summary>
+/// <param name="Width">How wide it is.</param>
+/// <param name="Height">How tall it is.</param>
+/// <param name="Tabs">In a tab, how wide a column the tabs take at the start of a window this size. Give the whole window as the room.</param>
+/// <param name="Fold">The fold, when it crosses the room.</param>
+public readonly record struct OuroPagesRoom(double Width, double Height, double Tabs = 0, OuroFold? Fold = null);
+
+/// <summary>Where a page goes, from the room's top and its start side (core's <c>PagePlace</c>).</summary>
+public readonly record struct OuroPagePlace(string Page, double Start, double Top, double Width, double Height);
+
 /// <summary>
 /// Ouro's screen parts (core's <c>screen.mts</c>), a preview: the parts an app's own screen may hold, the check on its tree,
 /// and the check on each thing a person does to it.
@@ -116,7 +134,7 @@ public static class OuroScreenRules
             new Dictionary<string, OuroScreenEventSpec> { ["press"] = new("A person pressed it.", new Dictionary<string, OuroScreenField>()) },
             NamedBy: "label"),
         ["Screen.Page"] = new(
-            new("A whole screen: a bar with its title, under it what it holds, which scrolls and can be refreshed, and a footer that stays at the bottom. It is the root of its tree.", new Dictionary<string, OuroComposedProp>
+            new("A whole screen: a bar with its title, under it what it holds, which scrolls and can be refreshed, and a footer that stays at the bottom. It is the root of its tree, or one of a Screen.TwoPages.", new Dictionary<string, OuroComposedProp>
             {
                 ["title"] = new("The page's name, in the bar.", OuroPropKind.String, true),
                 ["hideTitle"] = Flag("The page has no bar, such as a step of an app's first run; the title still names it for assistive technology. What it holds may have one level 1 Heading. A page that is refreshable, or has a fill, has its bar."),
@@ -132,6 +150,15 @@ public static class OuroScreenRules
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["refresh"] = new("A person asked for what's new.", new Dictionary<string, OuroScreenField>()) },
             NamedBy: "title", Slots: ["footer"]),
+        ["Screen.TwoPages"] = new(
+            new("Two pages, side by side or above and below a fold where there is room for both, and the main one alone where there isn't. The device decides, and the app isn't told. It is the root of its tree.", new Dictionary<string, OuroComposedProp>
+            {
+                ["main"] = new("The id of the page that shows when there is room for one. A screen reader and the keyboard reach it first.", OuroPropKind.String, true),
+                ["top"] = new("The id of the page that goes above a fold, when it isn't the first. Name the page a person is writing on, so the keyboard covers the other one.", OuroPropKind.String),
+                ["fadesIn"] = Flag("It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root."),
+                ["children"] = new("Its two pages. The first is at the start of a wide window, and on top when top is left out.", OuroPropKind.Children),
+            }),
+            new Dictionary<string, OuroScreenEventSpec>(), ContentOnly: "Screen.Page"),
     });
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -331,21 +358,34 @@ public static class OuroScreenRules
         var problems = OuroComposed.ValidateTree(catalog.Shown, tree).ToList();
         // ValidateTree has said so; the walk below would exhaust the stack, or couldn't read a key named twice.
         if (OuroComposed.TooNested(tree) is not null || OuroComposed.Twice(tree, "") is not null) return problems;
-        var isPage = IsString(tree?["component"], out var rootComponent) && rootComponent == "Screen.Page";
+        var isPage = IsString(tree?["component"], out var rootComponent) && rootComponent is "Screen.Page" or "Screen.TwoPages";
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // The level 1 heading of each page that hides its title, by the page's place.
         var headed = new HashSet<string>(StringComparer.Ordinal);
         // `bare` is the place of the page n is in, when that hides its title; `covered` says n is in something that covers such a page.
-        void Visit(JsonNode? n, string at, string? bare, bool covered)
+        void Visit(JsonNode? n, string at, string? parent, string? bare, bool covered)
         {
             // ValidateTree has said what is wrong with one that isn't a node.
             if (!IsNode(n, out var node, out var id, out var component)) return;
             if (!seen.Add(id)) problems.Add(new($"{at}/id", $"{Quote(id)} is another node's id. Fix: give each its own, and never one that meant something else."));
             var props = (JsonObject)node["props"]!;
             var part = catalog.Components.GetValueOrDefault(component);
-            if (component == "Screen.Page" && at.Length > 0)
-                problems.Add(new($"{at}/component", "Screen.Page is a whole screen, so it holds the others. Fix: make it the root."));
+            // Core's fixes name tabs too, which this kit doesn't draw yet.
+            if (component == "Screen.Page" && at.Length > 0 && parent != "Screen.TwoPages")
+                problems.Add(new($"{at}/component", "Screen.Page is a whole screen, so it holds the others. Fix: make it the root, or one of a Screen.TwoPages."));
+            if (component == "Screen.TwoPages" && at.Length > 0)
+                problems.Add(new($"{at}/component", "Screen.TwoPages fills the window, so it holds the others. Fix: make it the root."));
+            if (component is "Screen.Page" or "Screen.TwoPages" && at.Length > 0 && IsTrue(props["fadesIn"]))
+                problems.Add(new($"{at}/props/fadesIn", "fadesIn is for a screen's root, which takes the place of the page before. Fix: set it on the root, or leave it out."));
             var children = (JsonArray)node["children"]!;
+            if (component == "Screen.TwoPages")
+            {
+                if (children.Count != 2)
+                    problems.Add(new($"{at}/children", $"Screen.TwoPages holds two pages, and this has {children.Count}. Fix: {(children.Count < 2 ? "add one, or use a Screen.Page on its own" : "leave out the others")}."));
+                foreach (var key in new[] { "main", "top" })
+                    if (IsString(props[key], out var page) && !children.Any(c => c is JsonObject o && IsString(o["id"], out var its) && its == page))
+                        problems.Add(new($"{at}/props/{key}", $"{key} names {Quote(page)}, which isn't one of its pages. Fix: name one of them."));
+            }
             if (component == "Screen.Page")
             {
                 (bare, covered) = (IsTrue(props["hideTitle"]) ? at : null, false);
@@ -360,8 +400,6 @@ public static class OuroScreenRules
                             problems.Add(new($"{at}/props/footer", $"footer holds buttons and short lines, and {Quote(id2)} is a {held}. Fix: make it a Screen.Button or a Text, or leave it out here."));
             }
             if (bare is not null && part?.Covers == true) covered = true;
-            if (component == "Screen.Page" && at.Length > 0 && props["fadesIn"] is JsonValue fades && fades.TryGetValue<bool>(out var fadesIn) && fadesIn)
-                problems.Add(new($"{at}/props/fadesIn", "fadesIn is for a screen's root, which takes the place of the page before. Fix: set it on the root, or leave it out."));
             if (isPage && component == "Heading" && Level(props["level"]) == 1)
             {
                 var fault = bare is null ? "The page's title is its one level 1 heading. Fix: use level 2 or 3."
@@ -408,6 +446,10 @@ public static class OuroScreenRules
                         problems.Add(new($"{at}/props/{slot}", $"{slot} names {Quote(child)}, which already has a place. Fix: name each child once."));
                     placed.Add(child);
                 }
+            if (part?.ContentOnly is { } only)
+                for (var i = 0; i < children.Count; i++)
+                    if (children[i] is JsonObject child && IsString(child["id"], out var its) && !placed.Contains(its) && !(IsString(child["component"], out var held) && held == only))
+                        problems.Add(new($"{at}/children/{i}", $"{component} is made of {only}, and {Quote(its)} isn't one. Fix: make it one."));
             // An event names one of these, so each is there once, as a child's id is.
             foreach (var e in part?.Events.Values ?? Enumerable.Empty<OuroScreenEventSpec>())
                 foreach (var f in e.Value.Values)
@@ -416,10 +458,42 @@ public static class OuroScreenRules
                     var path = $"{at}/props/{f.Names}";
                     if (HasTwice(list) && !problems.Any(p => p.Path == path)) problems.Add(new(path, $"{f.Names} holds the same id twice. Fix: give each its own."));
                 }
-            for (var i = 0; i < children.Count; i++) Visit(children[i], $"{at}/children/{i}", bare, covered);
+            for (var i = 0; i < children.Count; i++) Visit(children[i], $"{at}/children/{i}", component, bare, covered);
         }
-        Visit(tree, "", null, false);
+        Visit(tree, "", null, null, false);
         return problems;
+    }
+
+    // The narrowest or shortest either of two pages may be, and how near the middle of a fold anything is drawn.
+    private const double LeastPage = 260, FoldMargin = 24;
+
+    // Two pages fit side by side from this wide and this high with no upright fold, and a flat fold across something narrower
+    // than the last is a phone's, which lies open all day.
+    private const double Wide = 768, Tall = 480, FlatFoldWide = 600;
+
+    /// <summary>
+    /// The pages of a <c>Screen.TwoPages</c> that show, and where, in the order a person reads them: the main one first (core's
+    /// <c>twoPagesLayout</c>). <paramref name="top"/> is the one above a fold; left out, it is the first.
+    /// </summary>
+    public static IReadOnlyList<OuroPagePlace> TwoPagesLayout(string first, string second, string main, string? top, OuroPagesRoom room)
+    {
+        var (width, height, tabs, crossing) = room;
+        OuroPagePlace[] MainFirst(OuroPagePlace a, OuroPagePlace b) => a.Page == main ? [a, b] : [b, a];
+        OuroPagePlace[] one = [new(main, tabs, 0, width - tabs, height)];
+        if (crossing is { From: > 0 } fold && fold.To < (fold.Upright ? width : height) && (fold.Upright || fold.Bent || width < Wide))
+        {
+            var middle = (fold.From + fold.To) / 2;
+            var before = Math.Min(fold.From, middle - FoldMargin);
+            var after = Math.Max(fold.To, middle + FoldMargin);
+            if (before < LeastPage || (fold.Upright ? width : height) - after < LeastPage) return one;
+            if (fold.Upright) return MainFirst(new(first, 0, 0, before, height), new(second, after, 0, width - after, height));
+            if (!fold.Bent && width < FlatFoldWide) return one;
+            var upper = top ?? first;
+            return MainFirst(new(upper, 0, 0, width, before), new(upper == first ? second : first, 0, after, width, height - after));
+        }
+        var half = (width - tabs) / 2;
+        if (width < Wide || height < Tall || half < LeastPage) return one;
+        return MainFirst(new(first, tabs, 0, half, height), new(second, tabs + half, 0, half, height));
     }
 
     /// <summary>
