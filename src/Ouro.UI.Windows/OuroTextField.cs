@@ -54,6 +54,9 @@ public sealed partial class OuroTextField : Control
     private Button? clear, reveal;
     private FontIcon? revealGlyph;
     private bool revealed;
+    private bool composing;
+    private OuroTextFieldType? scoped;
+    private string? spokenName;
 
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), typeof(string), "");
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(OuroTextField), new PropertyMetadata("", (d, _) => ((OuroTextField)d).TextSet()));
@@ -123,8 +126,26 @@ public sealed partial class OuroTextField : Control
     /// <summary>The text changed, by the person or by the app.</summary>
     public event EventHandler<string>? TextChanged;
 
-    /// <summary>Enter in a one-line field.</summary>
+    /// <summary>Enter in a one-line field. Enter that finishes a half-composed word isn't one.</summary>
     public event EventHandler<string>? Submitted;
+
+    /// <summary>Whether a word is half composed, as in Japanese.</summary>
+    internal bool IsComposing => composing;
+
+    /// <summary>A word began to be composed, or is finished.</summary>
+    internal event Action<bool>? ComposingChanged;
+
+    /// <summary>What a screen reader says in place of the label, when the words shown aren't enough.</summary>
+    internal string? SpokenName
+    {
+        get => spokenName;
+        set
+        {
+            if (spokenName == value) return;
+            spokenName = value;
+            Refresh();
+        }
+    }
 
     private static DependencyProperty Register(string name, System.Type type, object fallback) =>
         DependencyProperty.Register(name, type, typeof(OuroTextField), new PropertyMetadata(fallback, (d, _) => ((OuroTextField)d).Refresh()));
@@ -132,6 +153,8 @@ public sealed partial class OuroTextField : Control
     protected override void OnApplyTemplate()
     {
         var text = Text;
+        scoped = null;
+        if (composing) Compose(false);
         input?.UnregisterPropertyChangedCallback(TextBox.TextProperty, inputTextCallback);
         secret?.UnregisterPropertyChangedCallback(PasswordBox.PasswordProperty, secretPasswordCallback);
         base.OnApplyTemplate();
@@ -149,6 +172,8 @@ public sealed partial class OuroTextField : Control
             input.Text = text;
             // Native property callbacks run before a queued TextChanged or an immediate submit.
             inputTextCallback = input.RegisterPropertyChangedCallback(TextBox.TextProperty, (box, _) => Text = ((TextBox)box).Text);
+            input.TextCompositionStarted += (_, _) => Compose(true);
+            input.TextCompositionEnded += (_, _) => Compose(false);
             Watch(input);
         }
         if (secret is not null)
@@ -176,13 +201,19 @@ public sealed partial class OuroTextField : Control
         Refresh();
     }
 
+    private void Compose(bool on)
+    {
+        composing = on;
+        ComposingChanged?.Invoke(on);
+    }
+
     private void Watch(Control box)
     {
         box.GotFocus += (_, _) => Refresh();
         box.LostFocus += (_, _) => Refresh();
         box.KeyDown += (_, e) =>
         {
-            if (e.Key == VirtualKey.Enter && !IsMultiline) Submitted?.Invoke(this, Text);
+            if (e.Key == VirtualKey.Enter && !IsMultiline && !composing) Submitted?.Invoke(this, Text);
         };
     }
 
@@ -196,7 +227,13 @@ public sealed partial class OuroTextField : Control
         // The box and Text stay one: a person's keystroke sets Text to what the box holds already, and an app that
         // changes Text, even from its own TextChanged handler, puts its words in the box.
         var text = (string)GetValue(TextProperty);
-        if (input is not null && input.Text != text) input.Text = text;
+        if (input is not null && input.Text != text)
+        {
+            // New words put the caret at the start. Somebody who is typing keeps it at the end, or where it was.
+            var (at, atEnd) = (input.SelectionStart, input.SelectionStart + input.SelectionLength >= input.Text.Length);
+            input.Text = text;
+            if (input.FocusState != FocusState.Unfocused) input.Select(atEnd ? input.Text.Length : Math.Min(at, input.Text.Length), 0);
+        }
         if (secret is not null && secret.Password != text) secret.Password = text;
         TextChanged?.Invoke(this, Text);
         Refresh();
@@ -252,7 +289,9 @@ public sealed partial class OuroTextField : Control
                 t.AcceptsReturn = IsMultiline;
                 t.TextWrapping = IsMultiline ? TextWrapping.Wrap : TextWrapping.NoWrap;
                 t.SelectionHighlightColor = (SolidColorBrush)OuroUI.Brush(p.Checked);
-                t.InputScope = Scope();
+                // A new scope resets the input method, so a word being composed would end.
+                if (scoped != Type) t.InputScope = Scope();
+                scoped = Type;
             }
             else if (c is PasswordBox pw)
             {
@@ -276,7 +315,8 @@ public sealed partial class OuroTextField : Control
         }
 
         var help = string.Join(" ", new[] { Error, Description }.Where(s => !string.IsNullOrEmpty(s)));
-        AutomationProperties.SetName(box, IsRequired ? $"{Label}, required" : Label);
+        var name = spokenName ?? Label;
+        AutomationProperties.SetName(box, IsRequired ? $"{name}, required" : name);
         AutomationProperties.SetHelpText(box, help);
         AutomationProperties.SetIsRequiredForForm(box, IsRequired);
         if (AutomationProperties.GetAutomationId(this) is { Length: > 0 } id)

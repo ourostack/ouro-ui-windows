@@ -9,7 +9,9 @@ namespace Ouro.UI.Windows;
 /// <summary>A screen's events, in turn: each is checked when its turn comes, and only one that counts reaches the app.</summary>
 internal sealed class OuroScreenTurns
 {
-    private readonly Queue<(JsonObject Event, JsonObject Drawn, Func<bool>? Still, TaskCompletionSource? Completion)> waiting = new();
+    private sealed record Waiting(JsonObject Event, OuroScreenCatalog? Catalog, JsonObject Drawn, Func<bool>? Still = null, TaskCompletionSource? Completion = null, bool Typed = false, bool Again = false);
+
+    private readonly Queue<Waiting> waiting = new();
     private bool answering;
 
     /// <summary>The catalog the newest tree passed with.</summary>
@@ -40,7 +42,7 @@ internal sealed class OuroScreenTurns
     public Task Act(OuroScreenEvent e, Func<bool>? still = null)
     {
         if (Tree is null) return Task.CompletedTask;
-        waiting.Enqueue((e.ToJson(), Tree, still, null));
+        waiting.Enqueue(new(e.ToJson(), Catalog, Tree, still));
         return Turns();
     }
 
@@ -49,9 +51,34 @@ internal sealed class OuroScreenTurns
     {
         if (Tree is null) return Task.CompletedTask;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        waiting.Enqueue((e.ToJson(), Tree, still, completion));
+        waiting.Enqueue(new(e.ToJson(), Catalog, Tree, still, completion));
         _ = Turns();
         return completion.Task;
+    }
+
+    /// <summary>
+    /// Puts what a person typed in line without giving it its turn, so that what they did next can join it from the same tree
+    /// first. <paramref name="again"/> says it was sent before: then it is dropped if a tree has answered it by its turn. The
+    /// task completes when it has had its turn.
+    /// </summary>
+    public Task Add(OuroScreenEvent change, bool again = false)
+    {
+        if (Tree is null) return Task.CompletedTask;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        waiting.Enqueue(new(change.ToJson(), Catalog, Tree, null, completion, Typed: true, again));
+        return completion.Task;
+    }
+
+    /// <summary>Gives each event in line its turn, unless that is happening already.</summary>
+    public Task Run() => Turns();
+
+    // What a person typed counts even when its field has gone since: then it is checked against the tree they typed it in.
+    private IReadOnlyList<OuroTreeProblem> Faults(Waiting next)
+    {
+        if (Catalog is null || Tree is null) return [new("", "The screen shows no tree.")];
+        if (next.Still?.Invoke() == false) return [new("/id", $"{OuroJson.Write(next.Event["id"]!)} is no longer on the screen.")];
+        var problems = OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
+        return !next.Typed || problems.Count == 0 ? problems : OuroScreenRules.EventProblems(next.Catalog ?? Catalog, next.Drawn, next.Event, next.Drawn);
     }
 
     private async Task Turns()
@@ -64,9 +91,12 @@ internal sealed class OuroScreenTurns
             {
                 try
                 {
-                    IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") }
-                        : next.Still?.Invoke() == false ? new[] { new OuroTreeProblem("/id", $"{OuroJson.Write(next.Event["id"]!)} is no longer on the screen.") }
-                        : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
+                    if (next.Again && Tree is { } newest && Edit(newest, next.Event["id"]!.GetValue<string>()) == OuroJson.Write(next.Event["value"]!["edit"]!))
+                    {
+                        next.Completion?.TrySetResult();
+                        continue;
+                    }
+                    var problems = Faults(next);
                     if (problems.Count > 0)
                     {
                         // A refused event does nothing.
@@ -92,6 +122,15 @@ internal sealed class OuroScreenTurns
         {
             answering = false;
         }
+    }
+
+    // The edit a tree answers in the field with this id.
+    private static string? Edit(JsonObject node, string id)
+    {
+        if (node["id"]!.GetValue<string>() == id) return node["props"]!["edit"] is JsonValue v && v.TryGetValue<string>(out var at) ? at : null;
+        foreach (var child in node["children"]!.AsArray())
+            if (Edit(child!.AsObject(), id) is { } edit) return edit;
+        return null;
     }
 
     private static OuroScreenEvent Read(JsonObject e) => new(

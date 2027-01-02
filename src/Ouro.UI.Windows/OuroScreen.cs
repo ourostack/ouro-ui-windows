@@ -9,8 +9,12 @@
 //
 // A root with fadesIn fades in over the one before (OuroScreenPages). Each root on the screen is a layer with controls of its
 // own, so one that goes keeps what it holds until it has gone, and two can use the same id. Only the newest can be used.
+//
+// A text field shows what a person types at once and keeps it whatever tree comes (OuroScreenTyping). The app hears of it after
+// a pause, when the field leaves, and before anything else they do.
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -98,6 +102,23 @@ public sealed partial class OuroScreen : UserControl
     // The newest root's controls: current's.
     private Dictionary<string, Drawn> drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<FrameworkElement, Panel> holder = [];
+    // The newest tree's text fields, and the ones of the tree before while it is drawn.
+    private Dictionary<string, Typing> typing = new(StringComparer.Ordinal);
+    private Dictionary<string, Typing> typedBefore = new(StringComparer.Ordinal);
+    private XamlRoot? watched;
+
+    // A pause in the typing, in milliseconds, after which the app hears of it.
+    private const int Pause = 400;
+
+    // What a person is typing in one field, and the control that shows it: during a fade both pages can have one.
+    private sealed class Typing(string id, DispatcherQueueTimer pause)
+    {
+        public OuroScreenTyping Words { get; } = new(id);
+        public DispatcherQueueTimer Pause { get; } = pause;
+        public OuroTextField? Box { get; set; }
+        // The screen is putting words in the box, so nobody typed them.
+        public bool Filling { get; set; }
+    }
 
     // One root on the screen.
     private sealed class Layer
@@ -122,6 +143,7 @@ public sealed partial class OuroScreen : UserControl
         public Panel? Holds { get; init; }
         public OuroScreenPartContext? Context { get; init; }
         public Action? Paint { get; init; }
+        public Typing? Typing { get; set; }
         // It holds no other node, so it is a row or a part of one, which a page can keep in place.
         public bool Leaf { get; set; }
     }
@@ -133,7 +155,14 @@ public sealed partial class OuroScreen : UserControl
         Content = root;
         turns.Changed += Report;
         OuroUI.Follow(this, Repaint);
-        Unloaded += (_, _) => EndFade();
+        Loaded += (_, _) => Watch(XamlRoot);
+        Unloaded += (_, _) =>
+        {
+            EndFade();
+            Watch(null);
+            foreach (var t in typing.Values) if (t.Words.Unsent) _ = Tell(t);
+            Answer(turns.Run());
+        };
     }
 
     /// <summary>
@@ -151,6 +180,19 @@ public sealed partial class OuroScreen : UserControl
     {
         get => turns.Answer;
         set => turns.Answer = value;
+    }
+
+    /// <summary>
+    /// Tells the app what a person has typed and it hasn't answered yet, and waits until it has had its turn. The screen does this
+    /// before each event, when the field or the screen leaves, and when the window is minimised. Call it before what the
+    /// screen can't see, such as the app's own Back or a link, or closing the window. Don't wait for it inside
+    /// <see cref="OnEvent"/>, where it would wait for itself.
+    /// </summary>
+    public Task SendTyped()
+    {
+        var told = Owed();
+        _ = turns.Run();
+        return told;
     }
 
     /// <summary>The catalog the tree drawn now passed with, or null before the first.</summary>
@@ -174,18 +216,68 @@ public sealed partial class OuroScreen : UserControl
         Problems = problems;
         if (problems.Count == 0)
         {
+            // What was typed in a field that leaves goes with the tree it was typed in.
+            var fields = new HashSet<string>(StringComparer.Ordinal);
+            Fields(tree!, fields);
+            var left = typing.Where(t => !fields.Contains(t.Key)).Select(t => t.Value).ToList();
+            foreach (var t in left)
+            {
+                t.Pause.Stop();
+                if (t.Words.Unsent) _ = Tell(t);
+                // A page that comes back mid-fade fills its box again.
+                t.Box = null;
+            }
             turns.Catalog = catalog;
             turns.Tree = (JsonObject)tree!.DeepClone();
             Render(turns.Tree);
+            // In a turn of its own, so the app isn't called from inside its own call.
+            if (left.Count > 0) DispatcherQueue.TryEnqueue(() => Answer(turns.Run()));
         }
         Report();
         return problems;
     }
 
     // A press that began on a page does nothing once another has taken its place, even where that one has a part with the same id.
-    private void Act(Layer on, OuroScreenEvent e) => Answer(turns.Act(e, Still(on)));
+    private void Act(Layer on, OuroScreenEvent e)
+    {
+        _ = Owed();
+        Answer(turns.Act(e, Still(on)));
+    }
 
-    private Task ActAndWait(Layer on, OuroScreenEvent e) => turns.ActAndWait(e, Still(on));
+    private Task ActAndWait(Layer on, OuroScreenEvent e)
+    {
+        _ = Owed();
+        return turns.ActAndWait(e, Still(on));
+    }
+
+    // Puts what was typed and not yet answered in line, ahead of what comes next.
+    private Task Owed() => Task.WhenAll(typing.Values.Where(t => t.Words.Owed).Select(Tell).ToArray());
+
+    private Task Tell(Typing t)
+    {
+        t.Pause.Stop();
+        var again = !t.Words.Unsent;
+        return turns.Add(t.Words.Change(), again);
+    }
+
+    private static void Fields(JsonNode node, HashSet<string> ids)
+    {
+        if (node["component"]!.GetValue<string>() == "Screen.TextField") ids.Add(node["id"]!.GetValue<string>());
+        foreach (var child in node["children"]!.AsArray()) Fields(child!, ids);
+    }
+
+    // A minimised window may never come back, so the app hears first.
+    private void Watch(XamlRoot? now)
+    {
+        if (watched is not null) watched.Changed -= Seen;
+        watched = now;
+        if (now is not null) now.Changed += Seen;
+    }
+
+    private void Seen(XamlRoot now, XamlRootChangedEventArgs e)
+    {
+        if (!now.IsHostVisible) Answer(SendTyped());
+    }
 
     // Asked when the event's turn comes, as the app may have changed the page while it waited.
     private Func<bool> Still(Layer on)
@@ -237,6 +329,8 @@ public sealed partial class OuroScreen : UserControl
         layer.Id = next.Current;
         var was = layer.Drawn;
         drawn = layer.Drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
+        typedBefore = typing;
+        typing = new(StringComparer.Ordinal);
         var top = Draw(tree, was);
         if (layer.Frame.Children.Count != 1 || !ReferenceEquals(layer.Frame.Children[0], top))
         {
@@ -253,22 +347,32 @@ public sealed partial class OuroScreen : UserControl
         if (takesFocus && top is OuroPage titled) titled.FocusTitle(() => ReferenceEquals(layer, current));
         AutomationProperties.SetName(this, isPage ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.
-        if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused)
+        if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused && !Focused(again))
         {
             var how = state == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic;
-            if (again.IsLoaded) DispatcherQueue.TryEnqueue(() => { if (!ReferenceEquals(FocusManager.GetFocusedElement(again.XamlRoot), again)) again.Focus(how); });
+            if (again.IsLoaded) DispatcherQueue.TryEnqueue(() => { if (!Focused(again)) Refocus(again, how); });
             else
             {
                 RoutedEventHandler? once = null;
                 once = (_, _) =>
                 {
                     again.Loaded -= once;
-                    again.Focus(how);
+                    Refocus(again, how);
                 };
                 again.Loaded += once;
             }
         }
         if (IsLoaded) Repaint();
+    }
+
+    private static bool Focused(Control part) => part.XamlRoot is { } root
+        && FocusManager.GetFocusedElement(root) is DependencyObject now && (ReferenceEquals(now, part) || Within(now, part));
+
+    // A text field's focus is in the box inside it.
+    private static void Refocus(Control part, FocusState how)
+    {
+        if (part is OuroTextField field) field.FocusInput(how);
+        else part.Focus(how);
     }
 
     // The new page goes to full and each one in front of it to clear, from where they are now; any behind it stays as it is.
@@ -416,6 +520,14 @@ public sealed partial class OuroScreen : UserControl
                 button.IsEnabled = !Flag(props, "disabled");
                 button.IsBusy = Flag(props, "busy");
                 break;
+            case "Screen.TextField":
+                // The same field on the page before carries on here, and one on a page that comes back holds what it held.
+                var typed = typedBefore.GetValueOrDefault(id) ?? old?.Typing ?? StartTyping(id);
+                d = old ?? Field(id);
+                d.Typing = typing[id] = typed;
+                drawn[id] = d;
+                Fill(typed, (OuroTextField)d.Element, props);
+                break;
             case "Screen.Page":
                 var page = old?.Element as OuroPage ?? new OuroPage();
                 // Read before anything moves: the rows first, then what holds them.
@@ -468,6 +580,7 @@ public sealed partial class OuroScreen : UserControl
         AutomationProperties.SetAutomationId(d.Element, "screen." + id);
         var label = props["@label"] is JsonValue l ? OuroComposed.AsText(l) : null;
         if (component == "Screen.Button") AutomationProperties.SetName(d.Element, label ?? Text(props, "label"));
+        else if (d.Element is OuroTextField named) named.SpokenName = label;
         else if (label is not null) AutomationProperties.SetName(d.Element, label);
         return d.Element;
     }
@@ -486,6 +599,80 @@ public sealed partial class OuroScreen : UserControl
         var on = current!;
         button.Click += (_, _) => Act(on, new OuroScreenEvent(id, "press", null, button.PressOrigin));
         return new Drawn("Screen.Button", button);
+    }
+
+    private Drawn Field(string id)
+    {
+        var box = new OuroTextField();
+        var on = current!;
+        // Another control may show the field by now, as on the next page of a fade.
+        Typing? Here() => typing.GetValueOrDefault(id) is { } t && ReferenceEquals(t.Box, box) ? t : null;
+        box.TextChanged += (_, text) =>
+        {
+            if (Here() is { Filling: false } t && t.Words.Type(text)) t.Pause.Start();
+        };
+        box.ComposingChanged += composing =>
+        {
+            if (Here() is not { } t) return;
+            if (composing) t.Words.Compose();
+            // Windows can say that a word is finished before its last letters are in the box.
+            else DispatcherQueue.TryEnqueue(() => Composed(t, box));
+        };
+        box.Submitted += (_, _) => Act(on, new OuroScreenEvent(id, "submit"));
+        return new Drawn("Screen.TextField", box);
+    }
+
+    private Typing StartTyping(string id)
+    {
+        var pause = DispatcherQueue.CreateTimer();
+        pause.Interval = TimeSpan.FromMilliseconds(Pause);
+        pause.IsRepeating = false;
+        var t = new Typing(id, pause);
+        pause.Tick += (_, _) =>
+        {
+            // A half-composed word is finished first: Composed starts the pause again.
+            if (t.Words.Composing || !t.Words.Unsent) return;
+            _ = Tell(t);
+            Answer(turns.Run());
+        };
+        return t;
+    }
+
+    private static void Composed(Typing t, OuroTextField box)
+    {
+        // Another word may have begun, or another control may show the field.
+        if (box.IsComposing || !ReferenceEquals(t.Box, box)) return;
+        if (t.Words.Composed()) Fill(t, box);
+        if (t.Words.Unsent) t.Pause.Start();
+    }
+
+    private static void Fill(Typing t, OuroTextField box, JsonObject props)
+    {
+        var another = !ReferenceEquals(t.Box, box);
+        t.Box = box;
+        // A word half composed in the page before ends there.
+        if (another) t.Words.Composed();
+        t.Filling = true;
+        box.Label = Text(props, "label");
+        box.Placeholder = Text(props, "placeholder");
+        box.Description = Text(props, "description");
+        box.Error = Text(props, "error");
+        box.Type = Text(props, "type") switch { "email" => OuroTextFieldType.Email, "password" => OuroTextFieldType.Password, "tel" => OuroTextFieldType.Tel, "url" => OuroTextFieldType.Url, "search" => OuroTextFieldType.Search, _ => OuroTextFieldType.Text };
+        box.Variant = Text(props, "variant") == "plain" ? OuroFrame.Plain : OuroFrame.Outline;
+        box.Size = Text(props, "size") == "lg" ? OuroTextFieldSize.Large : OuroTextFieldSize.Medium;
+        box.IsRequired = Flag(props, "required");
+        box.HideLabel = Flag(props, "hideLabel");
+        box.IsClearable = Flag(props, "clearable");
+        box.IsEnabled = !Flag(props, "disabled");
+        t.Filling = false;
+        if (t.Words.Take(Text(props, "text"), Text(props, "edit")) || another) Fill(t, box);
+    }
+
+    private static void Fill(Typing t, OuroTextField box)
+    {
+        t.Filling = true;
+        box.Text = t.Words.Text;
+        t.Filling = false;
     }
 
     // A part that only shows things, drawn as OuroComposedSurface draws it, from its own map.

@@ -99,6 +99,33 @@ public static class OuroScreenRules
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["press"] = new("A person pressed it.", new Dictionary<string, OuroScreenField>()) },
             NamedBy: "label"),
+        ["Screen.TextField"] = new(
+            new("A labelled field for a line of text a person types, such as an email address. The kit shows what they type at once and numbers each edit, so typing never waits for a tree and nothing typed is lost.", new Dictionary<string, OuroComposedProp>
+            {
+                ["label"] = new("What the field is for, shown above it and its spoken name. A placeholder is never the name.", OuroPropKind.String, true),
+                ["text"] = new("The text in the field. A field that has just appeared takes it. After that, it takes it only when edit is the number of the person's latest edit, and never while a word is half composed, so an answer to older typing never overwrites newer.", OuroPropKind.String),
+                ["edit"] = new("The number of the edit that text answers, as text, such as 4: the one its last change sent. A field that has just appeared counts on from it, so its next edit is 5. Left out, it is 0, before anything was typed.", OuroPropKind.String),
+                ["placeholder"] = new("An example of what to type, shown while the field is empty.", OuroPropKind.String),
+                ["description"] = new("Supporting words under the label, read after the name.", OuroPropKind.String),
+                ["error"] = new("What is wrong. The field is invalid while it has one, and its edge turns destructive.", OuroPropKind.String),
+                ["type"] = Choice("What kind of text it holds; each sets the keyboard and autofill. It never refuses what a person types, so an email field can take a phone number: only error marks it wrong. password adds a show button.", ["text", "email", "password", "tel", "url", "search"], "text"),
+                ["variant"] = Choice("outline draws the box; plain draws none, for a field in a frame the app draws.", ["outline", "plain"], "outline"),
+                ["size"] = Choice("md is 44 points tall; lg is 56 with larger text, for a page's main search.", ["md", "lg"], "md"),
+                ["required"] = Flag("The field must be filled; the label gets a marker and the name says required."),
+                ["hideLabel"] = Flag("Hides the label's words; the field keeps it as its name."),
+                ["clearable"] = Flag("Adds a Clear button while there is text."),
+                ["disabled"] = Flag("The field and its buttons can't be used."),
+            }),
+            new Dictionary<string, OuroScreenEventSpec>
+            {
+                ["change"] = new("What the field says now. It is sent after a pause in the typing, when the field leaves the screen, and before the kit tells the app anything else: another event, the system's back, a link, or going to the back. Before those it is sent whenever the newest tree's edit isn't the latest one, even if it was sent before, because an app that started again has lost it. A half-composed word is finished first.", new Dictionary<string, OuroScreenField>
+                {
+                    ["text"] = new("All of the text in the field.", "string"),
+                    ["edit"] = new("The number of the person's latest edit, which goes up with each one.", "number"),
+                }),
+                ["submit"] = new("Return or Enter in the field. It sends no words, because a change goes first.", new Dictionary<string, OuroScreenField>()),
+            },
+            NamedBy: "label"),
         ["Screen.Page"] = new(
             new("A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree.", new Dictionary<string, OuroComposedProp>
             {
@@ -346,6 +373,8 @@ public static class OuroScreenRules
                     problems.Add(new($"{at}/props/{namedBy}", $"{component} needs {namedBy} or an @label: a screen reader speaks it."));
                 }
             }
+            if (IsTyping(part, "change") && IsString(props["edit"], out var edit) && !IsEdit(edit))
+                problems.Add(new($"{at}/props/edit", $"edit is {Quote(edit)}, which isn't the number of an edit. Fix: send back the one its last change had, in digits such as 4, or leave it out."));
             if (component == "Screen.Page")
             {
                 foreach (var key in new[] { "refreshLabel", "refreshingLabel" })
@@ -464,6 +493,9 @@ public static class OuroScreenRules
         return inA == inB && (!inA || Same(x, y));
     }
 
+    // The number of an edit, as a tree holds it. Fifteen digits, which every platform's numbers hold exactly.
+    private static bool IsEdit(string edit) => Regex.IsMatch(edit, @"\A(0|[1-9][0-9]{0,14})\z", RegexOptions.CultureInvariant);
+
     // Whether an event is what a person typed: a change that sends the number of its edit.
     private static bool IsTyping(OuroScreenPart? part, string ev) =>
         ev == "change" && part is not null && part.Events.TryGetValue(ev, out var e) && e.Value.ContainsKey("edit");
@@ -486,11 +518,19 @@ public static class OuroScreenRules
         return Same(Props(a), Props(b)) && NodesIn(a).Select((c, i) => i < others.Count && SameToThem(catalog, c, others[i])).All(s => s);
     }
 
+    // A finite number, whether it was read from JSON or made in C# as an int or a long.
+    private static bool IsNumber(JsonNode? v, out double number)
+    {
+        number = 0;
+        return v is JsonValue n && n.GetValueKind() == JsonValueKind.Number
+            && (n.TryGetValue(out number) || double.TryParse(n.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number)) && double.IsFinite(number);
+    }
+
     // Why a field's value is wrong for this node, or null.
     private static string? FieldFault(OuroScreenField field, JsonObject node, JsonNode? v)
     {
         if (field.Type == "boolean") return IsBool(v, out _) ? null : "is true or false.";
-        if (field.Type == "number") return v is JsonValue n && n.GetValueKind() == JsonValueKind.Number && n.TryGetValue<double>(out var d) && double.IsFinite(d) ? null : "is a finite number.";
+        if (field.Type == "number") return IsNumber(v, out _) ? null : "is a finite number.";
         IList<JsonNode?>? given = field.Type == "string" ? new List<JsonNode?> { v } : v as JsonArray;
         if (given is null || !given.All(t => IsString(t, out _))) return field.Type == "string" ? "is text." : "is a list of text.";
         if (field.Names is null) return null;
@@ -556,6 +596,7 @@ public static class OuroScreenRules
         if (stray is not null) return No($"/value/{stray}", $"{name} has no {stray}.");
         foreach (var (key, field) in declared.Value)
             if (FieldFault(field, node, value[key]) is { } fault) return No($"/value/{key}", $"{key} {fault}");
+        if (IsTyping(part, name) && !(IsNumber(value["edit"], out var typed) && IsEdit(typed.ToString("R", CultureInfo.InvariantCulture)))) return No("/value/edit", "edit is a whole number from 0, of up to 15 digits.");
         return [];
     }
 }
