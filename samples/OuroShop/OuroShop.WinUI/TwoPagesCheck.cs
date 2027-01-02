@@ -25,15 +25,9 @@ internal sealed class TwoPagesCheck
     private readonly Canvas canvas = new();
     // Has the focus while nobody is in the pages, or WinUI would give it to the first thing in them.
     private readonly Button outside = new() { Content = "Outside", Width = 80 };
-    private readonly Dictionary<string, TextBox> fields = new();
-    private readonly OuroScreenCatalog catalog = OuroScreenRules.Catalog(new JsonObject
-    {
-        // Core's cases have a Screen.TextField, which this kit doesn't draw yet.
-        ["App.Field"] = new JsonObject { ["description"] = "A field to type in.", ["props"] = new JsonObject(), ["events"] = new JsonObject() },
-    });
+    private readonly OuroScreenCatalog catalog = OuroScreenRules.Catalog();
 
     private OuroScreen screen = new();
-    private int made;
 
     public static Window Start(string path, string cases)
     {
@@ -80,16 +74,7 @@ internal sealed class TwoPagesCheck
     {
         outside.Focus(FocusState.Programmatic);
         canvas.Children.Remove(screen);
-        fields.Clear();
-        made = 0;
         screen = new OuroScreen { Width = 390, Height = 844 };
-        screen.Parts["App.Field"] = part =>
-        {
-            made++;
-            var field = new TextBox { MinHeight = 44 };
-            AutomationProperties.SetName(field, part.Id);
-            return fields[part.Id] = field;
-        };
         canvas.Children.Add(screen);
         Show(tree);
         await Settle();
@@ -124,6 +109,20 @@ internal sealed class TwoPagesCheck
 
     private OuroPage Page(string id) => All<OuroPage>(screen).First(p => AutomationProperties.GetAutomationId(p) == $"screen.{id}");
 
+    // The text fields by node id, those on a page that has never shown too: WinUI hasn't built what is on the screen for one yet.
+    private Dictionary<string, OuroTextField> Fields() => Find<OuroTwoPages>(screen) is { } two
+        ? ((Func<IEnumerable<(string Id, FrameworkElement Element)>>)typeof(OuroTwoPages).GetProperty("Parts", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(two)!)()
+            .Where(p => p.Element is OuroTextField).ToDictionary(p => p.Id, p => (OuroTextField)p.Element)
+        : All<OuroTextField>(screen).ToDictionary(f => Short(AutomationProperties.GetAutomationId(f)));
+
+    // As a person types: the focus and the words go to the box, and the field hears of them from it.
+    private void Type(string id, string text)
+    {
+        var field = Fields()[id];
+        field.FocusInput(FocusState.Programmatic);
+        All<TextBox>(field).First().Text = text;
+    }
+
     private (double X, double Y, double Width, double Height) Box(FrameworkElement e)
     {
         var at = e.TransformToVisual(Two).TransformPoint(default);
@@ -141,17 +140,7 @@ internal sealed class TwoPagesCheck
     private async Task Run(JsonNode cases)
     {
         var screens = cases["screens"]!.AsObject();
-        JsonObject Tree(string name)
-        {
-            static void Swap(JsonNode node)
-            {
-                if (node["component"]!.GetValue<string>() == "Screen.TextField") (node["component"], node["props"]) = ("App.Field", new JsonObject());
-                foreach (var child in node["children"]!.AsArray()) Swap(child!);
-            }
-            var tree = screens[name]!.DeepClone().AsObject();
-            Swap(tree);
-            return tree;
-        }
+        JsonObject Tree(string name) => screens[name]!.DeepClone().AsObject();
         await Layouts(cases["layouts"]!.AsArray(), Tree("two pages"));
         foreach (var c in cases["changes"]!.AsArray()) await Change(c!, Tree(c!["screen"]!.GetValue<string>()));
         await Swapped(Tree("two pages"));
@@ -203,6 +192,7 @@ internal sealed class TwoPagesCheck
     {
         await Fresh(tree);
         var (wrong, step) = (new List<string>(), 0);
+        var fields = Fields();
         foreach (var s in c["steps"]!.AsArray())
         {
             step++;
@@ -210,9 +200,7 @@ internal sealed class TwoPagesCheck
             if (todo["room"] is { } room) await Room(room);
             else if (todo["type"] is { } type)
             {
-                var field = fields[type["id"]!.GetValue<string>()];
-                field.Focus(FocusState.Programmatic);
-                field.Text = type["text"]!.GetValue<string>();
+                Type(type["id"]!.GetValue<string>(), type["text"]!.GetValue<string>());
                 await Settle();
             }
             else
@@ -229,7 +217,7 @@ internal sealed class TwoPagesCheck
             var focus = s["focus"]?.GetValue<string>();
             if (Focused() != focus) wrong.Add($"step {step} has focus on {Focused() ?? "nothing"}, not {focus ?? "nothing"}");
         }
-        if (made != fields.Count) wrong.Add($"made {made} fields for {fields.Count}");
+        if (Fields().Any(f => !ReferenceEquals(f.Value, fields[f.Key]))) wrong.Add("made a field again");
         Say(c["why"]!.GetValue<string>(), wrong.Count == 0, wrong.Count == 0 ? $"{step} steps" : string.Join("; ", wrong));
     }
 
@@ -244,9 +232,9 @@ internal sealed class TwoPagesCheck
         await Fresh(tree);
         Main("wheel");
         await Room(1024, 768);
-        fields["find"].Focus(FocusState.Programmatic);
+        Fields()["find"].FocusInput(FocusState.Programmatic);
         await Room(500, 768);
-        fields["note"].Focus(FocusState.Programmatic);
+        Fields()["note"].FocusInput(FocusState.Programmatic);
         await Settle();
         Main("feed");
         await Settle();
@@ -312,13 +300,12 @@ internal sealed class TwoPagesCheck
         var page = tree["children"]![1]!.DeepClone().AsObject();
         await Fresh(page);
         await Room(1024, 768);
-        var find = fields["find"];
-        find.Focus(FocusState.Programmatic);
-        find.Text = "Maya";
+        var find = Fields()["find"];
+        Type("find", "Maya");
         await Settle();
         Show(tree);
         await Settle();
-        var two = (Reads: string.Join(",", Reads().Select(r => r.Id)), Focus: Focused(), Same: ReferenceEquals(fields["find"], find), find.Text);
+        var two = (Reads: string.Join(",", Reads().Select(r => r.Id)), Focus: Focused(), Same: ReferenceEquals(Fields()["find"], find), find.Text);
         // The one that has no room is the whole screen next.
         await Room(500, 768);
         var gone = Focused();
@@ -326,7 +313,7 @@ internal sealed class TwoPagesCheck
         await Settle();
         var shown = Page("feed");
         Say("A page that was the whole screen keeps what was typed and the focus as one of two, and is the whole screen again after it had no room",
-            two == ("wheel,feed", "find", true, "Maya") && gone == "wheel" && made == 2 && shown.Visibility == Visibility.Visible && Near(shown.ActualWidth, 500) && find.Text == "Maya" && find.IsLoaded, $"{two}; then focus on {gone}; then {shown.Visibility}, {shown.ActualWidth:0.#} wide, made {made}, \"{find.Text}\"");
+            two == ("wheel,feed", "find", true, "Maya") && gone == "wheel" && ReferenceEquals(Fields()["find"], find) && shown.Visibility == Visibility.Visible && Near(shown.ActualWidth, 500) && find.Text == "Maya" && find.IsLoaded, $"{two}; then focus on {gone}; then {shown.Visibility}, {shown.ActualWidth:0.#} wide, \"{find.Text}\"");
     }
 
     private static IEnumerable<T> All<T>(DependencyObject from) where T : DependencyObject

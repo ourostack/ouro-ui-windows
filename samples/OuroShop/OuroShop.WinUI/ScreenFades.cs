@@ -28,7 +28,6 @@ internal static class ScreenFades
         ["From the last question to the tabs"] = "tabs, #207",
         ["A second page during a fade fades in over both"] = "tabs, #207",
         ["A third page after going back: the one fading out stays as it is, and doesn't come up again"] = "tabs, #207",
-        ["A page that comes back before it has gone keeps what was typed, and afterwards it starts afresh"] = "Screen.TextField, #217",
     };
 
     private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog();
@@ -140,6 +139,13 @@ internal static class ScreenFades
                 var before = Focused(place);
                 if (act["screen"] is { } name) screen.Show(Catalog, cases["screens"]![name.GetValue<string>()]);
                 if (act["reducedMotion"] is { } on && !await Animate(!on.GetValue<bool>())) failed.Add($"{why}: Windows' animations setting didn't change.");
+                if (act["type"] is { } type)
+                {
+                    await Until(() => Box(screen, type["id"]!.GetValue<string>()) is { IsLoaded: true });
+                    var box = Box(screen, type["id"]!.GetValue<string>())!;
+                    box.Focus(FocusState.Programmatic);
+                    box.Text = type["text"]!.GetValue<string>();
+                }
                 if (act["ends"] is not null) await Until(() => Drawn(screen).Length == 1);
                 var wants = step["focus"]?.GetValue<string>();
                 await Until(() => screen.IsLoaded && Drawn(screen).All(p => p.IsLoaded));
@@ -147,21 +153,23 @@ internal static class ScreenFades
                 else await Frames(2);
                 var focus = Focused(place);
                 var pages = Drawn(screen).Select(Id).ToArray();
-                var (readPages, readButtons) = Read(screen);
+                var (readPages, readControls) = Read(screen);
                 var touched = Touched(screen, place);
-                seen.Add(new { did = act.ToJsonString(), pages, readPages, readButtons, touched, focus });
+                seen.Add(new { did = act.ToJsonString(), pages, readPages, readControls, touched, focus });
                 void Check(bool right, string what)
                 {
                     if (!right) failed.Add($"{why}: {act.ToJsonString()}: {what}");
                 }
                 Check(pages.SequenceEqual(Strings(step["pages"])), $"drew {string.Join(", ", pages)}");
                 Check(readPages.SequenceEqual(new[] { step["current"]!.GetValue<string>() }), $"a screen reader finds {string.Join(", ", readPages)}");
-                Check(readButtons.SequenceEqual(Strings(step["uses"])), $"a screen reader can use {string.Join(", ", readButtons)}");
+                Check(readControls.SequenceEqual(Strings(step["uses"])), $"a screen reader can use {string.Join(", ", readControls)}");
                 Check(touched.SequenceEqual(Strings(step["uses"])), $"a finger can use {string.Join(", ", touched)}");
                 // Core names the page for its title too; with no bar it is the page itself.
                 var titled = wants == screen.Tree!["id"]!.GetValue<string>() && screen.Tree["props"]!["hideTitle"]?.GetValue<bool>() != true;
                 if (step.AsObject().ContainsKey("focus"))
                     Check(focus == (wants is null ? before : $"screen.{wants}{(titled ? ".title" : "")}"), $"focus went from {before} to {focus}");
+                foreach (var (id, text) in step["typed"]?.AsObject() ?? [])
+                    Check(Box(screen, id)?.Text == text!.GetValue<string>(), $"{id} holds \"{Box(screen, id)?.Text}\"");
                 // Somebody was using the first page.
                 if (seen.Count == 1) Buttons(screen).First().Focus(FocusState.Programmatic);
             }
@@ -353,18 +361,19 @@ internal static class ScreenFades
         var stops = new List<string>();
         foreach (var way in new[] { FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous })
         {
+            var left = FocusManager.GetFocusedElement(place.XamlRoot);
             FocusManager.TryMoveFocus(way, new FindNextElementOptions { SearchRoot = place });
             var at = FocusManager.GetFocusedElement(place.XamlRoot) as DependencyObject;
             stops.Add($"{Focused(place)}{(at is not null && IsIn(at, Drawn(screen)[0]) && Drawn(screen).Length == 2 ? " on the old page" : "")}");
-            // The title stops being a stop in an event that comes after the focus has left it.
-            await Task.Delay(1);
+            // A title, or a page with no bar, stops being a stop in an event that comes some time after the focus has left it.
+            if (left is UserControl once && !ReferenceEquals(once, at)) await Until(() => !once.IsTabStop);
         }
         return stops;
     }
 
-    private static void Press(ButtonBase b) => ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement(b).GetPattern(PatternInterface.Invoke)).Invoke();
+    internal static void Press(ButtonBase b) => ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement(b).GetPattern(PatternInterface.Invoke)).Invoke();
 
-    private static async Task<OuroScreen> Fresh(Grid place)
+    internal static async Task<OuroScreen> Fresh(Grid place)
     {
         place.Children.Clear();
         var screen = new OuroScreen();
@@ -381,27 +390,38 @@ internal static class ScreenFades
     private static OuroPage[] Drawn(OuroScreen screen) => All<OuroPage>(screen).ToArray();
 
     // The app's own buttons, and not a page's refresh.
-    private static IEnumerable<OuroButton> Buttons(OuroScreen screen) => All<OuroButton>(screen).Where(b => b.Visibility == Visibility.Visible && !Id(b).EndsWith(".refresh", StringComparison.Ordinal));
+    internal static IEnumerable<OuroButton> Buttons(OuroScreen screen) => All<OuroButton>(screen).Where(b => b.Visibility == Visibility.Visible && !Id(b).EndsWith(".refresh", StringComparison.Ordinal));
 
-    private static string Focused(Grid place) => FocusManager.GetFocusedElement(place.XamlRoot) is FrameworkElement e ? AutomationProperties.GetAutomationId(e) : "";
+    /// <summary>The box a person types in, in the newest page's field with this id.</summary>
+    internal static TextBox? Box(OuroScreen screen, string id) => All<TextBox>(screen).LastOrDefault(b => b.Visibility == Visibility.Visible && Id(b) == id);
 
-    // What UI Automation is told: the pages and the buttons under the screen's own peer.
-    private static (string[] Pages, string[] Buttons) Read(OuroScreen screen)
+    // What a person can press or type in, in the order it is drawn.
+    private static IEnumerable<Control> Controls(OuroScreen screen)
+    {
+        var buttons = Buttons(screen).ToHashSet();
+        return All<Control>(screen).Where(c => c is OuroButton b ? buttons.Contains(b) : c is TextBox { Visibility: Visibility.Visible });
+    }
+
+    internal static string Focused(Grid place) => FocusManager.GetFocusedElement(place.XamlRoot) is FrameworkElement e ? AutomationProperties.GetAutomationId(e) : "";
+
+    // What UI Automation is told: the pages, and the buttons and fields under the screen's own peer.
+    private static (string[] Pages, string[] Controls) Read(OuroScreen screen)
     {
         var pages = new List<string>();
-        var buttons = new List<string>();
+        var controls = new List<string>();
         void Walk(AutomationPeer peer)
         {
             if (peer is FrameworkElementAutomationPeer { Owner: OuroPage page }) pages.Add(Id(page));
-            if (peer is FrameworkElementAutomationPeer { Owner: OuroButton button } && !Id(button).EndsWith(".refresh", StringComparison.Ordinal)) buttons.Add(Id(button));
+            if (peer is FrameworkElementAutomationPeer { Owner: OuroButton button } && !Id(button).EndsWith(".refresh", StringComparison.Ordinal)) controls.Add(Id(button));
+            if (peer is FrameworkElementAutomationPeer { Owner: TextBox box }) controls.Add(Id(box));
             foreach (var child in peer.GetChildren() ?? []) Walk(child);
         }
         Walk(FrameworkElementAutomationPeer.CreatePeerForElement(screen));
-        return ([.. pages], [.. buttons]);
+        return ([.. pages], [.. controls]);
     }
 
-    // The buttons a finger in their middle would reach, on any page that is drawn.
-    private static string[] Touched(OuroScreen screen, Grid place) => Buttons(screen).Where(b =>
+    // The buttons and fields a finger in their middle would reach, on any page that is drawn.
+    private static string[] Touched(OuroScreen screen, Grid place) => Controls(screen).Where(b =>
     {
         var middle = b.TransformToVisual(null).TransformPoint(new global::Windows.Foundation.Point(b.ActualWidth / 2, b.ActualHeight / 2));
         return VisualTreeHelper.FindElementsInHostCoordinates(middle, place).Any(e => ReferenceEquals(e, b));
@@ -414,7 +434,7 @@ internal static class ScreenFades
         return false;
     }
 
-    private static IEnumerable<T> All<T>(DependencyObject from) where T : DependencyObject
+    internal static IEnumerable<T> All<T>(DependencyObject from) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
         {
@@ -424,13 +444,13 @@ internal static class ScreenFades
         }
     }
 
-    private static async Task Until(Func<bool> done)
+    internal static async Task Until(Func<bool> done)
     {
         var clock = Stopwatch.StartNew();
         while (!done() && clock.ElapsedMilliseconds < 5000) await Task.Delay(1);
     }
 
-    private static async Task Frames(int count)
+    internal static async Task Frames(int count)
     {
         for (var i = 0; i < count; i++)
         {

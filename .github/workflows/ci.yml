@@ -175,7 +175,7 @@ jobs:
       # Each part's failures are worth reading, whatever another part did.
       fail-fast: false
       matrix:
-        part: [app, touch, pages, keys-1, keys-2, themes]
+        part: [app, touch, pages, keys-1, keys-2, themes, typing]
     defaults:
       run:
         shell: powershell
@@ -305,13 +305,19 @@ jobs:
           exit $code
       - name: How much of each frame a long conversation takes
         # After packaging: a failure here would skip it, and the pages below open ouro-shop:// links that only the package registers.
+        # The first launch brings the app's files into memory, and its times aren't judged: the first load of older messages waits for the disk
+        # then, which took 184 ms instead of 20 when a test emptied Windows' file cache first (#206). The second launch is judged, and the kit's own work is in it all the same.
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'app' }}
         run: |
           $out = "$env:EV\long-chat-frames.json"
-          $app = Start-Process -FilePath out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $out -PassThru
-          if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Host "::error::The long conversation didn't finish scrolling in 2 minutes"; exit 1 }
-          if (Test-Path "$out.late.json") { Write-Host "::error::The long conversation didn't finish scrolling: $(Get-Content -Raw "$out.late.json")"; exit 1 }
-          if (-not (Test-Path $out)) { Write-Host "::error::Ouro Shop left without writing $out"; Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue; exit 1 }
+          $first = "$env:EV\long-chat-frames-first.json"
+          foreach ($file in $first, $out) {
+            $app = Start-Process -FilePath out\app\OuroShop.WinUI.exe -ArgumentList "--time-scroll", $file -PassThru
+            if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Host "::error::The long conversation didn't finish scrolling in 2 minutes"; exit 1 }
+            if (Test-Path "$file.late.json") { Write-Host "::error::The long conversation didn't finish scrolling: $(Get-Content -Raw "$file.late.json")"; exit 1 }
+            if (-not (Test-Path $file)) { Write-Host "::error::Ouro Shop left without writing $file"; Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue; exit 1 }
+          }
+          Write-Host "First launch, not judged: $(Get-Content -Raw $first | ConvertFrom-Json | Select-Object loadOlder, newMessage, diskReads | ConvertTo-Json -Depth 4 -Compress)"
           $t = Get-Content -Raw $out | ConvertFrom-Json
           $t | Select-Object -ExcludeProperty framesMs | ConvertTo-Json -Depth 4
           if ($t.mostRowsRealized -ge 100) { Write-Host "::error::$($t.mostRowsRealized) of $($t.messages) rows were realized, not only those near the view"; exit 1 }
@@ -356,6 +362,24 @@ jobs:
         run: |
           & tools/fades.ps1 -Command $env:APP -Out "$env:EV\fades.json"
           exit $LASTEXITCODE
+      - name: Type on an app's own screen with a real keyboard and a Japanese input method, while the app is slow to answer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        run: |
+          & tools/japanese.ps1
+          & tools/typing.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\typing.json" -Japanese
+          exit $LASTEXITCODE
+      - name: Picture an app's own screen with text fields, in both themes, with the largest text and under a contrast theme
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        run: |
+          $picture = { param([string]$s, [string]$extra = "") & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-typing $extra" -ProcessName OuroShop.WinUI -ReadyId screen.send -Out "$env:EV\uia-typing-$s.json" -Screenshot "$env:EV\typing-$s.png" }
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+          & $picture light "--theme light"
+          & $picture dark "--theme dark"
+          & tools/a11y.ps1 -Animations on -TextScale 225 -Contrast off
+          & $picture text225
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
+          & $picture contrast
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |

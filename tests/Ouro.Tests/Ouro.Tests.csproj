@@ -34,6 +34,8 @@
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroTurn.cs" Link="Kit\OuroTurn.cs" />
     <!-- OuroScreen's turns: each event checked when its turn comes, after the app answered the one before. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTurns.cs" Link="Kit\OuroScreenTurns.cs" />
+    <!-- What a person has typed in its text fields, and what the app has been told of it. -->
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTyping.cs" Link="Kit\OuroScreenTyping.cs" />
     <!-- Which pages OuroScreen draws while one fades in over another. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenPages.cs" Link="Kit\OuroScreenPages.cs" />
   </ItemGroup>

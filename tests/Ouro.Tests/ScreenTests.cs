@@ -32,10 +32,10 @@ public class ScreenTests
 
     private static string[] Said(IEnumerable<OuroTreeProblem> problems) => problems.Select(p => $"{p.Path} {p.Message}").ToArray();
 
-    private static string[] Expected(JsonNode c, bool pagesWereAdded = false) => c["problems"]!.AsArray().Select(p =>
+    private static string[] Expected(JsonNode c, string? added = null) => c["problems"]!.AsArray().Select(p =>
     {
         var message = p!["message"]!.GetValue<string>();
-        if (pagesWereAdded) message = message.Replace("Screen.Button, App.", "Screen.Button, Screen.Page, Screen.TwoPages, App.", StringComparison.Ordinal);
+        if (added is not null) message = message.Replace($"{added}App.", "Screen.Button, Screen.TextField, Screen.Page, Screen.TwoPages, App.", StringComparison.Ordinal);
         return $"{p["path"]!.GetValue<string>()} {message}";
     }).ToArray();
 
@@ -87,7 +87,7 @@ public class ScreenTests
         foreach (var c in Cases["trees"]!.AsArray())
         {
             var got = Said(OuroScreenRules.TreeProblems(Catalog, c!["tree"]));
-            Assert.True(Expected(c, pagesWereAdded: true).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+            Assert.True(Expected(c, added: "Screen.Button, ").SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
     }
 
@@ -105,34 +105,18 @@ public class ScreenTests
     }
 
     // This kit has no tabs yet, so its fixes don't name them.
-    private static string WithoutTabs(string problem) => problem
+    internal static string WithoutTabs(string problem) => problem
         .Replace("make it the root, a tab's page, or one of a Screen.TwoPages.", "make it the root, or one of a Screen.TwoPages.", StringComparison.Ordinal)
         .Replace("make it the root, or what a tab shows.", "make it the root.", StringComparison.Ordinal);
-
-    // Core's two pages hold a Screen.TextField, which this kit doesn't draw yet, so an app's own part with the same id stands in.
-    private static JsonNode WithoutFields(JsonNode node)
-    {
-        var copy = node.DeepClone();
-        void Swap(JsonNode? n)
-        {
-            if (n is not JsonObject o) return;
-            if (o["component"]?.GetValue<string>() == "Screen.TextField")
-                (o["component"], o["props"]) = ("App.Note", new JsonObject { ["label"] = "Note" });
-            foreach (var child in o["children"] as JsonArray ?? []) Swap(child);
-        }
-        Swap(copy);
-        return copy;
-    }
 
     [Fact]
     public void Every_core_two_pages_tree_case_gives_its_problems()
     {
-        var cases = PageCases["trees"]!.AsArray().Select(c => (Case: c!, Tree: WithoutFields(c!["tree"]!)))
-            .Where(c => HasComponent(c.Tree, "Screen.TwoPages") && DrawnHere(c.Tree)).ToList();
+        var cases = PageCases["trees"]!.AsArray().Where(c => HasComponent(c!["tree"], "Screen.TwoPages") && DrawnHere(c["tree"])).ToList();
         Assert.True(cases.Count >= 10, $"only {cases.Count} of core's two-page trees are drawn here");
-        foreach (var (c, tree) in cases)
+        foreach (var c in cases)
         {
-            var got = Said(OuroScreenRules.TreeProblems(PageCatalog, tree));
+            var got = Said(OuroScreenRules.TreeProblems(PageCatalog, c!["tree"]));
             Assert.True(Expected(c).Select(WithoutTabs).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
     }
@@ -292,11 +276,14 @@ public class ScreenTests
     public void Each_function_that_takes_an_agents_catalog_refuses_a_screen_part_however_harmless_the_rest()
     {
         Assert.Equal(Refusers.Keys, Cases["refusers"]!.AsArray().Select(r => r!.GetValue<string>()));
-        var catalog = AgentCatalog([.. OuroComposed.Components.Keys, "Screen.Button"]);
-        foreach (var (name, refuse) in Refusers)
-            if (refuse is not null) Assert.True(Said(refuse(catalog)).Any(p => p.Contains("Screen.Button is a screen part", StringComparison.Ordinal)), name);
-        var load = new JsonObject { ["catalogId"] = "test", ["components"] = new JsonObject { ["Screen.Button"] = new JsonObject() } };
-        Assert.Contains("Screen.Button", Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(load)).Message);
+        foreach (var part in OuroScreenRules.Components.Keys)
+        {
+            var catalog = AgentCatalog([.. OuroComposed.Components.Keys, part]);
+            foreach (var (name, refuse) in Refusers)
+                if (refuse is not null) Assert.True(Said(refuse(catalog)).Any(p => p.Contains($"{part} is a screen part", StringComparison.Ordinal)), $"{name}: {part}");
+            var load = new JsonObject { ["catalogId"] = "test", ["components"] = new JsonObject { [part] = new JsonObject() } };
+            Assert.Contains(part, Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(load)).Message);
+        }
         // Without a screen part, an empty update is fine.
         Assert.Empty(OuroComposed.TreeUpdateProblems(AgentCatalog([.. OuroComposed.Components.Keys]), new JsonObject()));
     }
