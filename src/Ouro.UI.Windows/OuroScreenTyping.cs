@@ -19,6 +19,9 @@ internal sealed class OuroScreenTyping(string id)
     private long answered;
     private long sent;
 
+    /// <summary>The field's id in the tree.</summary>
+    public string Id => id;
+
     /// <summary>What the field shows.</summary>
     public string Text { get; private set; } = "";
 

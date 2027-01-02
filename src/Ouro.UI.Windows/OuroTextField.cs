@@ -319,6 +319,7 @@ public sealed partial class OuroTextField : Control
         AutomationProperties.SetName(box, IsRequired ? $"{name}, required" : name);
         AutomationProperties.SetHelpText(box, help);
         AutomationProperties.SetIsRequiredForForm(box, IsRequired);
+        AutomationProperties.SetIsDataValidForForm(box, string.IsNullOrEmpty(Error));
         if (AutomationProperties.GetAutomationId(this) is { Length: > 0 } id)
         {
             AutomationProperties.SetAutomationId(box, id);

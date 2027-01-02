@@ -8,7 +8,7 @@ namespace Ouro.Tests;
 
 /// <summary>
 /// Typing in a screen's text field (OuroScreenTyping.cs and OuroScreenTurns.cs) and core's own cases for Screen.TextField, from
-/// core's newest cases file here. What needs real controls is in Ouro Shop's <c>--screen</c> and tools/screen.ps1, in CI.
+/// core's newest cases file here. What needs real controls is in Ouro Shop's <c>--typing</c> and tools/typing.ps1, in CI.
 /// </summary>
 public class ScreenTypingTests
 {
@@ -180,6 +180,41 @@ public class ScreenTypingTests
         Assert.True(told.IsCompletedSuccessfully);
         Assert.Equal((1, 0), (turns.Counted, turns.Refused));
         Assert.Equal(["""change {"text":"Maya","edit":1}"""], got);
+    }
+
+    [Fact]
+    public async Task When_the_app_fails_on_what_was_typed_the_press_behind_it_never_happens_and_other_typing_still_goes()
+    {
+        var (turns, got) = Turns(Form(), e => Fails(e) ? throw new InvalidOperationException("offline") : null);
+        var first = turns.Add(Change("Maya", 1));
+        var press = turns.Act(new OuroScreenEvent("send", "press"));
+        var second = turns.Add(Change("Maya L", 2));
+        Assert.True(turns.Waits("to"));
+        // Act ran the line already, so what is left is the change added after it.
+        Assert.Equal("offline", (await Assert.ThrowsAsync<InvalidOperationException>(() => press)).Message);
+        Assert.True(first.IsFaulted);
+        await turns.Run();
+        Assert.True(second.IsCompletedSuccessfully);
+        Assert.False(turns.Waits("to"));
+        Assert.Equal(["""change {"text":"Maya","edit":1}""", """change {"text":"Maya L","edit":2}"""], got);
+        Assert.Equal((2, 1), (turns.Counted, turns.Refused));
+
+        static bool Fails(OuroScreenEvent e) => e.Value?["edit"]?.GetValue<long>() == 1;
+    }
+
+    [Fact]
+    public async Task A_refresh_behind_what_the_app_failed_on_ends()
+    {
+        var gate = new TaskCompletionSource();
+        var turns = new OuroScreenTurns { Catalog = OuroScreenRules.Catalog(), Tree = Form(), Answer = _ => gate.Task };
+        var first = turns.Act(new OuroScreenEvent("send", "press"));
+        var refresh = turns.ActAndWait(new OuroScreenEvent("send", "press"));
+        var typed = turns.Add(Change("Maya", 1));
+        gate.SetException(new InvalidOperationException("offline"));
+        await refresh;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => typed);
+        Assert.Equal((2, 1), (turns.Counted, turns.Refused));
     }
 
     [Fact]

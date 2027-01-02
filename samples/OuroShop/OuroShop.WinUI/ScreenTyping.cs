@@ -165,6 +165,18 @@ internal static class ScreenTyping
             await Task.Delay(600);
             t.HeardIs("to says maya at 1");
         }),
+        ("A field that comes back before the app has heard it keeps what was typed, and its number", async t =>
+        {
+            var box = await t.Show(Form(Field("to", "To")));
+            box.Text = "maya";
+            t.Screen.Show(Catalog, Form(Field("other", "Other")));
+            box = await t.Show(Form(Field("to", "To")));
+            t.Check(box.Text == "maya", $"it came back with {box.Text}");
+            await ScreenFades.Until(() => t.Heard.Count > 0);
+            box.Text = "maya@";
+            await ScreenFades.Until(() => t.Heard.Count > 1);
+            t.HeardIs("to says maya at 1", "to says maya@ at 2");
+        }),
         ("A screen that leaves sends what was typed", async t =>
         {
             var box = await t.Show(Form(Field("to", "To")));
@@ -207,7 +219,7 @@ internal static class ScreenTyping
             await t.Screen.SendTyped();
             t.HeardIs("to says maya at 1", "to says maya at 1");
         }),
-        ("Its name is its label, or the @label, and says required", async t =>
+        ("Its name is its label, or the @label, and says required, and an error makes it invalid", async t =>
         {
             var box = await t.Show(Form(Field("to", "To", more: p => p["required"] = true)));
             t.Check(AutomationProperties.GetName(box) == "To, required", $"it is named {AutomationProperties.GetName(box)}");
@@ -215,6 +227,9 @@ internal static class ScreenTyping
             t.Check(AutomationProperties.GetName(box) == "Who gets the lemons, required", $"with an @label it is named {AutomationProperties.GetName(box)}");
             await t.Show(Form(Field("to", "To")));
             t.Check(AutomationProperties.GetName(box) == "To", $"afterwards it is named {AutomationProperties.GetName(box)}");
+            t.Check(AutomationProperties.GetIsDataValidForForm(box), "without an error it says it is invalid");
+            await t.Show(Form(Field("to", "To", more: p => p["error"] = "Maya has moved.")));
+            t.Check(!AutomationProperties.GetIsDataValidForForm(box), "with an error it doesn't say it is invalid");
         }),
         ("A password is typed in its own box, and is sent like any other text", async t =>
         {

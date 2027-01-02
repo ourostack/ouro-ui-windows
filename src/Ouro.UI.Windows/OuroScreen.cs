@@ -105,6 +105,8 @@ public sealed partial class OuroScreen : UserControl
     // The newest tree's text fields, and the ones of the tree before while it is drawn.
     private Dictionary<string, Typing> typing = new(StringComparer.Ordinal);
     private Dictionary<string, Typing> typedBefore = new(StringComparer.Ordinal);
+    // Fields that left with words the app hasn't heard yet.
+    private readonly Dictionary<string, Typing> leaving = new(StringComparer.Ordinal);
     private XamlRoot? watched;
 
     // A pause in the typing, in milliseconds, after which the app hears of it.
@@ -191,8 +193,7 @@ public sealed partial class OuroScreen : UserControl
     public Task SendTyped()
     {
         var told = Owed();
-        _ = turns.Run();
-        return told;
+        return Task.WhenAll(told, turns.Run());
     }
 
     /// <summary>The catalog the tree drawn now passed with, or null before the first.</summary>
@@ -226,7 +227,10 @@ public sealed partial class OuroScreen : UserControl
                 if (t.Words.Unsent) _ = Tell(t);
                 // A page that comes back mid-fade fills its box again.
                 t.Box = null;
+                leaving[t.Words.Id] = t;
             }
+            // One that comes back before the app has heard it still has its words and their number.
+            foreach (var id in leaving.Keys.Where(id => !turns.Waits(id)).ToList()) leaving.Remove(id);
             turns.Catalog = catalog;
             turns.Tree = (JsonObject)tree!.DeepClone();
             Render(turns.Tree);
@@ -522,7 +526,7 @@ public sealed partial class OuroScreen : UserControl
                 break;
             case "Screen.TextField":
                 // The same field on the page before carries on here, and one on a page that comes back holds what it held.
-                var typed = typedBefore.GetValueOrDefault(id) ?? old?.Typing ?? StartTyping(id);
+                var typed = typedBefore.GetValueOrDefault(id) ?? (leaving.Remove(id, out var back) ? back : old?.Typing) ?? StartTyping(id);
                 d = old ?? Field(id);
                 d.Typing = typing[id] = typed;
                 drawn[id] = d;
