@@ -260,7 +260,6 @@ public sealed partial class OuroScreen : UserControl
             if (!alone.HasRoom)
             {
                 alone.HasRoom = true;
-                UpdateLayout();
                 alone.ComeBack(Rows(layer.Drawn));
             }
         }

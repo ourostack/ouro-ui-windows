@@ -65,7 +65,7 @@ public sealed partial class OuroPage : UserControl
     private string fill = "";
     private string refreshLabel = "Refresh";
     private string refreshingLabel = "Refreshing";
-    private bool refreshable, refreshing, localRefreshing, hideTitle, gone, hasRoom = true;
+    private bool refreshable, refreshing, localRefreshing, hideTitle, gone, hasRoom = true, comingBack;
     private IReadOnlyList<(string Id, double Top)>? leftAt;
     private bool stays = true, placing, pullHeld;
     private double margin = 16, covered, seenHeight;
@@ -246,15 +246,30 @@ public sealed partial class OuroPage : UserControl
     internal Func<OuroPage, OuroPage>? KeysGoTo { get; set; }
 
     /// <summary>Remembers how far it is scrolled, by row, because it may come back at another width.</summary>
-    internal void Leave(IEnumerable<(string Id, FrameworkElement Element)> parts) => leftAt = Places(parts);
+    internal void Leave(IEnumerable<(string Id, FrameworkElement Element)> parts)
+    {
+        // One that hasn't been put back yet still has the place it left with.
+        if (!comingBack) leftAt = Places(parts);
+    }
 
-    /// <summary>Puts its footer, what a keyboard covers and its rows where they go, now that it shows again and has its size.</summary>
+    /// <summary>Puts its footer, what a keyboard covers and its rows where they go, now that it shows again.</summary>
     internal void ComeBack(IEnumerable<(string Id, FrameworkElement Element)> parts)
     {
         if (keyboard is not null) Cover(keyboard.OccludedRect);
         Place();
-        Keep(leftAt, id => parts.FirstOrDefault(p => p.Id == id).Element);
-        leftAt = null;
+        if (leftAt is null || comingBack) return;
+        comingBack = true;
+        // Where its rows are now is known once this layout ends: a page comes back inside SizeChanged, where UpdateLayout does nothing.
+        LayoutUpdated += Once;
+        InvalidateArrange();
+        void Once(object? sender, object e)
+        {
+            LayoutUpdated -= Once;
+            comingBack = false;
+            if (!hasRoom) return;
+            Keep(leftAt, id => parts.FirstOrDefault(p => p.Id == id).Element);
+            leftAt = null;
+        }
     }
 
     /// <summary>
