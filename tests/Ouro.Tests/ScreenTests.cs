@@ -35,7 +35,7 @@ public class ScreenTests
     private static string[] Expected(JsonNode c, string? added = null) => c["problems"]!.AsArray().Select(p =>
     {
         var message = p!["message"]!.GetValue<string>();
-        if (added is not null) message = message.Replace($"{added}App.", "Screen.Button, Screen.TextField, Screen.Page, App.", StringComparison.Ordinal);
+        if (added is not null) message = message.Replace($"{added}App.", "Screen.Button, Screen.TextField, Screen.Page, Screen.TwoPages, App.", StringComparison.Ordinal);
         return $"{p["path"]!.GetValue<string>()} {message}";
     }).ToArray();
 
@@ -43,7 +43,7 @@ public class ScreenTests
         node is JsonObject o && (o["component"]?.GetValue<string>() == name || o["children"] is JsonArray children && children.Any(child => HasComponent(child, name)));
 
     // What a newer core draws and this kit doesn't yet: its screen parts, and these props of a page. A case that holds one waits for its port.
-    private static readonly string[] PagePropsToCome = ["more", "moreLabel", "loadingMoreLabel", "show", "fadesIn"];
+    private static readonly string[] PagePropsToCome = ["more", "moreLabel", "loadingMoreLabel", "show"];
 
     // And what an app's own part can't say here yet: which props name a child, or are a colour. The cases' props of those kinds.
     private static string[] PartKeysToCome => ["slots", "showsOnly", "colors"];
@@ -99,10 +99,43 @@ public class ScreenTests
         foreach (var c in cases)
         {
             var got = Said(OuroScreenRules.TreeProblems(PageCatalog, c!["tree"]));
-            // This kit has no tabs and no two pages yet, so its fix names neither.
-            var expected = Expected(c, added: "Screen.Button, Screen.Page, ").Select(p => p.Replace("make it the root, a tab's page, or one of a Screen.TwoPages.", "make it the root.", StringComparison.Ordinal));
+            var expected = Expected(c).Select(WithoutTabs);
             Assert.True(expected.SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
+    }
+
+    // This kit has no tabs yet, so its fixes don't name them.
+    internal static string WithoutTabs(string problem) => problem
+        .Replace("make it the root, a tab's page, or one of a Screen.TwoPages.", "make it the root, or one of a Screen.TwoPages.", StringComparison.Ordinal)
+        .Replace("make it the root, or what a tab shows.", "make it the root.", StringComparison.Ordinal);
+
+    [Fact]
+    public void Every_core_two_pages_tree_case_gives_its_problems()
+    {
+        var cases = PageCases["trees"]!.AsArray().Where(c => HasComponent(c!["tree"], "Screen.TwoPages") && DrawnHere(c["tree"])).ToList();
+        Assert.True(cases.Count >= 10, $"only {cases.Count} of core's two-page trees are drawn here");
+        foreach (var c in cases)
+        {
+            var got = Said(OuroScreenRules.TreeProblems(PageCatalog, c!["tree"]));
+            Assert.True(Expected(c).Select(WithoutTabs).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+        }
+    }
+
+    [Fact]
+    public void Two_pages_go_where_core_puts_them()
+    {
+        var cases = PageCases["layouts"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var c in cases)
+        {
+            var pages = c!["pages"]!;
+            var got = OuroScreenRules.TwoPagesLayout(pages["first"]!.GetValue<string>(), pages["second"]!.GetValue<string>(), pages["main"]!.GetValue<string>(), pages["top"]?.GetValue<string>(), Room(c["room"]!));
+            var want = c["places"]!.AsArray().Select(p => new OuroPagePlace(p!["page"]!.GetValue<string>(), p["start"]!.GetValue<double>(), p["top"]!.GetValue<double>(), p["width"]!.GetValue<double>(), p["height"]!.GetValue<double>()));
+            Assert.True(want.SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+        }
+
+        static OuroPagesRoom Room(JsonNode room) => new(room["width"]!.GetValue<double>(), room["height"]!.GetValue<double>(), room["tabs"]?.GetValue<double>() ?? 0,
+            room["fold"] is { } fold ? new OuroFold(fold["runs"]!.GetValue<string>() == "upright", fold["from"]!.GetValue<double>(), fold["to"]!.GetValue<double>(), fold["bent"]!.GetValue<bool>()) : null);
     }
 
     [Fact]
@@ -178,7 +211,7 @@ public class ScreenTests
               { "id": "page", "component": "Screen.Page", "props": { "title": "Orders" }, "children": [] }] }
             """);
         Assert.Equal(
-            ["/children/0/component Screen.Page is a whole screen, so it holds the others. Fix: make it the root."],
+            ["/children/0/component Screen.Page is a whole screen, so it holds the others. Fix: make it the root, or one of a Screen.TwoPages."],
             Said(OuroScreenRules.TreeProblems(Catalog, nested)));
 
         var heading = JsonNode.Parse("""

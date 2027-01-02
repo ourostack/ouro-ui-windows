@@ -53,6 +53,7 @@ internal sealed class SpecCases
         Buttons();
         Words();
         Pages();
+        TwoPages();
         Fields();
         Navigation();
         Lists();
@@ -202,6 +203,33 @@ internal sealed class SpecCases
             Node("note", "Text", new JsonObject { ["text"] = "You can do it later in Settings" })], footer: ["footer", "note"], hideTitle: true));
         Extra("page", "scrolling", Make("scrolling", "Long page", false, false, null, "inset", null,
             [..Enumerable.Range(1, 20).Select(i => Node($"long-{i}", "Text", new JsonObject { ["text"] = $"Long page row {i}" }))]));
+    }
+
+    private void TwoPages()
+    {
+        static JsonObject Page(string id, string title, string button) => new()
+        {
+            ["id"] = id, ["component"] = "Screen.Page", ["props"] = new JsonObject { ["title"] = title },
+            ["children"] = new JsonArray(new JsonObject { ["id"] = $"{id}-button", ["component"] = "Screen.Button", ["props"] = new JsonObject { ["label"] = button }, ["children"] = new JsonArray() }),
+        };
+        // In the room each case's words give it, as far as this page is wide.
+        void Both(string id, string main, string? top, double width, double height, OuroFold? fold)
+        {
+            var screen = new OuroScreen { Width = width, Height = height, HorizontalAlignment = HorizontalAlignment.Left };
+            var props = new JsonObject { ["main"] = main };
+            if (top is not null) props["top"] = top;
+            screen.Show(OuroScreenRules.Catalog(), new JsonObject
+            {
+                ["id"] = "both", ["component"] = "Screen.TwoPages", ["props"] = props,
+                ["children"] = new JsonArray(Page("wheel", "Drop", "Drop it"), Page("feed", "The Toilet", "Share")),
+            });
+            if (fold is not null) screen.Loaded += (_, _) => TwoPagesCheck.Fold(screen, fold);
+            Case("two-pages", id, screen);
+        }
+        Both("one-page", "wheel", null, 390, 300, null);
+        Both("side-by-side", "wheel", null, 620, 300, new(true, 310, 310, false));
+        Both("above-and-below", "wheel", "feed", 620, 600, new(false, 300, 300, true));
+        Both("second-is-main", "feed", null, 620, 300, new(true, 310, 310, false));
     }
 
     private void Fields()

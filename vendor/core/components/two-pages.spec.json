@@ -1,0 +1,242 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "two-pages",
+  "version": "1.1.1",
+  "summary": "Two pages, side by side or above and below a fold where there is room for both, and the main one alone where there isn't.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "main",
+      "type": "string",
+      "required": true,
+      "description": "The id of the page that shows when there is room for one. It is read first, whichever side it is on."
+    },
+    {
+      "name": "top",
+      "type": "string",
+      "description": "The id of the page that goes above a fold. Default the first page. Changing it moves the pages and keeps everything in them, so an app can put the page being written on above the fold, where the keyboard doesn't cover it."
+    },
+    {
+      "name": "fadesIn",
+      "type": "boolean",
+      "default": false,
+      "description": "When it takes the place of a page with another id as the whole screen, it fades in over that page, as when an app goes from its first run to its tabs. Left out, one page follows another as the platform does it. How: fadesIn in the page spec."
+    }
+  ],
+  "slots": [
+    {
+      "name": "pages",
+      "description": "Two Pages. The first is at the start of a wide window, which is the right in a right-to-left language. They don't change sides when main does."
+    }
+  ],
+  "events": [],
+  "states": [
+    {
+      "name": "rest",
+      "description": "An upright fold, flat or bent, has a page on each side. A fold across has one above and one below while it is bent, and while it lies flat in a window from 600 to 768 points wide. With neither, two pages sit side by side from 768 points wide and 480 high, half each, with an edge between them. Otherwise the main page has all of it. Between pages on each side of a fold, nothing is drawn or pressed within 24 points of its middle, or on the fold itself when that is wider; the theme's background shows there. Any other page runs across a fold. Each of two pages is at least 260 points, or the main one shows alone. The places are worked out from the part's own room without the on-screen keyboard, or in a tab from the whole window and the width of the tabs' column, as twoPagesLayout in src/screen.mts does, and the layouts in screens.cases.json fix them. The app isn't told which it is. A page without room stays as it was: its text, what was chosen in it, its scroll place and what it has loaded. It doesn't ask for more, and its show waits until it is in view. A sheet, a question or a toast in either page shows over the whole window, even while its page has no room."
+    },
+    {
+      "name": "focused",
+      "description": "The part has no focus mark of its own. Focus stays on what has it through every change of room, main or top, for as long as its page shows. When that page goes, focus goes to the title of the page that is left, or where page.spec.json says when that page hides its title, and back when the page returns, unless the person has moved focus in between. The changes in screens.cases.json fix this."
+    }
+  ],
+  "tokens": {
+    "fold": "background",
+    "edge": "border"
+  },
+  "metrics": {
+    "wideFrom": 768,
+    "tallFrom": 480,
+    "flatFoldWideFrom": 600,
+    "leastPage": 260,
+    "foldMargin": 24
+  },
+  "claims": [
+    "focus.order",
+    "motion.reduced",
+    "name.spoken",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "It has no name of its own. Each page is named by its title, a level-1 heading unless the page hides it.",
+    "keyboard": "Tab goes through the main page and then the other one. A page without room can't be reached by the keyboard or by assistive technology.",
+    "web": "The main page is the <main>, and the other a <section> named by its title. The document's title and theme-color follow the main page. The main page comes first in the document and CSS puts each in its place. When main changes, the elements are moved without being made again, so a field keeps its text and focus. A page without room has the hidden attribute. CSS viewport segments and the Device Posture API say where a fold is; a browser without them has none.",
+    "apple": "Both pages stay in one view hierarchy and change frames, so no state is lost. Each is an accessibility container named by its title, and accessibilitySortPriority puts the main one first. OuroFoldReader gives the fold, active or not.",
+    "windows": "Two UI Automation ControlType.Pane elements named by their titles, the main one first in the tree and in tab order. A page without room is Collapsed, which keeps its elements. Windows lays out by the window's size, and around a fold where the system reports one.",
+    "android": "One layout places both pages, each with its title as its pane title and as a traversal group, the main one with the lower traversalIndex. A page without room stays composed, is not placed and has no semantics. Jetpack WindowManager's FoldingFeature gives the fold, and HALF_OPENED is bent."
+  },
+  "cases": [
+    {
+      "id": "one-page",
+      "props": {
+        "main": "wheel"
+      },
+      "slots": {
+        "pages": "Drop, with a Drop it button; The Toilet, with a Share button"
+      },
+      "person": "On a phone 390 points wide: the page called Drop, and no sign of the other one.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Drop"
+          },
+          {
+            "role": "button",
+            "name": "Drop it"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Drop it"
+        }
+      ]
+    },
+    {
+      "id": "side-by-side",
+      "props": {
+        "main": "wheel"
+      },
+      "slots": {
+        "pages": "Drop, with a Drop it button; The Toilet, with a Share button"
+      },
+      "person": "On a foldable open like a book: Drop on the left and The Toilet on the right, each with its own bar, and nothing on the fold between them.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Drop"
+          },
+          {
+            "role": "button",
+            "name": "Drop it"
+          },
+          {
+            "role": "heading",
+            "name": "The Toilet"
+          },
+          {
+            "role": "button",
+            "name": "Share"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Drop it"
+        },
+        {
+          "role": "button",
+          "name": "Share"
+        }
+      ]
+    },
+    {
+      "id": "above-and-below",
+      "props": {
+        "main": "wheel",
+        "top": "feed"
+      },
+      "slots": {
+        "pages": "Drop, with a Drop it button; The Toilet, with a Share button"
+      },
+      "person": "On the same foldable half folded like a laptop: The Toilet above the fold and Drop below it. Drop is still read first.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Drop"
+          },
+          {
+            "role": "button",
+            "name": "Drop it"
+          },
+          {
+            "role": "heading",
+            "name": "The Toilet"
+          },
+          {
+            "role": "button",
+            "name": "Share"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Drop it"
+        },
+        {
+          "role": "button",
+          "name": "Share"
+        }
+      ]
+    },
+    {
+      "id": "second-is-main",
+      "props": {
+        "main": "feed"
+      },
+      "slots": {
+        "pages": "Drop, with a Drop it button; The Toilet, with a Share button"
+      },
+      "person": "On the open foldable: Drop on the left and The Toilet on the right as before, and The Toilet is read first.",
+      "agent": {
+        "role": "group",
+        "name": "",
+        "children": [
+          {
+            "role": "heading",
+            "name": "The Toilet"
+          },
+          {
+            "role": "button",
+            "name": "Share"
+          },
+          {
+            "role": "heading",
+            "name": "Drop"
+          },
+          {
+            "role": "button",
+            "name": "Drop it"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Share"
+        },
+        {
+          "role": "button",
+          "name": "Drop it"
+        }
+      ]
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "TwoPages (not yet built)"
+    },
+    "apple": {
+      "type": "OuroTwoPages (not yet built)"
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroTwoPages (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroTwoPages (not yet built)"
+    }
+  }
+}

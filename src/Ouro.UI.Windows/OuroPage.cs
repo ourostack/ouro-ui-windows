@@ -65,7 +65,8 @@ public sealed partial class OuroPage : UserControl
     private string fill = "";
     private string refreshLabel = "Refresh";
     private string refreshingLabel = "Refreshing";
-    private bool refreshable, refreshing, localRefreshing, hideTitle, gone;
+    private bool refreshable, refreshing, localRefreshing, hideTitle, gone, hasRoom = true, comingBack;
+    private IReadOnlyList<(string Id, double Top)>? leftAt;
     private bool stays = true, placing, pullHeld;
     private double margin = 16, covered, seenHeight;
     private InputPane? keyboard;
@@ -232,6 +233,63 @@ public sealed partial class OuroPage : UserControl
     }
 
     /// <summary>
+    /// Whether the page shows. One of two pages goes when there is room for one (<see cref="OuroTwoPages"/>): it keeps everything in it, and nobody
+    /// can reach it or hear it.
+    /// </summary>
+    internal bool HasRoom
+    {
+        get => hasRoom;
+        set
+        {
+            if (hasRoom == value) return;
+            hasRoom = value;
+            Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            Refresh();
+        }
+    }
+
+    /// <summary>Which page the refresh keys are for, when two show. Null for this one.</summary>
+    internal Func<OuroPage, OuroPage>? KeysGoTo { get; set; }
+
+    /// <summary>Remembers how far it is scrolled, by row, because it may come back at another width.</summary>
+    internal void Leave(IEnumerable<(string Id, FrameworkElement Element)> parts)
+    {
+        // One that hasn't been put back yet still has the place it left with.
+        if (!comingBack) leftAt = Places(parts);
+    }
+
+    /// <summary>Puts its footer, what a keyboard covers and its rows where they go, now that it shows again.</summary>
+    internal void ComeBack(IEnumerable<(string Id, FrameworkElement Element)> parts)
+    {
+        AskKeyboard();
+        Place();
+        if (leftAt is null || comingBack) return;
+        comingBack = true;
+        // Where its rows are now is known once this layout ends: a page comes back inside SizeChanged, where UpdateLayout does nothing.
+        LayoutUpdated += Once;
+        InvalidateArrange();
+        void Once(object? sender, object e)
+        {
+            LayoutUpdated -= Once;
+            comingBack = false;
+            if (!hasRoom) return;
+            Keep(leftAt, id => parts.FirstOrDefault(p => p.Id == id).Element);
+            leftAt = null;
+        }
+    }
+
+    /// <summary>
+    /// Gives the title the focus now and returns what has it: the title, or on a page with no bar the level 1 heading it holds (<paramref name="own"/>),
+    /// or the page itself when it has none.
+    /// </summary>
+    internal Control TakeTitle(Func<OuroHeading?> own)
+    {
+        var to = hideTitle ? own() ?? (Control)this : heading;
+        OuroFocus.Take(to);
+        return to;
+    }
+
+    /// <summary>
     /// Gives the title the focus, so a screen reader says where the person is now; at once, or when the page is on the screen. A page with no
     /// bar gives it to the level 1 heading it holds (<paramref name="own"/>, asked for then), or to itself when it has none.
     /// </summary>
@@ -239,7 +297,7 @@ public sealed partial class OuroPage : UserControl
     {
         void Take()
         {
-            if (still()) OuroFocus.Take(hideTitle ? own() ?? (Control)this : heading);
+            if (still()) TakeTitle(own);
         }
         Control shown = hideTitle ? this : heading;
         if (shown.IsLoaded)
@@ -535,7 +593,7 @@ public sealed partial class OuroPage : UserControl
         if (announcement.Text == words) return;
         announcement.Text = words;
         announcement.Visibility = words.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (words.Length > 0 && announcement.IsLoaded)
+        if (words.Length > 0 && hasRoom && announcement.IsLoaded)
             FrameworkElementAutomationPeer.CreatePeerForElement(announcement)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
@@ -568,7 +626,7 @@ public sealed partial class OuroPage : UserControl
         refresh.IsBusy = IsBusy;
         refresh.FocusVisualPrimaryBrush = OuroUI.Brush(own?.Words ?? theme.Focus);
         refreshIcon.Opacity = IsBusy ? 0 : 1;
-        foreach (var key in refreshKeys) key.IsEnabled = Refreshable && !gone;
+        foreach (var key in refreshKeys) key.IsEnabled = Refreshable && !gone && hasRoom;
         var button = OuroUI.Paint(refresh, refresh.Tone, refresh.Variant);
         if (Refreshable)
         {
@@ -600,7 +658,7 @@ public sealed partial class OuroPage : UserControl
         accelerator.Invoked += async (_, e) =>
         {
             e.Handled = true;
-            await RequestRefreshAsync(OuroPressOrigin.Keyboard);
+            await (KeysGoTo?.Invoke(this) ?? this).RequestRefreshAsync(OuroPressOrigin.Keyboard);
         };
         KeyboardAccelerators.Add(accelerator);
         refreshKeys.Add(accelerator);

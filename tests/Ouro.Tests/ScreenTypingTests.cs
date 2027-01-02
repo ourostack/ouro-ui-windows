@@ -41,7 +41,7 @@ public class ScreenTypingTests
         foreach (var c in Cases["trees"]!.AsArray().Where(c => HasField(c!["tree"]) && Drawn(c["tree"])))
         {
             trees++;
-            Assert.Equal(Expected(c!), Said(OuroScreenRules.TreeProblems(catalog, c!["tree"])));
+            Assert.Equal(Expected(c!).Select(ScreenTests.WithoutTabs), Said(OuroScreenRules.TreeProblems(catalog, c!["tree"])));
         }
         foreach (var c in Cases["events"]!.AsArray())
         {
@@ -51,7 +51,7 @@ public class ScreenTypingTests
             var drawn = c["drawn"] is { } d ? Cases["screens"]![d.GetValue<string>()] : screen;
             Assert.Equal(Expected(c), Said(OuroScreenRules.EventProblems(catalog, screen, c["event"], drawn)));
         }
-        Assert.Equal((5, 6), (trees, events));
+        Assert.Equal((15, 6), (trees, events));
     }
 
     private static OuroScreenTyping Started(string text = "", string edit = "")

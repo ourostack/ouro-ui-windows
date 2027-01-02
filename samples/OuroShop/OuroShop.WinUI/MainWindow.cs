@@ -137,6 +137,11 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { Footed(firstRun: page == "screen-first-run") } };
             return;
         }
+        if (page == "screen-two-pages")
+        {
+            Content = new Grid { Background = behind, Children = { TwoPages(App.Arg("--fold")) } };
+            return;
+        }
         if (page == "screen-fades")
         {
             Content = new Grid { Background = behind, Children = { ScreenFades.Sample() } };
@@ -844,6 +849,45 @@ public sealed class MainWindow : Window
             return Task.CompletedTask;
         };
         if (screen.Show(catalog, Tree()) is { Count: > 0 } problems) throw new InvalidOperationException($"The screen doesn't validate: {string.Join("; ", problems)}");
+        return screen;
+    }
+
+    /// <summary>The list and a recipe as two pages, which tools/two-pages.ps1 takes pictures of with room for one, for two, and around a fold.</summary>
+    private static OuroScreen TwoPages(string? fold)
+    {
+        static JsonObject Node(string id, string component, JsonObject props, params JsonNode[] children) =>
+            new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
+        var said = "Nothing pressed yet.";
+        var catalog = OuroScreenRules.Catalog();
+        JsonObject Tree() => Node("both", "Screen.TwoPages", new JsonObject { ["main"] = "list" },
+            Node("list", "Screen.Page", new JsonObject { ["title"] = "Shopping list", ["refreshable"] = true, ["footer"] = new JsonArray("add") },
+            [
+                Node("status", "Text", new JsonObject { ["text"] = said, ["tone"] = "muted" }),
+                .. new[] { "Lemons", "Orzo", "Frozen peas", "Parmesan", "Mint", "Olive oil" }.Select((name, i) => Node($"item-{i}", "Text", new JsonObject { ["text"] = name })),
+                Node("add", "Screen.Button", new JsonObject { ["label"] = "Add an item" }),
+            ]),
+            Node("recipe", "Screen.Page", new JsonObject { ["title"] = "Lemon orzo with peas" },
+                Node("why", "Text", new JsonObject { ["text"] = "Bright, quick and made in one pot.", ["tone"] = "muted" }),
+                Node("step-1", "Text", new JsonObject { ["text"] = "1. Toast the orzo in olive oil until it smells nutty." }),
+                Node("step-2", "Text", new JsonObject { ["text"] = "2. Add hot water and simmer for eight minutes, stirring now and then." }),
+                Node("step-3", "Text", new JsonObject { ["text"] = "3. Stir in the peas, the lemon and the cheese. Tear the mint over it." }),
+                Node("cook", "Screen.Button", new JsonObject { ["label"] = "Start cooking", ["tone"] = "secondary", ["variant"] = "outline" })));
+        var screen = new OuroScreen();
+        AutomationProperties.SetAutomationId(screen, "gallery.screen");
+        screen.OnEvent = e =>
+        {
+            said = $"{(said == "Nothing pressed yet." ? "" : said + " ")}{e.Id} {(e.Event == "refresh" ? "refreshed" : "pressed")}.";
+            screen.Show(catalog, Tree());
+            return Task.CompletedTask;
+        };
+        if (screen.Show(catalog, Tree()) is { Count: > 0 } problems) throw new InvalidOperationException($"The screen doesn't validate: {string.Join("; ", problems)}");
+        // The machine CI runs on has no fold, and Windows says nothing about one.
+        if (fold is not null)
+            screen.SizeChanged += (_, size) =>
+            {
+                var middle = (fold == "upright" ? size.NewSize.Width : size.NewSize.Height) / 2;
+                TwoPagesCheck.Fold(screen, new(fold == "upright", middle, middle, true));
+            };
         return screen;
     }
 

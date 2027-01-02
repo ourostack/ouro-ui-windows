@@ -44,6 +44,13 @@
       "cases": { "own-colour-refreshable": {} },
       "do": ["focus Button|Look for new ones", "keys Ctrl+R", "hears refresh", "keys F5", "hears refresh", "at Button|Look for new ones"] },
 
+    { "component": "two-pages", "says": ["Tab goes through the main page and then the other one."], "walk": true,
+      "cases": { "side-by-side": { "a": "Drop it", "b": "Share" }, "above-and-below": { "a": "Drop it", "b": "Share" }, "second-is-main": { "a": "Share", "b": "Drop it" } },
+      "do": ["focus Button|{a}", "keys Tab", "at Button|{b}", "keys Shift+Tab", "at Button|{a}"] },
+    { "component": "two-pages", "says": ["A page without room can't be reached by the keyboard or by assistive technology."], "walk": true,
+      "cases": { "one-page": {} },
+      "do": ["focus Button|Drop it", "left Button|Share", "left Text|The Toilet", "keys Tab", "left Button|Share"] },
+
     { "component": "select", "says": ["One tab stop for the button"], "walk": true },
     { "component": "select", "says": ["Space, Enter or Down opens the list on the chosen option, or on the first when none is chosen", "the arrows move through it", "Enter chooses and Escape closes it without choosing, and either way focus returns to the button"], "events": ["press", "change"], "closes": ["Escape", "choice"],
       "cases": { "course": {} },
