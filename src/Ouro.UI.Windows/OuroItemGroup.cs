@@ -51,7 +51,7 @@ public sealed partial class OuroItemGroup : Control
             var picture = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(8) };
             var title = new Border { Height = 12, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Stretch };
             var line = new Border { Height = 8, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Width = 100 };
-            placeholders.AddRange([picture, title, line]);
+            placeholders.AddRange(new[] { picture, title, line });
             var words = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { title, line } };
             Grid.SetColumn(words, 1);
             row.Children.Add(picture);

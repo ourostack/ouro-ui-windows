@@ -175,7 +175,7 @@ internal static class ScreenTyping
             var heading = ScreenFades.All<TextBlock>(group).First(b => b.Text == "Recipes");
             var before = heading.TransformToVisual(group).TransformPoint(new global::Windows.Foundation.Point());
             var height = heading.ActualHeight;
-            group.Items = [new OuroItem { Title = "Lemon orzo", IsPressable = true }];
+            group.Items = new FrameworkElement[] { new OuroItem { Title = "Lemon orzo", IsPressable = true } };
             await Task.Delay(100);
             var after = heading.TransformToVisual(group).TransformPoint(new global::Windows.Foundation.Point());
             t.Check(Math.Abs(before.X - after.X) <= 1 && Math.Abs(before.Y - after.Y) <= 1 && Math.Abs(height - heading.ActualHeight) <= 1, "the list's label moved when the first row arrived");
