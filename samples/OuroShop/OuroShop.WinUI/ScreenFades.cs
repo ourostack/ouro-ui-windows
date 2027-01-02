@@ -361,11 +361,12 @@ internal static class ScreenFades
         var stops = new List<string>();
         foreach (var way in new[] { FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous })
         {
+            var left = FocusManager.GetFocusedElement(place.XamlRoot);
             FocusManager.TryMoveFocus(way, new FindNextElementOptions { SearchRoot = place });
             var at = FocusManager.GetFocusedElement(place.XamlRoot) as DependencyObject;
             stops.Add($"{Focused(place)}{(at is not null && IsIn(at, Drawn(screen)[0]) && Drawn(screen).Length == 2 ? " on the old page" : "")}");
-            // The title stops being a stop in an event that comes after the focus has left it.
-            await Task.Delay(1);
+            // A title, or a page with no bar, stops being a stop in an event that comes some time after the focus has left it.
+            if (left is UserControl once && !ReferenceEquals(once, at)) await Until(() => !once.IsTabStop);
         }
         return stops;
     }
