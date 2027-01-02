@@ -127,6 +127,11 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { Screen(plain: page == "screen-plain") } };
             return;
         }
+        if (page is "screen-footer" or "screen-first-run")
+        {
+            Content = new Grid { Background = behind, Children = { Footed(firstRun: page == "screen-first-run") } };
+            return;
+        }
         if (page == "screen-fades")
         {
             Content = new Grid { Background = behind, Children = { ScreenFades.Sample() } };
@@ -788,6 +793,52 @@ public sealed class MainWindow : Window
         };
         if (screen.Show(catalog, Tree()) is { Count: > 0 } problems) said = $"The screen doesn't validate: {string.Join("; ", problems)}";
         if (refused.Count == 0) said = "The agent's card unexpectedly accepted Screen.Button.";
+        return screen;
+    }
+
+    /// <summary>The pages with a footer, which tools/footer.ps1 uses by touch, wheel and key: a long list that can be refreshed, and a step of a first run, which has no bar.</summary>
+    private static OuroScreen Footed(bool firstRun)
+    {
+        static JsonObject Node(string id, string component, JsonObject props, params JsonNode[] children) =>
+            new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
+        var said = "Nothing pressed yet.";
+        var catalog = OuroScreenRules.Catalog();
+        JsonObject Tree()
+        {
+            JsonNode[] rest = firstRun
+                ?
+                [
+                    Node("heading", "Heading", new JsonObject { ["text"] = "One last thing", ["level"] = 1 }),
+                    Node("why", "Text", new JsonObject { ["text"] = "Ouro Shop can remind you when something on your list is running out." }),
+                    Node("status", "Text", new JsonObject { ["text"] = said, ["tone"] = "muted" }),
+                ]
+                :
+                [
+                    Node("status", "Text", new JsonObject { ["text"] = said }),
+                    Node("more", "Screen.Button", new JsonObject { ["label"] = "Show done", ["tone"] = "secondary", ["variant"] = "outline" }),
+                    .. Enumerable.Range(1, 20).Select(i => Node($"row-{i}", "Text", new JsonObject { ["text"] = $"Reminder {i}: buy more lemons" })),
+                ];
+            return Node("reminders", "Screen.Page", new JsonObject
+            {
+                ["title"] = "Reminders", ["hideTitle"] = firstRun, ["refreshable"] = !firstRun, ["footer"] = new JsonArray("go", "not-now", "later"),
+            },
+            [
+                // Before the rest, so it is the page's footer that puts them at the bottom, not their place here.
+                Node("go", "Screen.Button", new JsonObject { ["label"] = "Turn on reminders" }),
+                Node("not-now", "Screen.Button", new JsonObject { ["label"] = "Not now", ["tone"] = "secondary", ["variant"] = "outline" }),
+                Node("later", "Text", new JsonObject { ["text"] = "You can change this later in Settings.", ["tone"] = "muted" }),
+                .. rest,
+            ]);
+        }
+        var screen = new OuroScreen();
+        AutomationProperties.SetAutomationId(screen, "gallery.screen");
+        screen.OnEvent = e =>
+        {
+            said = $"{(said == "Nothing pressed yet." ? "" : said + " ")}{e.Id} {(e.Event == "refresh" ? "refreshed" : "pressed")}.";
+            screen.Show(catalog, Tree());
+            return Task.CompletedTask;
+        };
+        if (screen.Show(catalog, Tree()) is { Count: > 0 } problems) throw new InvalidOperationException($"The screen doesn't validate: {string.Join("; ", problems)}");
         return screen;
     }
 

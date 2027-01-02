@@ -208,7 +208,8 @@
     },
     "vendor/core/screens-page.cases.json": {
       "from": "dist/hx/screens.cases.json",
-      "sha256": "dbadc753f0c50b84dfe1c1fccb9bac11c4a3d0bacda7fb3227b317dcca3fb033"
+      "coreTag": "v1.18.42",
+      "sha256": "0e6ab97c1e8172b2a1b823ea7c651c2f860d9a624ca7f23809db4ee7b138d6ab"
     },
     "vendor/core/screens-fades.cases.json": {
       "from": "dist/hx/screens.cases.json",

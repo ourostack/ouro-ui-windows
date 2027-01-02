@@ -420,6 +420,11 @@ jobs:
           & tools/composed.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\composed-presses.json" -Screenshot "$env:EV\composed-confirm.png"
           & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page a2ui --theme light" -ProcessName OuroShop.WinUI -ReadyId composed.add_item -Out "$env:EV\uia-a2ui-light.json" -Screenshot "$env:EV\a2ui-light.png"
           & tools/a2ui.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\a2ui-presses.json"
+      - name: A page's footer, in each of core's rooms and by touch, wheel and key
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
+        run: |
+          & tools/footer.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\footer.json" -Shots $env:EV
+          exit $LASTEXITCODE
       - name: The keys each spec names, with a real keyboard, for the components before reorderable
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
         run: |

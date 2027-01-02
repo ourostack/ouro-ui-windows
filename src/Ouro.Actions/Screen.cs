@@ -23,12 +23,14 @@ public sealed record OuroScreenField(string Description, string Type, string? Na
 /// <summary>What a person can do to a part, and every field it sends each time (core's <c>ScreenEvent</c>).</summary>
 public sealed record OuroScreenEventSpec(string Description, IReadOnlyDictionary<string, OuroScreenField> Value);
 
-/// <summary>
-/// A part a screen may hold (core's <c>ScreenPart</c>): its props, what a person can do to it, the prop a screen reader
-/// speaks, whether it covers everything outside it (as a sheet does), and whether what a person does to it, or to anything
-/// in it, counts only while it is just as they saw it (as a confirm question is).
-/// </summary>
-public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false);
+/// <summary>A part a screen may hold (core's <c>ScreenPart</c>).</summary>
+/// <param name="Spec">What it's for, and its props.</param>
+/// <param name="Events">What a person can do to it.</param>
+/// <param name="NamedBy">The prop a screen reader speaks.</param>
+/// <param name="Covers">It covers everything outside it, as a sheet does.</param>
+/// <param name="Exact">What a person does to it, or to anything in it, counts only while it is just as they saw it, as a confirm question is.</param>
+/// <param name="Slots">Its strings props that name its own children, each in one place, such as a page's footer.</param>
+public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false, IReadOnlyList<string>? Slots = null);
 
 /// <summary>
 /// What draws an app's own screens: HX's components that only show things, Ouro's screen parts and the app's own (core's
@@ -70,6 +72,20 @@ public sealed record OuroScreenEvent(string Id, string Event, JsonObject? Value 
     }
 }
 
+/// <summary>What a page with a footer has to fill, and how tall its parts are at the person's text size (core's <c>FooterRoom</c>).</summary>
+/// <param name="Height">The page's own height.</param>
+/// <param name="Keyboard">How much of that the on-screen keyboard covers, from the bottom; 0 when it is away, or floats.</param>
+/// <param name="Top">What the page keeps clear at its top: its bar.</param>
+/// <param name="Content">All it holds but the footer, with its margins.</param>
+/// <param name="Footer">The footer with its margins.</param>
+public readonly record struct OuroFooterRoom(double Height, double Keyboard, double Top, double Content, double Footer);
+
+/// <summary>Where a page's footer goes (core's <c>FooterPlace</c>).</summary>
+/// <param name="Stays">It stays where it is while the rest scrolls. Otherwise it comes after the rest and scrolls with it.</param>
+/// <param name="From">Where its top is, from the page's top, before anything is scrolled.</param>
+/// <param name="Scrolls">How far the page scrolls: enough for the last thing to come clear of the footer, and no more.</param>
+public readonly record struct OuroFooterPlace(bool Stays, double From, double Scrolls);
+
 /// <summary>
 /// Ouro's screen parts (core's <c>screen.mts</c>), a preview: the parts an app's own screen may hold, the check on its tree,
 /// and the check on each thing a person does to it.
@@ -100,20 +116,22 @@ public static class OuroScreenRules
             new Dictionary<string, OuroScreenEventSpec> { ["press"] = new("A person pressed it.", new Dictionary<string, OuroScreenField>()) },
             NamedBy: "label"),
         ["Screen.Page"] = new(
-            new("A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree.", new Dictionary<string, OuroComposedProp>
+            new("A whole screen: a bar with its title, under it what it holds, which scrolls and can be refreshed, and a footer that stays at the bottom. It is the root of its tree.", new Dictionary<string, OuroComposedProp>
             {
                 ["title"] = new("The page's name, in the bar.", OuroPropKind.String, true),
+                ["hideTitle"] = Flag("The page has no bar, such as a step of an app's first run; the title still names it for assistive technology. What it holds may have one level 1 Heading. A page that is refreshable, or has a fill, has its bar."),
                 ["fill"] = new("A colour of the app's own for the bar, such as #6b3f1d, the same in light and dark. The kit draws what is on it black or white, whichever reads better.", OuroPropKind.String),
                 ["layout"] = Choice("inset puts margins around the children and a gap between them; edge has neither, for rows that run from side to side.", ["inset", "edge"], "inset"),
                 ["refreshable"] = Flag("A person can ask for what's new, by pulling the page down or with the platform's other ways."),
                 ["refreshing"] = Flag("What's new is on its way, whoever asked. The page can still be used, and can't be refreshed again."),
                 ["refreshLabel"] = new("The name of the button or action that refreshes, when Refresh isn't right.", OuroPropKind.String),
                 ["refreshingLabel"] = new("What assistive technology says while it refreshes, when Refreshing isn't right.", OuroPropKind.String),
+                ["footer"] = new("The ids of the children that stay at the bottom while the rest scrolls, from the top down, such as the page's main button and a short line. Each is a Screen.Button or a Text. They sit at the bottom when everything fits too, so nothing above moves them. When they would leave too little room for the rest, as very large text or the keyboard can, they come after it and scroll with it.", OuroPropKind.Strings),
                 ["fadesIn"] = Flag("It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root."),
-                ["children"] = new("What it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1.", OuroPropKind.Children, true),
+                ["children"] = new("Its footer, and what it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1, unless hideTitle is on.", OuroPropKind.Children, true),
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["refresh"] = new("A person asked for what's new.", new Dictionary<string, OuroScreenField>()) },
-            NamedBy: "title"),
+            NamedBy: "title", Slots: ["footer"]),
     });
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -315,7 +333,10 @@ public static class OuroScreenRules
         if (OuroComposed.TooNested(tree) is not null || OuroComposed.Twice(tree, "") is not null) return problems;
         var isPage = IsString(tree?["component"], out var rootComponent) && rootComponent == "Screen.Page";
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        void Visit(JsonNode? n, string at)
+        // The level 1 heading of each page that hides its title, by the page's place.
+        var headed = new HashSet<string>(StringComparer.Ordinal);
+        // `bare` is the place of the page n is in, when that hides its title; `covered` says n is in something that covers such a page.
+        void Visit(JsonNode? n, string at, string? bare, bool covered)
         {
             // ValidateTree has said what is wrong with one that isn't a node.
             if (!IsNode(n, out var node, out var id, out var component)) return;
@@ -324,10 +345,30 @@ public static class OuroScreenRules
             var part = catalog.Components.GetValueOrDefault(component);
             if (component == "Screen.Page" && at.Length > 0)
                 problems.Add(new($"{at}/component", "Screen.Page is a whole screen, so it holds the others. Fix: make it the root."));
+            var children = (JsonArray)node["children"]!;
+            if (component == "Screen.Page")
+            {
+                (bare, covered) = (IsTrue(props["hideTitle"]) ? at : null, false);
+                // The bar holds the refresh button, which is the only way to refresh without touch on some platforms.
+                if (bare is not null)
+                    foreach (var (key, why) in new[] { ("refreshable", "the refresh button is in the bar"), ("fill", "fill colours the bar") })
+                        if (props.TryGetPropertyValue(key, out var given) && !(IsBool(given, out var on) && !on))
+                            problems.Add(new($"{at}/props/{key}", $"hideTitle leaves out the bar, and {why}. Fix: leave out one of them."));
+                if (props["footer"] is JsonArray footer)
+                    foreach (var child in children.OfType<JsonObject>())
+                        if (IsString(child["id"], out var id2) && IsString(child["component"], out var held) && held is not ("Screen.Button" or "Text") && footer.Any(f => IsString(f, out var named) && named == id2))
+                            problems.Add(new($"{at}/props/footer", $"footer holds buttons and short lines, and {Quote(id2)} is a {held}. Fix: make it a Screen.Button or a Text, or leave it out here."));
+            }
+            if (bare is not null && part?.Covers == true) covered = true;
             if (component == "Screen.Page" && at.Length > 0 && props["fadesIn"] is JsonValue fades && fades.TryGetValue<bool>(out var fadesIn) && fadesIn)
                 problems.Add(new($"{at}/props/fadesIn", "fadesIn is for a screen's root, which takes the place of the page before. Fix: set it on the root, or leave it out."));
             if (isPage && component == "Heading" && Level(props["level"]) == 1)
-                problems.Add(new($"{at}/props/level", "The page's title is its one level 1 heading. Fix: use level 2 or 3."));
+            {
+                var fault = bare is null ? "The page's title is its one level 1 heading. Fix: use level 2 or 3."
+                    : covered ? "What covers the page has a title of its own. Fix: use level 2 or 3."
+                    : !headed.Add(bare) ? "The page has a level 1 heading already. Fix: use level 2 or 3." : null;
+                if (fault is not null) problems.Add(new($"{at}/props/level", fault));
+            }
             if (part?.NamedBy is { } namedBy)
             {
                 var hasWords = props.TryGetPropertyValue(namedBy, out var words);
@@ -354,6 +395,19 @@ public static class OuroScreenRules
                 if (IsString(props["fill"], out var fill) && !Regex.IsMatch(fill, "^#[0-9a-f]{6}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                     problems.Add(new($"{at}/props/fill", $"fill is {Quote(fill)}, which isn't a colour. Fix: # and six hex digits, such as #4eac63."));
             }
+            // A child is in one place: a slot that names it, or the part's content.
+            var placed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var slot in part?.Slots ?? [])
+                foreach (var given in props[slot] as JsonArray ?? [])
+                {
+                    // ValidateTree has said so when it isn't text.
+                    if (!IsString(given, out var child)) continue;
+                    if (!children.Any(c => c is JsonObject o && IsString(o["id"], out var its) && its == child))
+                        problems.Add(new($"{at}/props/{slot}", $"{slot} names {Quote(child)}, which isn't one of its children. Fix: put it in children, or leave it out here."));
+                    else if (placed.Contains(child))
+                        problems.Add(new($"{at}/props/{slot}", $"{slot} names {Quote(child)}, which already has a place. Fix: name each child once."));
+                    placed.Add(child);
+                }
             // An event names one of these, so each is there once, as a child's id is.
             foreach (var e in part?.Events.Values ?? Enumerable.Empty<OuroScreenEventSpec>())
                 foreach (var f in e.Value.Values)
@@ -362,11 +416,23 @@ public static class OuroScreenRules
                     var path = $"{at}/props/{f.Names}";
                     if (HasTwice(list) && !problems.Any(p => p.Path == path)) problems.Add(new(path, $"{f.Names} holds the same id twice. Fix: give each its own."));
                 }
-            var children = (JsonArray)node["children"]!;
-            for (var i = 0; i < children.Count; i++) Visit(children[i], $"{at}/children/{i}");
+            for (var i = 0; i < children.Count; i++) Visit(children[i], $"{at}/children/{i}", bare, covered);
         }
-        Visit(tree, "");
+        Visit(tree, "", null, false);
         return problems;
+    }
+
+    /// <summary>
+    /// Where a page's footer goes (core's <c>pageFooterPlace</c>). It stays while at least half of the height the keyboard leaves
+    /// is free for the rest. The page scrolls equally far either way, so a keyboard that comes or goes never changes how far down
+    /// somebody can be.
+    /// </summary>
+    public static OuroFooterPlace PageFooterPlace(OuroFooterRoom room)
+    {
+        var height = room.Height - room.Keyboard;
+        var stays = 2 * (height - room.Top - room.Footer) >= height;
+        var bottom = height - room.Footer;
+        return new(stays, stays ? bottom : Math.Max(bottom, room.Top + room.Content), Math.Max(0, room.Top + room.Content - bottom));
     }
 
     // Whether a list holds one value twice, as JavaScript's Set counts them: text, numbers, true, false and null by value,
