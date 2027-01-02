@@ -104,7 +104,7 @@ internal sealed class CenteredCheck
         await Gaps(Tree("welcome, centred, one group in another"));
         await Empty();
         await Moved();
-        Say("Every layout for this text size was measured", measured > 0, $"{measured} at the {size} one");
+        Say($"Every layout for the {size} text size was measured", measured > 0, $"{measured} layouts");
     }
 
     private async Task Layout(JsonNode c, JsonObject tree)
@@ -134,10 +134,21 @@ internal sealed class CenteredCheck
         }
         foreach (var id in Ids("wraps"))
             if (Lines(Words(id)!).Count < 2) wrong.Add($"{id} is on one line");
-        foreach (var t in All<TextBlock>(screen))
-            if (t.IsTextTrimmed || Lines(t).Any(l => l.Left < -1 || l.Right > width + 1)) wrong.Add($"\"{t.Text}\" is cut short");
+        foreach (var (t, drawn) in lines)
+            if (t.IsTextTrimmed || drawn.Any(l => l.Left < -1 || l.Right > width + 1) || Cut(t, drawn)) wrong.Add($"\"{t.Text}\" is cut short");
         wrong.AddRange(ReadWrong(tree));
         Say(c["why"]!.GetValue<string>(), wrong.Count == 0, string.Join("; ", wrong.Count == 0 ? saw : [.. wrong, .. saw]));
+    }
+
+    // Whether a text lacks lines at its end: it has less height than its words need, or its last line isn't drawn at its bottom, as when what holds
+    // it is too low. A line is about a quarter taller than its baseline is deep.
+    private bool Cut(TextBlock t, List<(double Left, double Right, double Top)> drawn)
+    {
+        var (box, slot) = (Box(t), LayoutInformation.GetLayoutSlot(t));
+        t.Measure(new global::Windows.Foundation.Size(slot.Width + 1, double.PositiveInfinity));
+        var needs = t.DesiredSize.Height - t.Margin.Top - t.Margin.Bottom;
+        t.InvalidateMeasure();
+        return drawn.Count == 0 || needs > box.Height + 1 || box.Bottom - drawn[^1].Top > t.BaselineOffset * 1.5;
     }
 
     // What UI Automation finds: everything that shows or does something, from the top down, and no stop for a group.

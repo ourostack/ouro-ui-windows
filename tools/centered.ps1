@@ -26,8 +26,8 @@ function Measure-Layouts([string]$Size) {
     $said = Get-Content -Raw -Encoding utf8 $file | ConvertFrom-Json
     foreach ($r in $said) { $result["${Size}: $($r.what)"] = [bool]$r.ok; Write-Host "$(if ($r.ok) { 'ok' } else { 'WRONG' }) ${Size}: $($r.what): $($r.saw)" }
   } else { Get-Content "$env:LOCALAPPDATA\OuroShop\crash.txt" -ErrorAction SilentlyContinue }
-  # The check says this last, with how many layouts core has for the text size.
-  $result["${Size}: ran to its end"] = @($said | ForEach-Object { $_.what }) -contains "Every layout for this text size was measured"
+  # The check says this last, and names the text size the app itself saw.
+  $result["${Size}: ran to its end"] = @($said | ForEach-Object { $_.what }) -contains "Every layout for the $Size text size was measured"
 }
 function Save-Picture([string]$Name, [string]$Extra) {
   Stop-App
