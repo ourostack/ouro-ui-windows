@@ -324,7 +324,8 @@ public sealed partial class OuroPage : UserControl
 
     private void Overflow()
     {
-        if (!IsLoaded) return;
+        // A page that is going has no Tab stops, and this runs again when it comes back.
+        if (!IsLoaded || gone) return;
         var over = scroll.ScrollableHeight > 1;
         var focused = scroll.FocusState != FocusState.Unfocused;
         var stop = over && (focused || OuroFocus.First(children) is null);

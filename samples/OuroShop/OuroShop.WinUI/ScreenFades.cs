@@ -280,16 +280,11 @@ internal static class ScreenFades
         var old = Buttons(screen).First();
         old.Focus(FocusState.Programmatic);
         screen.Show(Catalog, Page("ask", "One last question", true, Button("go", "Yes"), Button("no", "No")));
-        await Until(() => Focused(place) == "screen.ask.title");
+        await Until(() => Focused(place) == "screen.ask.title" && Buttons(screen).Count() == 4);
         Press(old);
         var oldPressed = got.Count;
-        var stops = new List<string>();
-        foreach (var way in new[] { FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous })
-        {
-            FocusManager.TryMoveFocus(way, new FindNextElementOptions { SearchRoot = place });
-            var at = FocusManager.GetFocusedElement(place.XamlRoot) as DependencyObject;
-            stops.Add($"{Focused(place)}{(at is not null && IsIn(at, Drawn(screen)[0]) && Drawn(screen).Length == 2 ? " on the old page" : "")}");
-        }
+        // Past the page's last stop and back past its first, where Tab comes round again.
+        var stops = await TabThrough(screen, place);
         old.Focus(FocusState.Programmatic);
         var stolen = ReferenceEquals(FocusManager.GetFocusedElement(place.XamlRoot), old);
         var during = Drawn(screen).Length == 2;
@@ -300,7 +295,37 @@ internal static class ScreenFades
         if (!got.SequenceEqual(new[] { "ask go" })) failed.Add($"The new page during a fade: the app got {string.Join(", ", got)}.");
         if (stolen || stops.Any(s => s.EndsWith("old page", StringComparison.Ordinal))) failed.Add($"The old page took focus: {string.Join(", ", stops)}{(stolen ? ", and when asked to" : "")}.");
         if (stops.Skip(1).Any(s => s == "screen.ask.title")) failed.Add($"Tab stopped on the title: {string.Join(", ", stops)}.");
-        return new { why = "The page before acts as if it has gone", got, stops, stolen, during };
+        // A page with only words leaves Tab nowhere to go but round.
+        screen = await Fresh(place);
+        screen.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start"), Button("other", "Other")));
+        await Until(() => Buttons(screen).Count() == 2);
+        Buttons(screen).First().Focus(FocusState.Programmatic);
+        screen.Show(Catalog, Page("ask", "All done", true, Words("words", "Nothing to press here.")));
+        await Until(() => Focused(place) == "screen.ask.title");
+        var onlyWords = await TabThrough(screen, place);
+        if (Drawn(screen).Length != 2) failed.Add("A page with only words: the fade was over before every check.");
+        if (onlyWords.Any(s => s.EndsWith("old page", StringComparison.Ordinal))) failed.Add($"The old page took focus from a page with only words: {string.Join(", ", onlyWords)}.");
+        // Back before it has gone, the first page has its stops again.
+        screen.Show(Catalog, Page("join", "Welcome aboard", true, Button("go", "Start"), Button("other", "Other")));
+        await Until(() => Drawn(screen).Length == 1);
+        var back = Buttons(screen).Select(b => $"{Id(b)} {b.Focus(FocusState.Programmatic)}").ToArray();
+        if (!back.SequenceEqual(new[] { "go True", "other True" })) failed.Add($"A page that came back can't be used by key: {string.Join(", ", back)}.");
+        return new { why = "The page before acts as if it has gone", got, stops, stolen, during, onlyWords, back };
+    }
+
+    // Where Tab lands three times on, then Shift+Tab three times back.
+    private static async Task<List<string>> TabThrough(OuroScreen screen, Grid place)
+    {
+        var stops = new List<string>();
+        foreach (var way in new[] { FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Next, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous, FocusNavigationDirection.Previous })
+        {
+            FocusManager.TryMoveFocus(way, new FindNextElementOptions { SearchRoot = place });
+            var at = FocusManager.GetFocusedElement(place.XamlRoot) as DependencyObject;
+            stops.Add($"{Focused(place)}{(at is not null && IsIn(at, Drawn(screen)[0]) && Drawn(screen).Length == 2 ? " on the old page" : "")}");
+            // The title stops being a stop in an event that comes after the focus has left it.
+            await Task.Delay(1);
+        }
+        return stops;
     }
 
     private static void Press(ButtonBase b) => ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement(b).GetPattern(PatternInterface.Invoke)).Invoke();

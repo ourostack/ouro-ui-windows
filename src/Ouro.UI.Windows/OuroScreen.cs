@@ -108,6 +108,8 @@ public sealed partial class OuroScreen : UserControl
         // Where the fade takes it from, and to.
         public double From { get; set; } = 1;
         public double To { get; set; } = 1;
+        // The Tab stops taken from it while another page has its place.
+        public List<UIElement> Stops { get; } = [];
     }
 
     // One control the screen drew, by the id of its node.
@@ -326,7 +328,7 @@ public sealed partial class OuroScreen : UserControl
         foreach (var gone in holder.Keys.Where(e => !kept.Contains(e)).ToArray()) holder.Remove(gone);
     }
 
-    // Keys can't reach a page that is going: a stop there becomes the first or last of the current page.
+    // A page that is going has no Tab stops (Usable). One it makes later gives way to the first or last of the current page.
     private void OnlyWhileCurrent(Layer layer) => layer.Frame.GettingFocus += (_, e) =>
     {
         if (ReferenceEquals(layer, current) || current is null) return;
@@ -341,7 +343,26 @@ public sealed partial class OuroScreen : UserControl
         layer.Frame.IsHitTestVisible = usable;
         // A press that began on it ends here, so that it can't count if the page comes back before the finger lifts.
         if (!usable) LetGo(layer.Frame);
+        // Tab past the last stop of a window comes in again at its first, and no GettingFocus handler can turn that away. So the page
+        // has no stops until it comes back. What has the focus keeps it until the new page's title takes it.
+        if (!usable) TakeStops(layer.Frame, layer.Stops);
+        else
+        {
+            foreach (var stop in layer.Stops) stop.IsTabStop = true;
+            layer.Stops.Clear();
+        }
         foreach (var d in layer.Drawn.Values) if (d.Element is OuroPage page) page.Gone = !usable;
+    }
+
+    private static void TakeStops(DependencyObject from, List<UIElement> stops)
+    {
+        if (from is UIElement { IsTabStop: true } stop)
+        {
+            stop.IsTabStop = false;
+            // A title is one only while it has the focus.
+            if (stop is not OuroPageTitle) stops.Add(stop);
+        }
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++) TakeStops(VisualTreeHelper.GetChild(from, i), stops);
     }
 
     private static void LetGo(DependencyObject from)
