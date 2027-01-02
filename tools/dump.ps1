@@ -5,8 +5,8 @@
 param([Parameter(Mandatory)][string]$Command, [string]$Arguments, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot, [string]$ReadyId = "action.add_shopping_list_item", [int]$SettleMs = 2000)
 . "$PSScriptRoot\uia.ps1"
 Add-Type -AssemblyName System.Drawing
-Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep -Milliseconds 800
+$old = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue)
+if ($old) { $old | Stop-Process -Force; $old | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue }
 [void][OuroDpi]::SetCursorPos(0, 0)
 if ($Arguments) { Start-Process -FilePath $Command -ArgumentList $Arguments | Out-Null } else { Start-Process -FilePath $Command | Out-Null }
 [void](Wait-OuroElement $ProcessName $ReadyId)

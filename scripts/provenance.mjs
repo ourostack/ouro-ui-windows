@@ -1,8 +1,8 @@
 // What comes from ouro-ui-core is vendored from a release, by SHA-256, and never edited (AGENTS.md).
 // core-provenance.json names the core tag and, for each file here, the path it came from and its hash. Most come from
 // the release's dist/; the composed tree's conformance cases live only in core's source tree, so they come from the
-// tag itself (`"source": "tag"`). A case file with a coreTag of its own is at that release instead, the newest one the C#
-// here passes.
+// tag itself (`"source": "tag"`). A case file, or the Item's spec, with a coreTag of its own is at that release instead, the
+// newest one the C# here passes.
 //
 //   node scripts/provenance.mjs check            every vendored file matches its recorded hash, every recorded hash
 //                                                matches the release's dist-manifest.json or the file at the tag, and
@@ -43,11 +43,13 @@ const MAP = {
   "vendor/core/ouro-turn.mts": "dist/hx/ouro-turn.mts",
   "vendor/core/turn.cases.json": "dist/hx/turn.cases.json",
   "vendor/core/ideas.cases.json": "dist/hx/ideas.cases.json",
+  "vendor/core/action-reports.cases.json": "dist/hx/action-reports.cases.json",
   "vendor/core/components/component.schema.json": "dist/hx/components/component.schema.json",
   "vendor/core/components/button.spec.json": "dist/hx/components/button.spec.json",
   "vendor/core/components/badge.spec.json": "dist/hx/components/badge.spec.json",
   "vendor/core/components/card.spec.json": "dist/hx/components/card.spec.json",
   "vendor/core/components/page-header.spec.json": "dist/hx/components/page-header.spec.json",
+  "vendor/core/components/page.spec.json": "dist/hx/components/page.spec.json",
   "vendor/core/components/item.spec.json": "dist/hx/components/item.spec.json",
   "vendor/core/components/checkbox.spec.json": "dist/hx/components/checkbox.spec.json",
   "vendor/core/components/text-field.spec.json": "dist/hx/components/text-field.spec.json",
@@ -76,6 +78,8 @@ const MAP = {
   "vendor/core/ouro-mcp-app.mts": "dist/composed/ouro-mcp-app.mts",
   "vendor/core/ouro-screen.mts": "dist/composed/ouro-screen.mts",
   "vendor/core/screens.cases.json": "dist/hx/screens.cases.json",
+  "vendor/core/screens-page.cases.json": "dist/hx/screens.cases.json",
+  "vendor/core/screens-fades.cases.json": "dist/hx/screens.cases.json",
   "vendor/core/ouro-a2ui.mts": "dist/a2ui/ouro-a2ui.mts",
   "vendor/core/ouro-a2ui-catalog.mts": "dist/a2ui/ouro-a2ui-catalog.mts",
   "vendor/core/a2ui/catalog.json": "dist/hx/a2ui/catalog.json",

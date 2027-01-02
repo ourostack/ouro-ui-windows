@@ -89,4 +89,23 @@ public class PaintTests
         Assert.Equal(21.0, OuroPaint.Contrast(0xFF000000, 0xFFFFFFFF), 2);
         Assert.Equal("#FF0066CC", OuroPaint.Hex(p.Fill));
     }
+
+    [Theory]
+    [InlineData("#6b3f1d", "#FF6B3F1D", "#FFFFFFFF")]
+    [InlineData("#F5E6C8", "#FFF5E6C8", "#FF000000")]
+    [InlineData("#767676", "#FF767676", "#FF000000")]
+    public void Words_on_an_apps_own_colour_are_black_or_white_whichever_reads_better(string given, string fill, string words)
+    {
+        var paint = OuroPaint.Fill(given)!.Value;
+
+        Assert.Equal((fill, words), (OuroPaint.Hex(paint.Fill), OuroPaint.Hex(paint.Words)));
+        Assert.True(OuroPaint.Contrast(paint.Words, paint.Fill) >= OuroPaint.MinContrast);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("brown")]
+    [InlineData("#6b3f1")]
+    [InlineData("#6b3f1g")]
+    public void What_is_not_a_colour_gives_no_fill(string given) => Assert.Null(OuroPaint.Fill(given));
 }

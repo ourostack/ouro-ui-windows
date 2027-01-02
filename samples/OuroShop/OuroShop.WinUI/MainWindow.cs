@@ -122,6 +122,16 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { ScrollingSheet(out var told, out var content), told, content } };
             return;
         }
+        if (page is "screen" or "screen-plain")
+        {
+            Content = new Grid { Background = behind, Children = { Screen(plain: page == "screen-plain") } };
+            return;
+        }
+        if (page == "screen-fades")
+        {
+            Content = new Grid { Background = behind, Children = { ScreenFades.Sample() } };
+            return;
+        }
         var root = page switch
         {
             "gallery" => Column(16, gallery, status),
@@ -144,7 +154,6 @@ public sealed class MainWindow : Window
             "a2ui" => Column(16, A2UI(), status, data),
             "ring" => Column(16, Ring(), status),
             "ring-tab" => RingTab(status),
-            "screen" => Column(16, Screen(), status),
             _ => Column(16, heading, list, status),
         };
         root.Padding = new Thickness(32);
@@ -708,82 +717,78 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// The screen page: one of Ouro Shop's own screens, sent as a composed tree of Screen parts (a preview) and drawn by
-    /// OuroScreen, which tools/screen.ps1 presses by touch, by key and through UI Automation. The app takes a second to
-    /// answer each event, as a send over the network can, so typing can continue while its tree response is on the way.
-    /// Under it, an agent's card that holds a Screen.Button, which OuroComposedSurface refuses though this app draws it.
+    /// The screen page: a refreshable Screen.Page, with controls drawn by OuroScreen and no scrolling around that of its own.
+    /// tools/screen.ps1 presses it by touch, key and UI Automation. Delayed answers let that script check that an in-flight
+    /// refresh cannot start twice and that a row keeps its place when new content arrives.
     /// </summary>
-    private StackPanel Screen()
+    /// <param name="plain">A page that fits its window, in the theme's colours: it has no fill of its own and three rows.</param>
+    private OuroScreen Screen(bool plain)
     {
         static JsonObject Node(string id, string component, JsonObject props, params JsonNode[] children) =>
             new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
         var count = 3;
         var sent = false;
-        var address = "maya@";
-        var addressEdit = "4";
-        JsonObject Tree() => Node("photos", "Card", new JsonObject(),
-            Node("title", "Heading", new JsonObject { ["text"] = "Holiday photos" }),
-            Node("count", "Text", new JsonObject { ["text"] = count > 0 ? $"{count} photos selected" : "No photos selected", ["tone"] = "muted" }),
-            Node("to", "Screen.TextField", new JsonObject
+        var refreshing = false;
+        var refreshes = 0;
+        var said = "Nothing pressed yet.";
+        var catalog = OuroScreenRules.Catalog();
+        var shop = OuroComposedCatalog.Load(Embedded("catalog.json"));
+        var holding = shop with { Components = new Dictionary<string, OuroComponentSpec>(shop.Components) { ["Screen.Button"] = OuroScreenRules.Components["Screen.Button"].Spec } };
+        var agent = new OuroComposedSurface();
+        var refused = agent.Show(holding, Node("card", "Card", new JsonObject(), Node("delete", "Screen.Button", new JsonObject { ["label"] = "Delete 3 photos" })));
+        JsonObject Page(JsonNode[] children)
+        {
+            var props = new JsonObject
             {
-                ["label"] = "Phone number or email",
-                ["text"] = address,
-                ["edit"] = addressEdit,
-                ["type"] = "email",
-                ["placeholder"] = "you@example.com",
-                ["clearable"] = true,
-            }),
+                ["title"] = "Holiday photos", ["refreshable"] = true, ["refreshing"] = refreshing,
+                ["refreshLabel"] = "Find new photos", ["refreshingLabel"] = "Finding new photos",
+            };
+            if (!plain) props["fill"] = "#6b3f1d";
+            return Node("photos", "Screen.Page", props, children);
+        }
+        // New photos go in above the others, inside the same list, so a person halfway down has content added above them that isn't the page's own child.
+        JsonNode Rows(int rows) => Node("rows", "Stack", new JsonObject(), [
+            ..Enumerable.Range(1, refreshes).Reverse().Select(i => Node($"new-{i}", "Text", new JsonObject { ["text"] = "New photo added just now" })),
+            ..Enumerable.Range(1, rows).Select(i => Node($"row-{i}", "Text", new JsonObject { ["text"] = $"Photo {i}: a bright day by the sea" })),
+        ]);
+        JsonObject Tree() => plain ? Page([Node("status", "Text", new JsonObject { ["text"] = said }), Rows(3)]) : Page([
+            Node("count", "Text", new JsonObject { ["text"] = count > 0 ? $"{count} photos selected" : "No photos selected", ["tone"] = "muted" }),
             Node("actions", "Stack", new JsonObject { ["direction"] = "horizontal", ["gap"] = "small" },
                 Node("send", "Screen.Button", new JsonObject { ["label"] = sent ? "Sent" : $"Send {count} photos", ["disabled"] = sent || count == 0 }),
                 Node("all", "Screen.Button", new JsonObject { ["label"] = "Select all", ["tone"] = "secondary", ["variant"] = "outline" }),
-                Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })));
-        var catalog = OuroScreenRules.Catalog();
-        var said = new TextBlock { Text = "Nothing pressed yet.", TextWrapping = TextWrapping.Wrap };
-        var activity = new List<string>();
-        void Say(string line)
-        {
-            activity.Add(line);
-            said.Text = string.Join(" ", activity);
-        }
-        AutomationProperties.SetAutomationId(said, "gallery.screen.said");
+                Node("delete", "Screen.Button", new JsonObject { ["label"] = count > 0 ? $"Delete {count} photos" : "Delete photos", ["tone"] = "destructive", ["variant"] = "soft", ["exact"] = true, ["disabled"] = count == 0 })),
+            Node("status", "Text", new JsonObject { ["text"] = said }),
+            Node("agent-refused", "Text", new JsonObject { ["text"] = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}" }),
+            Node("refresh-count", "Text", new JsonObject { ["text"] = $"{refreshes} refreshes" }),
+            Rows(40),
+        ]);
         var screen = new OuroScreen();
         AutomationProperties.SetAutomationId(screen, "gallery.screen");
         screen.OnEvent = async e =>
         {
-            if (e.Id == "to" && e.Event == "change")
-            {
-                var text = e.Value!["text"]!.GetValue<string>();
-                var edit = e.Value!["edit"]!.GetValue<long>();
-                Say($"Changed to {text} at edit {edit}.");
-                await Task.Delay(1000);
-                address = text;
-                addressEdit = edit.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                screen.Show(catalog, Tree());
-                return;
-            }
-            if (e.Id == "to" && e.Event == "submit")
-            {
-                Say($"Submitted {address}.");
-                return;
-            }
             var how = e.Origin switch { OuroPressOrigin.Pointer => "pointer", OuroPressOrigin.Keyboard => "keyboard", OuroPressOrigin.AssistiveTechnology => "assistive technology", _ => "a program" };
-            Say($"{e.Id} pressed, by {how}.");
-            await Task.Delay(1000);
-            if (e.Id == "send") sent = true;
-            else if (e.Id == "all") count = 5;
-            else if (e.Id == "delete") count = 0;
+            said = $"{(said == "Nothing pressed yet." ? "" : said + " ")}{e.Id} pressed, by {how}.";
+            if (e.Id == "photos")
+            {
+                refreshes++;
+                refreshing = true;
+                screen.Show(catalog, Tree());
+                await Task.Delay(1000);
+                count++;
+                refreshing = false;
+            }
+            else
+            {
+                await Task.Delay(1000);
+                if (e.Id == "send") sent = true;
+                else if (e.Id == "all") count = 5;
+                else if (e.Id == "delete") count = 0;
+            }
             screen.Show(catalog, Tree());
         };
-        if (screen.Show(catalog, Tree()) is { Count: > 0 } problems) said.Text = $"The screen doesn't validate: {string.Join("; ", problems)}";
-
-        var shop = OuroComposedCatalog.Load(Embedded("catalog.json"));
-        var holding = shop with { Components = new Dictionary<string, OuroComponentSpec>(shop.Components) { ["Screen.Button"] = OuroScreenRules.Components["Screen.Button"].Spec } };
-        var agent = new OuroComposedSurface();
-        AutomationProperties.SetAutomationId(agent, "gallery.screen.agent-card");
-        var refused = agent.Show(holding, Node("card", "Card", new JsonObject(), Node("delete", "Screen.Button", new JsonObject { ["label"] = "Delete 3 photos" })));
-        var why = new TextBlock { Text = $"An agent's card with a Screen.Button: {string.Join("; ", refused.Select(p => p.Message))}", TextWrapping = TextWrapping.Wrap };
-        AutomationProperties.SetAutomationId(why, "gallery.screen.agent-refused");
-        return Column(16, screen, said, agent, why);
+        if (screen.Show(catalog, Tree()) is { Count: > 0 } problems) said = $"The screen doesn't validate: {string.Join("; ", problems)}";
+        if (refused.Count == 0) said = "The agent's card unexpectedly accepted Screen.Button.";
+        return screen;
     }
 
     // The rows aren't pressable: this sample has nothing to open, and a row that can be pressed is inset for its highlight.

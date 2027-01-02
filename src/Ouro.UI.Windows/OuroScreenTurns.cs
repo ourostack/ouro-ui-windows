@@ -9,9 +9,8 @@ namespace Ouro.UI.Windows;
 /// <summary>A screen's events, in turn: each is checked when its turn comes, and only one that counts reaches the app.</summary>
 internal sealed class OuroScreenTurns
 {
-    private readonly Queue<(JsonObject Event, JsonObject Drawn, JsonObject? Tree)> waiting = new();
+    private readonly Queue<(JsonObject Event, JsonObject Drawn, Func<bool>? Still, TaskCompletionSource? Completion)> waiting = new();
     private bool answering;
-    private TaskCompletionSource? idle;
 
     /// <summary>The catalog the newest tree passed with.</summary>
     public OuroScreenCatalog? Catalog { get; set; }
@@ -33,64 +32,65 @@ internal sealed class OuroScreenTurns
     /// <summary>An event counted or was refused.</summary>
     public event Action? Changed;
 
-    public event Action<OuroScreenEvent>? Processed;
-
-    public Task WhenIdle => idle?.Task ?? Task.CompletedTask;
-
     /// <summary>
     /// A person did something to the tree on the screen now. The task ends when every event waiting has had its turn; an
-    /// event that arrives while another is being answered waits, and the task for it ends at once.
+    /// event that arrives while another is being answered waits, and the task for it ends at once. <paramref name="still"/> is
+    /// asked when its turn comes: false when the page it was done to has given way to another, whatever that one holds.
     /// </summary>
-    public Task Act(OuroScreenEvent e, JsonObject? treeOverride = null)
+    public Task Act(OuroScreenEvent e, Func<bool>? still = null)
     {
-        var drawn = treeOverride ?? Tree;
-        if (drawn is null) return Task.CompletedTask;
-        waiting.Enqueue((e.ToJson(), drawn, treeOverride));
+        if (Tree is null) return Task.CompletedTask;
+        waiting.Enqueue((e.ToJson(), Tree, still, null));
         return Turns();
+    }
+
+    /// <summary>Acts like <see cref="Act"/> but completes when this event has had its turn, even if it waited.</summary>
+    public Task ActAndWait(OuroScreenEvent e, Func<bool>? still = null)
+    {
+        if (Tree is null) return Task.CompletedTask;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        waiting.Enqueue((e.ToJson(), Tree, still, completion));
+        _ = Turns();
+        return completion.Task;
     }
 
     private async Task Turns()
     {
         if (answering) return;
         answering = true;
-        var finished = idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
             while (waiting.TryDequeue(out var next))
             {
-                var current = next.Tree ?? Tree;
-                IReadOnlyList<OuroTreeProblem> problems = Catalog is null || current is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") } : OuroScreenRules.EventProblems(Catalog, current, next.Event, next.Drawn);
-                if (problems.Count > 0)
-                {
-                    // A refused event does nothing.
-                    Refused++;
-                    Refusal = problems[0];
-                    Changed?.Invoke();
-                    continue;
-                }
-                Counted++;
-                Changed?.Invoke();
-                var read = Read(next.Event);
                 try
                 {
-                    if (Answer is { } answer) await answer(read);
+                    IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") }
+                        : next.Still?.Invoke() == false ? new[] { new OuroTreeProblem("/id", $"{OuroJson.Write(next.Event["id"]!)} is no longer on the screen.") }
+                        : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
+                    if (problems.Count > 0)
+                    {
+                        // A refused event does nothing.
+                        Refused++;
+                        Refusal = problems[0];
+                        Changed?.Invoke();
+                        next.Completion?.TrySetResult();
+                        continue;
+                    }
+                    Counted++;
+                    Changed?.Invoke();
+                    if (Answer is { } answer) await answer(Read(next.Event));
+                    next.Completion?.TrySetResult();
                 }
-                finally
+                catch (Exception error)
                 {
-                    Processed?.Invoke(read);
+                    next.Completion?.TrySetException(error);
+                    throw;
                 }
             }
-        }
-        catch (Exception error)
-        {
-            finished.TrySetException(error);
-            throw;
         }
         finally
         {
             answering = false;
-            finished.TrySetResult();
-            idle = null;
         }
     }
 

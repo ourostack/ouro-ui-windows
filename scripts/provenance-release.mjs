@@ -2,8 +2,10 @@
 // code written here by hand must pass (OuroTurn.cs passes turn.cases.json) can carry a coreTag of its own, so it stays at
 // the release the code passes while the rest moves on.
 
-/** The case files that code written here must pass, so they can wait. core-cases.test.mts runs the others on core's own code, which moves with them. */
-export const WAITS = ["accessible-names", "screens", "turn", "ideas"].map((name) => `vendor/core/${name}.cases.json`);
+/** The case files that code written here must pass, so they can wait. core-cases.test.mts runs the others on core's own code, which moves with them.
+ * The Item's spec waits too: its cases are in the spec itself, and nothing here is generated from it. Take it out once OuroItem passes the newest ones
+ * (https://github.com/ourostack/ouro-ui/issues/7781 is about every other spec). */
+export const WAITS = [...["accessible-names", "screens", "screens-fades", "turn", "ideas", "action-reports"].map((name) => `vendor/core/${name}.cases.json`), "vendor/core/components/item.spec.json"];
 
 /** The release a recorded file comes from. */
 export const tagOf = (recorded, here) => recorded.files[here]?.coreTag ?? recorded.coreTag;
@@ -41,7 +43,7 @@ export async function keptProblems(recorded, map, hashOf, manifest) {
   return problems.length ? problems : releaseProblems({ ...recorded, files }, manifest, map);
 }
 
-/** Own tags that can't be used: core's code and specs move together, so only the files in WAITS can wait, at a release. */
+/** Own tags that can't be used: core's code and its other specs move together, so only the files in WAITS can wait, at a release. */
 export function ownTagProblems(recorded, map) {
   return Object.entries(recorded.files).filter(([, { coreTag }]) => coreTag !== undefined).flatMap(([here, { coreTag }]) =>
     !WAITS.includes(here) || !map[here] ? [`${here}: has a coreTag of its own, and only ${WAITS.join(", ")} can. Fix: remove it, then ${fixCommand(recorded)}`]

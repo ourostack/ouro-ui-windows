@@ -52,7 +52,7 @@ What's still missing:
 
 ## An app's own screen (a preview)
 
-`OuroScreen` draws one of your app's own screens from Ouro's composed tree, as `OuroComposedSurface` draws an agent's card. It is a preview, as core's [screen components](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-12-29-screen-components.md) are: it may change without notice until an app has shipped with it on iPhone, Android and the web. Today it draws HX's components that only show things, `Screen.Button` (Ouro HX's button, with every prop of core's `button.spec.json` but `action`, plus `exact`) and your own `App.` parts, each made by the control you give it in `Parts`. Sheets, lists, text fields and a host that runs an app's code come later.
+`OuroScreen` draws one of your app's own screens from Ouro's composed tree, as `OuroComposedSurface` draws an agent's card. It is a preview, as core's [screen components](https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-12-29-screen-components.md) are: it may change without notice until an app has shipped with it on iPhone, Android and the web. Today it draws HX's components that only show things, `Screen.Button` (Ouro HX's button, with every prop of core's `button.spec.json` but `action`, plus `exact`), `Screen.Page` and your own `App.` parts, each made by the control you give it in `Parts`.
 
 ```csharp
 var catalog = OuroScreenRules.Catalog(myParts);       // your App. parts, checked; null for none
@@ -68,8 +68,10 @@ var problems = screen.Show(catalog, tree);           // empty, or why the last g
 - **A tree with problems isn't drawn.** The last good one stays and `Show` returns why. So does a tree with an `App.` part that has no control in `Parts`.
 - **Each event is checked before the app gets it.** A press by pointer, touch, keyboard or screen reader (UI Automation's Invoke) is one `press` event, with how it arrived in `Origin`. Events wait their turn: each is checked when the app has answered the one before, against the newest tree and the one on the screen when the person acted, both just as the app sent them (`OuroScreenRules.EventProblems`). One that doesn't count does nothing: a second tap on a button the app has since disabled, or a tap on an `exact` "Delete 3 photos" that now says 5.
 - **Parts are kept by id.** When a new tree arrives, a node whose id is still there keeps its control, its focus and its place, even when it moves.
+- **`Screen.Page` is the root.** It holds the title and a single scrolling area, with the theme's margins and gaps by default. When refreshable, its button, pull gesture, Ctrl+R and F5 send one `refresh` event. While the host answers it announces `refreshingLabel`, keeps the content usable and refuses another refresh; new content preserves the visible row's place.
+- **A page can fade in over the one before.** Set `"fadesIn": true` on the new root, such as the first page after a sign-up. It fades in over the old one in 300 ms, and from the first moment only it can be pressed, scrolled, reached by key or found by a screen reader, whose focus goes to its title once. A press that began on the old page does nothing. A page that comes back before it has gone is as it was; after that it starts afresh. With Windows' animations off the new page is simply there.
 - **An agent's card can't hold one.** Every check that takes an agent's catalog refuses a name with a dot in it, so `OuroComposedSurface` never draws `Screen.Button`, even in an app that draws it on its own screens. A screen's catalog is an `OuroScreenCatalog`, which nothing that takes an agent's catalog takes.
-- `OuroScreenRules` (in `Ouro.Actions`) is core's `screen.mts` in C#, and passes every case in core's `screens.cases.json`. Ouro Shop's `--page screen` is the gallery's screen; CI presses it by touch, by key and through UI Automation (`tools/screen.ps1`).
+- `OuroScreenRules` (in `Ouro.Actions`) is core's `screen.mts` in C#, and passes every case in core's `screens.cases.json`; `Screen.Page` also has its own cases in `screens-page.cases.json`, and the fades in `screens-fades.cases.json`. Ouro Shop's `--page screen` is the gallery's screen; CI presses it by touch, by key and through UI Automation (`tools/screen.ps1`), and replays the fades on real controls (`tools/fades.ps1`). Of core's 17, 7 wait for parts this kit doesn't draw yet; `ScreenFades.cs` names them.
 
 ## Got an idea?
 
@@ -114,7 +116,7 @@ Hosted Windows CI runs the native keyboard and agent scenarios in `tools/ideas.p
 
 | Package | What it is |
 | --- | --- |
-| `Ouro.Actions` (`src/Ouro.Actions`, plain .NET) | The runtime every door goes through: input checked against the schema, idempotency keys, an audit of every call, a yes from the person before a consequential action an agent prepared, and core's typed refusal for a person-only action at every agent door. Also the App Action URI reader, the MCP server, Ouro's composed tree (`OuroComposed`: core's `composed.mts` in C#, which validates an agent's tree against the app's catalog) and the A2UI adapter (`OuroA2UI`: core's `a2ui.mts` in C#), and the screen parts' rules (`OuroScreenRules`: core's `screen.mts` in C#, a preview). |
+| `Ouro.Actions` (`src/Ouro.Actions`, plain .NET) | The runtime every door goes through: input checked against the schema, idempotency keys, an audit of every call, a yes from the person before a consequential action an agent prepared, and core's typed refusal for a person-only action at every agent door. Also the App Action URI reader, the MCP server, Ouro's composed tree (`OuroComposed`: core's `composed.mts` in C#, which validates an agent's tree against the app's catalog) and the A2UI adapter (`OuroA2UI`: core's `a2ui.mts` in C#), the screen parts' rules (`OuroScreenRules`: core's `screen.mts` in C#, a preview), and [reports of what somebody did and whether it worked](#know-whether-it-worked) (`OuroReports`). |
 | `Ouro.UI.Windows` (`src/Ouro.UI.Windows`, WinUI 3) | `OuroComposedSurface`, which draws an agent's card, as a composed tree or as A2UI messages; `OuroScreen`, a preview, which draws an app's own screen from the same tree; and `OuroButton`, `OuroBadge`, `OuroCard`, `OuroItem`, `OuroCheckbox`, `OuroSwitch`, `OuroSelect`, `OuroField`, `OuroTextField`, `OuroSeparator`, `OuroDescriptionList`, `OuroTabs`, `OuroTabBar`, `OuroSidebar`, `OuroItemGroup`, `OuroSwipeActions`, `OuroReorderable`, `OuroConversationList`, `OuroDialog`, `OuroSheet`, `OuroConfirmDialog`, `OuroMessage`, `OuroReactionBar` and `OuroMessageList`, `OuroComposer`, `OuroTable`, `OuroPageHeader`, `OuroUpdateSurface`, from core's specs (`vendor/core/components`) and tokens, and `OuroRing`, a preview, from core's Turn rule. Each follows light and dark mode, a Windows contrast theme, the text size and the animation setting. An `OuroButton` with an `Action` runs it through `Ouro.Actions`. |
 | Ouro Shop (`samples/OuroShop`) | A shopping list whose buttons people press and agents call, with a gallery of every tone and variant, and of the fields, lists and update states (`--page updates`), and a card its agent composed (`--page composed`), and the same card arriving as A2UI messages (`--page a2ui`). The MSIX registers its App Actions and its MCP server. |
 
@@ -320,6 +322,46 @@ dotnet run
 
 `Confirm` asks the person before a consequential action an agent prepared. To keep a record of every call, give the runtime `new OuroJsonlAudit(path)` as its third argument.
 
+### Know whether it worked
+
+An app can say what somebody did, whether it worked and how long it took, in the same small report as [web](https://ui.ouroboros.bot/docs/action-reports/) and Apple. Plug in one function where the app starts, then wrap the few actions you want to know about:
+
+```csharp
+OuroReports.OnActionReport(report => counts.Add(report));
+
+await OuroReports.ReportAction("recipe-save", () => SaveAsync(recipe));
+```
+
+Each report, as JSON, looks like this. `outcome` is `worked`, `failed` or `cancelled`:
+
+```json
+{ "action": "recipe-save", "outcome": "worked", "ms": 412 }
+```
+
+- **Nothing leaves until you plug something in.** The kit names and calls no analytics service. `OnActionReport` returns a function that unplugs yours.
+- **What somebody typed stays out.** An action's name has to be a constant, so a variable there stops the build (`CA1857`). A name is lower-case words joined by `-` or `_`, starting with a letter, up to 40 characters, with no three digits together. Anything else is reported as `other`.
+- **Your action stays as it was.** You get its own answer or its own error, and a plugged-in function that fails loses only its report. It runs on the thread the action ended on, so switch to the window's before you touch a control.
+
+It worked when your function finishes. It failed when that throws, or answers `false`, a refused `HttpResponseMessage` or an `OuroOutcome` that failed, was refused or didn't fit. When your answer says no another way, pass `worked`:
+
+```csharp
+await OuroReports.ReportAction("recipe-save", () => SaveAsync(recipe), worked: answer => answer.Saved);
+```
+
+A cancelled task is `cancelled`, and so is an `OuroOutcome` that was cancelled or that the person declined. A `TimeoutException`, or an `HttpClient` that ran out of time, is `failed`. A `CancellationTokenSource` with a time limit looks like somebody's stop, so if your function uses one, also pass the token that only the person cancels: `cancellation: stop.Token`.
+
+An `OuroButton` with an `Action` runs it for you, so wrap the work in your handler's `case`. An agent's calls run there too and are counted with people's.
+
+When the result arrives somewhere else in your code, start the report first in the press's handler and finish it where you learn the result. Only the first finish counts:
+
+```csharp
+var finish = OuroReports.StartActionReport("recipe-save");
+// where the answer arrives
+finish(answer.Saved ? OuroActionOutcome.Worked : OuroActionOutcome.Failed);
+```
+
+When your app is trying two versions, pass the one the person saw, as `saw: new("save-words", "short")`, and the report names both.
+
 ### Try the sample
 
 Ouro Shop is the kit's sample app. To install it, download the `.msix` and the `.cer` from the [newest release](https://github.com/ourostack/ouro-ui-windows/releases/latest). It needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64). The package is signed with a certificate made for that release alone, so Windows installs it only after you trust that certificate. In PowerShell as an administrator, in a folder that holds only those two files:
@@ -382,7 +424,7 @@ CI runs on the free `windows-latest` runner (`.github/workflows/ci.yml`):
 
 - `actions` (Ubuntu): what [Declare your actions](#declare-your-actions) says, with its own files and the package alone (`tools/newcomer`); the runtime and both doors; the A2UI adapter against core's 21 A2UI conformance cases, each giving exactly its expected trees or problems; the composed tree against core's conformance cases, which every valid tree must pass and every forged one (a relabelled button, a loosened consent, a dropped confirm sheet, input on a person-only action, an unknown component) must fail, and core's tree update cases, each giving its tree and data or its problems; and the colour rules over every theme core ships: every tone and variant reads at 4.5:1 or better in all 6 themes, light and dark.
 - `nvda`: starts NVDA through Guidepup on windows-latest, opens Ouro Shop's tables page and prints one `NVDA case` line each for what NVDA says on a sortable column header ("Serves, header item"), the sorted column ("Serves, sorted descending, header item") and linked rows, including their positions ("Braised short ribs, button, 1 of 2" and "Herb salad, button, 2 of 2"). It then opens a dialog and listens for its title, its description and the control focus lands on, in that order, at a select for its chosen option, and at a list for each row's title, once, as Tab reaches it. A case that doesn't hear its phrase fails the job. The linked-row check does not prove individual cells' row and column coordinates.
-- `windows`: builds, packages and installs the MSIX, builds and presses the window in [Use it](#use-it) from the packages alone (`tools/newcomer`), checks that UI Automation is loaded as soon as an app uses the kit (`tools/startup`), then reads the window through UI Automation in light, dark, a contrast theme, with animations off and with text at 225%. It opens every case in the specs of the components the kit ships (`--page cases`), presses each key the specs name and walks the page with Tab and Shift+Tab, and reads its tree in every theme and mode (`tools/walk`). It replays core's behaviour cases for Button, Switch, Select and Dialog with real keys, clicks and UI Automation, and prints a `behaviour <component>/<case>: pass` line for each (`tools/replay.mts`). It runs core's list journey (`--page journey`), reads the screen after each step, and fails on any difference from web's reading that the journey doesn't list as a Windows convention ([a native screen reads as its web version](https://github.com/ourostack/ouro-ui-core/blob/main/standard/hx/same-screen.md)), and on any change from the reading accepted before (`tools/journey.mts`). It checks every claim core makes for each component (`tools/claims.mts`), draws Ouro Shop's composed card and presses it as a person would (`tools/composed.ps1` and `tools/composed.mts`: what UI Automation reads for every component, fields writing the data model, a run, a confirm and its Cancel, a handoff that sends nothing, and the agent's updates: one that keeps what the person typed, one refused with the short alert, and the good one again), then draws the same card from A2UI messages and checks that UI Automation reads it exactly as the composed card and that its presses send A2UI's action message (`tools/a2ui.ps1`), samples pixels against what each control reports it drew, runs the X-ray (`tools/xray.mts`) that agents and people see the same actions, answers the MCP server's confirmation dialog, and measures launch time, memory and press latency. The run's `windows-evidence` artifact holds the screenshots and tables.
+- `windows`: six `windows-part` jobs share the work below over as many machines, each building the kit for itself, and `windows` puts their evidence together and judges it, so a pull request has its answer in minutes. Together they do this: it builds, packages and installs the MSIX, builds and presses the window in [Use it](#use-it) from the packages alone (`tools/newcomer`), checks that UI Automation is loaded as soon as an app uses the kit (`tools/startup`), then reads the window through UI Automation in light, dark, a contrast theme, with animations off and with text at 225%. It opens every case in the specs of the components the kit ships (`--page cases`), presses each key the specs name and walks the page with Tab and Shift+Tab, and reads its tree in every theme and mode (`tools/walk`). It replays core's behaviour cases for Button, Switch, Select and Dialog with real keys, clicks and UI Automation, and prints a `behaviour <component>/<case>: pass` line for each (`tools/replay.mts`). It runs core's list journey (`--page journey`), reads the screen after each step, and fails on any difference from web's reading that the journey doesn't list as a Windows convention ([a native screen reads as its web version](https://github.com/ourostack/ouro-ui-core/blob/main/standard/hx/same-screen.md)), and on any change from the reading accepted before (`tools/journey.mts`). It checks every claim core makes for each component (`tools/claims.mts`), draws Ouro Shop's composed card and presses it as a person would (`tools/composed.ps1` and `tools/composed.mts`: what UI Automation reads for every component, fields writing the data model, a run, a confirm and its Cancel, a handoff that sends nothing, and the agent's updates: one that keeps what the person typed, one refused with the short alert, and the good one again), then draws the same card from A2UI messages and checks that UI Automation reads it exactly as the composed card and that its presses send A2UI's action message (`tools/a2ui.ps1`), samples pixels against what each control reports it drew, runs the X-ray (`tools/xray.mts`) that agents and people see the same actions, answers the MCP server's confirmation dialog, and measures launch time, memory and press latency. The run's `windows-evidence` artifact holds the screenshots and tables.
 
 **What the free runner can't show.** It is Windows Server: no App Actions runtime, no On-device Agent Registry and no Mica. CI proves the package registers both doors and that they behave; it can't prove Windows lists them to agents. A Windows 11 client check (build 26220.7262 or later) would add the system App Actions catalog, `odr.exe mcp list`, an agent calling through the registry, and Mica in the screenshots.
 

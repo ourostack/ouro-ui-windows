@@ -50,10 +50,10 @@ public sealed partial class OuroTextField : Control
     private TextBlock? label, description, error, placeholder;
     private TextBox? input;
     private PasswordBox? secret;
+    private long inputTextCallback, secretPasswordCallback;
     private Button? clear, reveal;
     private FontIcon? revealGlyph;
     private bool revealed;
-    private bool composing;
 
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), typeof(string), "");
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(OuroTextField), new PropertyMetadata("", (d, _) => ((OuroTextField)d).TextSet()));
@@ -82,10 +82,13 @@ public sealed partial class OuroTextField : Control
     public string Label { get => (string)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
 
     /// <summary>The text in the field.</summary>
-    public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
+    public string Text
+    {
+        get => (IsPassword ? secret?.Password : input?.Text) ?? (string)GetValue(TextProperty);
+        set => SetValue(TextProperty, value);
+    }
 
-    // TextChanged can still be queued when a form is submitted.
-    internal string CurrentText => (IsPassword ? secret?.Password : input?.Text) ?? Text;
+    internal string CurrentText => Text;
 
     /// <summary>An example of what to type, shown while the field is empty.</summary>
     public string Placeholder { get => (string)GetValue(PlaceholderProperty); set => SetValue(PlaceholderProperty, value); }
@@ -123,17 +126,14 @@ public sealed partial class OuroTextField : Control
     /// <summary>Enter in a one-line field.</summary>
     public event EventHandler<string>? Submitted;
 
-    internal event EventHandler? InputLostFocus;
-
-    internal event EventHandler? CompositionStarted;
-
-    internal event EventHandler? CompositionEnded;
-
     private static DependencyProperty Register(string name, System.Type type, object fallback) =>
         DependencyProperty.Register(name, type, typeof(OuroTextField), new PropertyMetadata(fallback, (d, _) => ((OuroTextField)d).Refresh()));
 
     protected override void OnApplyTemplate()
     {
+        var text = Text;
+        input?.UnregisterPropertyChangedCallback(TextBox.TextProperty, inputTextCallback);
+        secret?.UnregisterPropertyChangedCallback(PasswordBox.PasswordProperty, secretPasswordCallback);
         base.OnApplyTemplate();
         label = GetTemplateChild("LabelText") as TextBlock;
         description = GetTemplateChild("DescriptionText") as TextBlock;
@@ -146,14 +146,15 @@ public sealed partial class OuroTextField : Control
         revealGlyph = GetTemplateChild("RevealGlyph") as FontIcon;
         if (input is not null)
         {
-            input.Text = Text;
-            input.TextChanged += (_, _) => Text = input.Text;
+            input.Text = text;
+            // Native property callbacks run before a queued TextChanged or an immediate submit.
+            inputTextCallback = input.RegisterPropertyChangedCallback(TextBox.TextProperty, (box, _) => Text = ((TextBox)box).Text);
             Watch(input);
         }
         if (secret is not null)
         {
-            secret.Password = Text;
-            secret.PasswordChanged += (_, _) => Text = secret.Password;
+            secret.Password = text;
+            secretPasswordCallback = secret.RegisterPropertyChangedCallback(PasswordBox.PasswordProperty, (box, _) => Text = ((PasswordBox)box).Password);
             Watch(secret);
         }
         if (clear is not null)
@@ -178,27 +179,10 @@ public sealed partial class OuroTextField : Control
     private void Watch(Control box)
     {
         box.GotFocus += (_, _) => Refresh();
-        box.LostFocus += (_, _) =>
-        {
-            Refresh();
-            InputLostFocus?.Invoke(this, EventArgs.Empty);
-        };
-        if (box is TextBox textBox)
-        {
-            textBox.TextCompositionStarted += (_, _) =>
-            {
-                composing = true;
-                CompositionStarted?.Invoke(this, EventArgs.Empty);
-            };
-            textBox.TextCompositionEnded += (_, _) =>
-            {
-                composing = false;
-                CompositionEnded?.Invoke(this, EventArgs.Empty);
-            };
-        }
+        box.LostFocus += (_, _) => Refresh();
         box.KeyDown += (_, e) =>
         {
-            if (e.Key == VirtualKey.Enter && !IsMultiline && !composing) Submitted?.Invoke(this, Text);
+            if (e.Key == VirtualKey.Enter && !IsMultiline) Submitted?.Invoke(this, Text);
         };
     }
 
@@ -211,8 +195,9 @@ public sealed partial class OuroTextField : Control
     {
         // The box and Text stay one: a person's keystroke sets Text to what the box holds already, and an app that
         // changes Text, even from its own TextChanged handler, puts its words in the box.
-        if (input is not null && input.Text != Text) input.Text = Text;
-        if (secret is not null && secret.Password != Text) secret.Password = Text;
+        var text = (string)GetValue(TextProperty);
+        if (input is not null && input.Text != text) input.Text = text;
+        if (secret is not null && secret.Password != text) secret.Password = text;
         TextChanged?.Invoke(this, Text);
         Refresh();
     }

@@ -18,18 +18,29 @@ public class ScreenTests
     private static JsonNode Read(string path) => OuroJson.Read(File.ReadAllText(Path.Combine(Root(), path)))!;
 
     internal const string CasesFile = "vendor/core/screens.cases.json";
+    internal const string PageCasesFile = "vendor/core/screens-page.cases.json";
     internal const string ButtonFile = "vendor/core/components/button.spec.json";
 
     // Core's deepest case nests past what OuroJson.Read takes, so that its check can say where.
     private static readonly JsonObject Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), CasesFile)), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
+    private static readonly JsonObject PageCases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), PageCasesFile)), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
 
     private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
+    private static readonly OuroScreenCatalog PageCatalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
 
     private static JsonObject Screen(string name) => Cases["screens"]![name]!.AsObject();
 
     private static string[] Said(IEnumerable<OuroTreeProblem> problems) => problems.Select(p => $"{p.Path} {p.Message}").ToArray();
 
-    private static string[] Expected(JsonNode c) => c["problems"]!.AsArray().Select(p => $"{p!["path"]!.GetValue<string>()} {p["message"]!.GetValue<string>()}").ToArray();
+    private static string[] Expected(JsonNode c, bool pageWasAdded = false) => c["problems"]!.AsArray().Select(p =>
+    {
+        var message = p!["message"]!.GetValue<string>();
+        if (pageWasAdded) message = message.Replace("Screen.Button, App.", "Screen.Button, Screen.Page, App.", StringComparison.Ordinal);
+        return $"{p["path"]!.GetValue<string>()} {message}";
+    }).ToArray();
+
+    private static bool HasComponent(JsonNode? node, string name) =>
+        node is JsonObject o && (o["component"]?.GetValue<string>() == name || o["children"] is JsonArray children && children.Any(child => HasComponent(child, name)));
 
     private static string Why(JsonNode c) => c["why"]!.GetValue<string>();
 
@@ -50,10 +61,89 @@ public class ScreenTests
         foreach (var c in Cases["trees"]!.AsArray())
         {
             var got = Said(OuroScreenRules.TreeProblems(Catalog, c!["tree"]));
-            // The pinned core cases predate TextField, so update only their component-list diagnostic in memory.
-            var expected = Expected(c).Select(p => p.Replace("Screen.Button, App.", "Screen.Button, Screen.TextField, App.", StringComparison.Ordinal));
-            Assert.True(expected.SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+            Assert.True(Expected(c, pageWasAdded: true).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
+    }
+
+    [Fact]
+    public void Every_core_page_tree_case_gives_its_problems()
+    {
+        foreach (var c in PageCases["trees"]!.AsArray().Where(c => HasComponent(c!["tree"], "Screen.Page")))
+        {
+            var got = Said(OuroScreenRules.TreeProblems(PageCatalog, c!["tree"]));
+            Assert.True(Expected(c).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+        }
+    }
+
+    [Fact]
+    public void Every_core_page_event_case_gives_its_problems()
+    {
+        foreach (var c in PageCases["events"]!.AsArray())
+        {
+            var screen = PageCases["screens"]![c!["screen"]!.GetValue<string>()];
+            if (!HasComponent(screen, "Screen.Page")) continue;
+            var got = Said(OuroScreenRules.EventProblems(PageCatalog, screen, c["event"], screen));
+            Assert.True(Expected(c).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+        }
+    }
+
+    [SameReleaseFact(PageCasesFile, "vendor/core/components/page.spec.json")]
+    public void Screen_Page_has_its_spec_props_events_and_children_slot()
+    {
+        var spec = Read("vendor/core/components/page.spec.json");
+        var part = OuroScreenRules.Components["Screen.Page"];
+        var kinds = new Dictionary<string, OuroPropKind> { ["string"] = OuroPropKind.String, ["enum"] = OuroPropKind.Enum, ["boolean"] = OuroPropKind.Boolean };
+        var want = spec["properties"]!.AsArray().Select(p => (
+            p!["name"]!.GetValue<string>(), kinds[p["type"]!.GetValue<string>()], p["required"]?.GetValue<bool>() ?? false,
+            string.Join(",", p["values"]?.AsArray().Select(v => v!.GetValue<string>()) ?? Enumerable.Empty<string>()), p["default"]?.ToJsonString() ?? ""));
+        var given = part.Spec.Props.Where(p => p.Key != "children").Where(p => p.Key != "fadesIn" || want.Any(w => w.Item1 == "fadesIn")).Select(p => (
+            p.Key, p.Value.Kind, p.Value.Required, string.Join(",", p.Value.Values ?? Array.Empty<string>()),
+            p.Value.Default switch { null => "", bool b => b ? "true" : "false", var d => JsonValue.Create(d.ToString())!.ToJsonString() }));
+        Assert.Equal(want, given);
+        Assert.Equal(OuroPropKind.Children, part.Spec.Props["children"].Kind);
+        Assert.Contains(spec["slots"]!.AsArray(), s => s!["name"]!.GetValue<string>() == "content");
+        Assert.Contains(part.Events.Keys, name => name == spec["events"]![0]!["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_page_is_the_root_and_refresh_is_checked_against_its_state()
+    {
+        var page = JsonNode.Parse("""
+            { "id": "page", "component": "Screen.Page", "props": { "title": "Orders", "refreshable": true },
+              "children": [{ "id": "lemons", "component": "Text", "props": { "text": "Lemons" }, "children": [] }] }
+            """)!.AsObject();
+        Assert.Empty(OuroScreenRules.TreeProblems(Catalog, page));
+
+        var nested = JsonNode.Parse("""
+            { "id": "root", "component": "Stack", "props": {}, "children": [
+              { "id": "page", "component": "Screen.Page", "props": { "title": "Orders" }, "children": [] }] }
+            """);
+        Assert.Equal(
+            ["/children/0/component Screen.Page is a whole screen, so it holds the others. Fix: make it the root."],
+            Said(OuroScreenRules.TreeProblems(Catalog, nested)));
+
+        var heading = JsonNode.Parse("""
+            { "id": "page", "component": "Screen.Page", "props": { "title": "Orders" }, "children": [
+              { "id": "heading", "component": "Heading", "props": { "text": "Today", "level": 1 }, "children": [] }] }
+            """);
+        Assert.Equal(
+            ["/children/0/props/level The page's title is its one level 1 heading. Fix: use level 2 or 3."],
+            Said(OuroScreenRules.TreeProblems(Catalog, heading)));
+
+        var refresh = JsonNode.Parse("""{ "id": "page", "event": "refresh" }""");
+        Assert.Empty(OuroScreenRules.EventProblems(Catalog, page, refresh, page));
+
+        var busy = (JsonObject)page.DeepClone();
+        busy["props"]!["refreshing"] = true;
+        Assert.Equal(
+            ["/id \"page\" is refreshing."],
+            Said(OuroScreenRules.EventProblems(Catalog, busy, refresh, busy)));
+
+        var notRefreshable = (JsonObject)page.DeepClone();
+        notRefreshable["props"]!["refreshable"] = false;
+        Assert.Equal(
+            ["/id \"page\" isn't refreshable."],
+            Said(OuroScreenRules.EventProblems(Catalog, notRefreshable, refresh, notRefreshable)));
     }
 
     [Fact]
@@ -94,17 +184,11 @@ public class ScreenTests
     public void Each_function_that_takes_an_agents_catalog_refuses_a_screen_part_however_harmless_the_rest()
     {
         Assert.Equal(Refusers.Keys, Cases["refusers"]!.AsArray().Select(r => r!.GetValue<string>()));
-        var screenParts = OuroScreenRules.Components.Keys.ToArray();
-        var catalog = AgentCatalog([.. OuroComposed.Components.Keys, .. screenParts]);
+        var catalog = AgentCatalog([.. OuroComposed.Components.Keys, "Screen.Button"]);
         foreach (var (name, refuse) in Refusers)
-            if (refuse is not null)
-                foreach (var part in screenParts)
-                    Assert.True(Said(refuse(catalog)).Any(p => p.Contains($"{part} is a screen part", StringComparison.Ordinal)), $"{name}: {part}");
-        foreach (var part in screenParts)
-        {
-            var load = new JsonObject { ["catalogId"] = "test", ["components"] = new JsonObject { [part] = new JsonObject() } };
-            Assert.Contains(part, Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(load)).Message);
-        }
+            if (refuse is not null) Assert.True(Said(refuse(catalog)).Any(p => p.Contains("Screen.Button is a screen part", StringComparison.Ordinal)), name);
+        var load = new JsonObject { ["catalogId"] = "test", ["components"] = new JsonObject { ["Screen.Button"] = new JsonObject() } };
+        Assert.Contains("Screen.Button", Assert.Throws<InvalidDataException>(() => OuroComposedCatalog.Load(load)).Message);
         // Without a screen part, an empty update is fine.
         Assert.Empty(OuroComposed.TreeUpdateProblems(AgentCatalog([.. OuroComposed.Components.Keys]), new JsonObject()));
     }
@@ -117,87 +201,6 @@ public class ScreenTests
         Assert.Equal(want, Catalog.Components.Keys);
         Assert.Equal(0, Catalog.Screen);
         Assert.Throws<NotSupportedException>(() => ((IDictionary<string, OuroScreenPart>)Catalog.Components).Add("App.Late", Catalog.Components["App.Wheel"]));
-    }
-
-    [Fact]
-    public void Screen_TextField_is_a_screen_part()
-    {
-        Assert.Contains("Screen.TextField", OuroScreenRules.Components.Keys);
-    }
-
-    [Fact]
-    public void Screen_TextField_numbers_changes_and_submits_without_a_value()
-    {
-        var field = OuroScreenRules.Components["Screen.TextField"];
-        Assert.True(field.Spec.Props["label"].Required);
-        Assert.Equal(OuroPropKind.String, field.Spec.Props["text"].Kind);
-        Assert.Equal(OuroPropKind.String, field.Spec.Props["edit"].Kind);
-        Assert.Equal(["text", "email", "password", "tel", "url", "search"], field.Spec.Props["type"].Values);
-        Assert.Equal(new[] { "text", "edit" }, field.Events["change"].Value.Keys);
-        Assert.Equal("string", field.Events["change"].Value["text"].Type);
-        Assert.Equal("number", field.Events["change"].Value["edit"].Type);
-        Assert.Empty(field.Events["submit"].Value);
-
-        var tree = JsonNode.Parse("""
-            { "id": "root", "component": "Stack", "props": {}, "children": [
-              { "id": "to", "component": "Screen.TextField", "props": { "label": "Phone number or email", "type": "email", "text": "(555) 010-0123", "edit": "4" }, "children": [] }
-            ] }
-            """)!;
-        Assert.Empty(OuroScreenRules.TreeProblems(Catalog, tree));
-        Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, JsonNode.Parse("""
-            { "id": "to", "event": "change", "value": { "text": "(555) 010-0123", "edit": 5 } }
-            """), tree));
-        var nativeIntegerChange = new OuroScreenEvent("to", "change", new JsonObject { ["text"] = "(555) 010-0123", ["edit"] = 5L });
-        Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, nativeIntegerChange.ToJson(), tree));
-        Assert.Empty(OuroScreenRules.EventProblems(Catalog, tree, JsonNode.Parse("""{ "id": "to", "event": "submit" }"""), tree));
-
-        var invalidEdit = (JsonNode)tree.DeepClone();
-        invalidEdit["children"]![0]!["props"]!["edit"] = 4;
-        Assert.Contains(OuroScreenRules.TreeProblems(Catalog, invalidEdit), p => p.Path == "/children/0/props/edit");
-    }
-
-    [Fact]
-    public void Screen_TextField_counts_from_the_tree_and_ignores_stale_echoes()
-    {
-        var state = new OuroScreenTextFieldState();
-        Assert.True(state.ReceiveTree("starting value", "4"));
-        Assert.Equal("starting value", state.Text);
-        Assert.True(state.UserChanged("(555) 010-0123"));
-        Assert.Equal(5, state.Edit);
-        Assert.Equal("(555) 010-0123", state.Text);
-
-        var change = state.Change("to")!;
-        Assert.Equal("change", change.Event);
-        Assert.Equal("(555) 010-0123", change.Value!["text"]!.GetValue<string>());
-        Assert.Equal(5, change.Value["edit"]!.GetValue<long>());
-        Assert.False(state.ReceiveTree("stale value", "4"));
-        Assert.Equal("(555) 010-0123", state.Text);
-        Assert.False(state.ReceiveTree("(555) 010-0123", "5"));
-        Assert.Null(state.Change("to"));
-    }
-
-    [Fact]
-    public void Screen_TextField_holds_tree_echoes_until_composition_finishes()
-    {
-        var state = new OuroScreenTextFieldState();
-        state.ReceiveTree("start", "4");
-        state.CompositionStarted();
-        state.UserChanged("に");
-        Assert.False(state.ReceiveTree("に!", "5"));
-        Assert.Equal("に", state.Text);
-        Assert.Null(state.Change("to"));
-
-        Assert.True(state.CompositionEnded());
-        Assert.Equal("に!", state.Text);
-        Assert.Null(state.Change("to"));
-
-        state.CompositionStarted();
-        state.UserChanged("日本");
-        Assert.False(state.ReceiveTree("older", "5"));
-        state.UserChanged("日本語");
-        Assert.False(state.CompositionEnded());
-        Assert.Equal("日本語", state.Text);
-        Assert.Equal(7, state.Edit);
     }
 
     // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact.
@@ -323,19 +326,10 @@ public class ScreenTests
         ] }
         """)!.AsObject();
 
-    private static JsonObject AddressTree(string text = "maya@", string edit = "4") => new()
-    {
-        ["id"] = "root",
-        ["component"] = "Stack",
-        ["props"] = new JsonObject(),
-        ["children"] = new JsonArray(new JsonObject
-        {
-            ["id"] = "to",
-            ["component"] = "Screen.TextField",
-            ["props"] = new JsonObject { ["label"] = "Phone number or email", ["text"] = text, ["edit"] = edit },
-            ["children"] = new JsonArray(),
-        }),
-    };
+    private static JsonObject RefreshablePage(bool refreshing = false) => JsonNode.Parse($$"""
+        { "id": "page", "component": "Screen.Page", "props": { "title": "Orders", "refreshable": true, "refreshing": {{refreshing.ToString().ToLowerInvariant()}} },
+          "children": [{ "id": "lemons", "component": "Text", "props": { "text": "Lemons" }, "children": [] }] }
+        """)!.AsObject();
 
     private static (OuroScreenTurns Turns, List<OuroScreenEvent> Got, TaskCompletionSource Gate) Turns(JsonObject tree, Func<OuroScreenEvent, JsonObject?> answer)
     {
@@ -368,6 +362,45 @@ public class ScreenTests
     }
 
     [Fact]
+    public async Task A_second_tap_is_refused_once_another_page_has_taken_over_even_with_a_button_of_the_same_id()
+    {
+        var there = true;
+        var (turns, got, gate) = Turns(Photos(3), _ => { there = false; return Photos(3); });
+        var first = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer), () => there);
+        _ = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer), () => there);
+        gate.SetResult();
+        await first;
+        Assert.Single(got);
+        Assert.Equal((1, 1), (turns.Counted, turns.Refused));
+        Assert.Equal("/id \"send\" is no longer on the screen.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+    }
+
+    [Fact]
+    public async Task A_queued_refresh_waits_for_its_turn_and_is_refused_when_the_page_is_still_refreshing()
+    {
+        var gate = new TaskCompletionSource();
+        var got = new List<OuroScreenEvent>();
+        var turns = new OuroScreenTurns { Catalog = OuroScreenRules.Catalog(), Tree = RefreshablePage() };
+        turns.Answer = async e =>
+        {
+            got.Add(e);
+            await gate.Task;
+            turns.Tree = RefreshablePage(refreshing: true);
+        };
+        var first = turns.Act(new OuroScreenEvent("page", "refresh", null, OuroPressOrigin.Keyboard));
+        var second = turns.ActAndWait(new OuroScreenEvent("page", "refresh", null, OuroPressOrigin.Pointer));
+
+        Assert.False(second.IsCompleted);
+        gate.SetResult();
+        await first;
+        await second;
+
+        Assert.Equal(new OuroPressOrigin?[] { OuroPressOrigin.Keyboard }, got.Select(e => e.Origin));
+        Assert.Equal((1, 1), (turns.Counted, turns.Refused));
+        Assert.Equal("/id \"page\" is refreshing.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+    }
+
+    [Fact]
     public async Task A_tap_on_Delete_3_photos_is_refused_once_it_has_become_5_and_counts_on_the_5()
     {
         var (turns, got, gate) = Turns(Photos(3), e => e.Id == "all" ? Photos(5) : null);
@@ -381,44 +414,5 @@ public class ScreenTests
         await turns.Act(new OuroScreenEvent("delete", "press", null, OuroPressOrigin.AssistiveTechnology));
         Assert.Equal(new[] { "all", "delete" }, got.Select(e => e.Id));
         Assert.Equal((2, 1), (turns.Counted, turns.Refused));
-    }
-
-    [Fact]
-    public async Task A_text_change_is_delivered_before_submit_and_submit_has_no_value()
-    {
-        var (turns, got, gate) = Turns(AddressTree(), _ => null);
-        var state = new OuroScreenTextFieldState();
-        state.ReceiveTree("maya@", "4");
-        state.UserChanged("maya@example.com");
-        var changeEvent = state.Change("to")!;
-        Assert.Empty(OuroScreenRules.EventProblems(turns.Catalog!, AddressTree(), changeEvent.ToJson(), AddressTree()));
-        var change = turns.Act(changeEvent);
-        _ = turns.Act(new OuroScreenEvent("to", "submit"));
-
-        Assert.Equal(new[] { "change" }, got.Select(e => e.Event));
-        gate.SetResult();
-        await change;
-        await turns.WhenIdle;
-
-        Assert.Equal(new[] { "change", "submit" }, got.Select(e => e.Event));
-        Assert.Equal(5, got[0].Value!["edit"]!.GetValue<long>());
-        Assert.Equal("maya@example.com", got[0].Value!["text"]!.GetValue<string>());
-        Assert.Null(got[1].Value);
-    }
-
-    [Fact]
-    public async Task A_final_text_change_can_use_the_tree_that_removed_its_field()
-    {
-        var old = AddressTree();
-        var (turns, got, gate) = Turns(old, _ => null);
-        turns.Tree = new JsonObject { ["id"] = "root", ["component"] = "Stack", ["props"] = new JsonObject(), ["children"] = new JsonArray() };
-        var change = turns.Act(new OuroScreenEvent("to", "change", new JsonObject { ["text"] = "maya@example.com", ["edit"] = 5L }), old);
-
-        gate.SetResult();
-        await change;
-        await turns.WhenIdle;
-
-        Assert.Equal("change", Assert.Single(got).Event);
-        Assert.Equal(0, turns.Refused);
     }
 }

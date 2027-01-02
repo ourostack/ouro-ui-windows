@@ -1,0 +1,297 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "page",
+  "version": "1.0.0",
+  "summary": "A whole screen: a bar with the page's title, and under it what the page holds, which scrolls and can be refreshed.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "title",
+      "type": "string",
+      "required": true,
+      "description": "The page's name, in the middle of the bar. It is the page's one level-1 heading, so a Heading in the page is level 2 or 3."
+    },
+    {
+      "name": "fill",
+      "type": "string",
+      "description": "A colour of the app's own for the bar, such as #6b3f1d, the same in light and dark. How the bar is drawn on it: standard/hx/fills.md. Left out, the bar has the theme's colours."
+    },
+    {
+      "name": "layout",
+      "type": "enum",
+      "values": [
+        "inset",
+        "edge"
+      ],
+      "default": "inset",
+      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, cards, images, alerts, fields and separators fill the width, and anything else keeps its own from the leading edge."
+    },
+    {
+      "name": "refreshable",
+      "type": "boolean",
+      "default": false,
+      "description": "A person can ask for what's new, by pulling the page down or with the platform's other ways."
+    },
+    {
+      "name": "refreshing",
+      "type": "boolean",
+      "default": false,
+      "description": "What's new is on its way, whoever asked. The page can still be read and used, and can't be refreshed again."
+    },
+    {
+      "name": "refreshLabel",
+      "type": "string",
+      "description": "The name of the button or action that refreshes. Default \"Refresh\"."
+    },
+    {
+      "name": "refreshingLabel",
+      "type": "string",
+      "description": "What assistive technology says while it refreshes. Default \"Refreshing\"."
+    }
+  ],
+  "slots": [
+    {
+      "name": "content",
+      "description": "What the page holds, from the top down."
+    }
+  ],
+  "events": [
+    {
+      "name": "refresh",
+      "description": "A person asked for what's new: they pulled the page down far enough and let go, or used the button, the action or the keys. It is sent once until the host has answered."
+    }
+  ],
+  "states": [
+    {
+      "name": "rest",
+      "description": "The page fills the window. The bar stays at the top while what is under it scrolls, and its colour also fills the space behind the status bar, a notch and a title bar. On a bar with a fill, the clock and the other status symbols are black or white like its words. A line under the bar parts it from the page; a bar with a fill has none. A title too long for its line wraps and the bar grows; it is never cut short. The words clear every unsafe area, and so do the first and last things the page holds once scrolled to; rows with the edge layout still fill the width. The page alone scrolls, up and down, and it can always be pulled when it is refreshable, even when everything fits. A kit adds no other scrolling or margin around it. The keyboard never covers the field being typed in."
+    },
+    {
+      "name": "pressed",
+      "description": "The page pulled down: the platform's own refresh spinner follows the finger under the bar. Let go before the platform's own distance, it goes back and nothing is sent. The refresh button held down has the platform's own press feedback."
+    },
+    {
+      "name": "focused",
+      "description": "The refresh button's focus ring, 2 points outside it: the theme's, or on a bar with a fill the words' colour."
+    },
+    {
+      "name": "busy",
+      "description": "A spinner turns in the refresh button, in its symbol's colour, or where there is no button under the bar, in the theme's primary whatever the bar's fill, and the button, action and keys do nothing. The button keeps focus if it had it. It starts as soon as a person asks, and stays until the host has answered and refreshing is false. New rows then appear without moving what the person is reading: someone at the very top stays there and sees the new ones, and anyone lower keeps the row they were on in the same place, found by its id."
+    }
+  ],
+  "tokens": {
+    "title": "foreground",
+    "barFill": "background",
+    "barLine": "border",
+    "pageFill": "background",
+    "spinner": "primary",
+    "focus": "ring",
+    "refreshIcon": "foreground"
+  },
+  "metrics": {
+    "barHeight": 44,
+    "margin": 16,
+    "gap": 16,
+    "refreshTarget": 44
+  },
+  "claims": [
+    "contrast.text",
+    "focus.order",
+    "keyboard.operable",
+    "motion.reduced",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "The page is named by its title, a level-1 heading.",
+    "keyboard": "Where there is a refresh button it is the first tab stop, before what the page holds. Space, the arrow keys, Page Up and Page Down, Home and End scroll the page as the platform's own do. With a keyboard, Cmd-R refreshes on Apple, and Ctrl-R or F5 on Windows and Android. On the web those keys stay the browser's.",
+    "web": "A <header> with an <h1>, and a <main> named by it. The document's title and its theme-color follow the page. A refreshable page always has a refresh button at the end of the bar, and touch can pull too; the browser's own pull to reload is off on it. While it refreshes the button is aria-disabled, so it keeps focus. A role=status says refreshingLabel once.",
+    "apple": "A NavigationStack bar, inline, whose title has the header trait. refreshable gives the pull, and an accessibility action on the page named refreshLabel does the same. On a Mac, and with a pointer, the bar has the refresh button. A polite announcement says refreshingLabel once.",
+    "windows": "UI Automation ControlType.Pane named by the title, whose text has HeadingLevel 1. RefreshContainer gives touch the pull, and the bar always has the refresh button. A polite live region says refreshingLabel once.",
+    "android": "A Scaffold with a CenterAlignedTopAppBar whose title has the heading semantics and whose pane title is the page's. PullToRefreshBox gives the pull, and a custom accessibility action named refreshLabel does the same. A polite live region says refreshingLabel once."
+  },
+  "cases": [
+    {
+      "id": "plain",
+      "props": {
+        "title": "Settings"
+      },
+      "slots": {
+        "content": "Dark at night"
+      },
+      "person": "A bar in the page's colour with Settings in the middle, and a line of text under it, in from the edges.",
+      "agent": {
+        "role": "group",
+        "name": "Settings",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Settings"
+          },
+          {
+            "role": "text",
+            "name": "Dark at night"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        }
+      ]
+    },
+    {
+      "id": "button-keeps-its-width",
+      "props": {
+        "title": "Album"
+      },
+      "slots": {
+        "content": "Share"
+      },
+      "person": "The bar with Album in the middle. Under it a Share button, as wide as its words need, at the leading margin.",
+      "agent": {
+        "role": "group",
+        "name": "Album",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Album"
+          },
+          {
+            "role": "button",
+            "name": "Share"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        }
+      ]
+    },
+    {
+      "id": "own-colour-refreshable",
+      "props": {
+        "title": "The Toilet",
+        "fill": "#6b3f1d",
+        "layout": "edge",
+        "refreshable": true,
+        "refreshLabel": "Look for new ones"
+      },
+      "slots": {
+        "content": "Maya, Leo"
+      },
+      "person": "A brown bar, up behind the clock, with The Toilet in white in its middle. Two rows run from side to side under it. On the web and Windows, a white round arrow is at the end of the bar.",
+      "agent": {
+        "role": "group",
+        "name": "The Toilet",
+        "children": [
+          {
+            "role": "heading",
+            "name": "The Toilet"
+          },
+          {
+            "role": "button",
+            "name": "Look for new ones"
+          },
+          {
+            "role": "text",
+            "name": "Maya"
+          },
+          {
+            "role": "text",
+            "name": "Leo"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Look for new ones"
+        },
+        {
+          "slot": "content"
+        }
+      ]
+    },
+    {
+      "id": "refreshing",
+      "props": {
+        "title": "Orders",
+        "refreshable": true,
+        "refreshing": true
+      },
+      "slots": {
+        "content": "Lemons"
+      },
+      "person": "The same bar in the page's colour, a spinner turning under it or in the refresh button, and the row still there to read.",
+      "agent": {
+        "role": "group",
+        "name": "Orders",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Orders"
+          },
+          {
+            "role": "button",
+            "name": "Refresh"
+          },
+          {
+            "role": "status",
+            "name": "Refreshing"
+          },
+          {
+            "role": "text",
+            "name": "Lemons"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Refresh"
+        },
+        {
+          "slot": "content"
+        }
+      ]
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "Page (not yet built)"
+    },
+    "apple": {
+      "type": "OuroPage (not yet built)",
+      "deviations": [
+        "iPhone and iPad show the refresh button in the bar only with a pointer: for touch, the pull and the accessibility action do the same. A case's focus order is the one with the button; without it, the content comes first.",
+        "The system's bar holds one line. A title that doesn't fit on it at the person's text size is drawn in full as the page's first line instead, as its heading, and scrolls with the page."
+      ]
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroPage (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroPage (not yet built)",
+      "deviations": [
+        "No refresh button in the bar: the pull and the accessibility action do the same."
+      ],
+      "focusOrder": {
+        "own-colour-refreshable": [
+          {
+            "slot": "content"
+          }
+        ],
+        "refreshing": [
+          {
+            "slot": "content"
+          }
+        ]
+      }
+    }
+  }
+}
