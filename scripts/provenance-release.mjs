@@ -7,7 +7,7 @@
  * (https://github.com/ourostack/ouro-ui/issues/7781 is about every other spec). The two pages' spec and the centred group's have the opposite reason: they are newer
  * than the rest, which don't have them yet. The page's is newer too, because OuroPage draws more of it than the rest's release has. Take two-pages out once coreTag is
  * v1.18.42 or later, and page and centered once it is v1.18.43 or later. */
-export const WAITS = [...["accessible-names", "screens", "screens-page", "screens-fades", "turn", "ideas", "action-reports"].map((name) => `vendor/core/${name}.cases.json`), ...["item", "page", "two-pages", "centered"].map((name) => `vendor/core/components/${name}.spec.json`)];
+export const WAITS = [...["accessible-names", "screens", "screens-page", "screens-fades", "screens-otp", "turn", "ideas", "action-reports"].map((name) => `vendor/core/${name}.cases.json`), ...["item", "page", "two-pages", "centered"].map((name) => `vendor/core/components/${name}.spec.json`)];
 
 /** The release a recorded file comes from. */
 export const tagOf = (recorded, here) => recorded.files[here]?.coreTag ?? recorded.coreTag;

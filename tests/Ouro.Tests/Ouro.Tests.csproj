@@ -36,6 +36,7 @@
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTurns.cs" Link="Kit\OuroScreenTurns.cs" />
     <!-- What a person has typed in its text fields, and what the app has been told of it. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTyping.cs" Link="Kit\OuroScreenTyping.cs" />
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroCode.cs" Link="Kit\OuroCode.cs" />
     <!-- Which pages OuroScreen draws while one fades in over another. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenPages.cs" Link="Kit\OuroScreenPages.cs" />
     <!-- When a page asks for more by itself, and what it still has to bring into view. -->

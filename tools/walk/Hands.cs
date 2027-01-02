@@ -51,10 +51,10 @@ internal static class Hands
 
     private static readonly Dictionary<string, (ushort Key, bool Extended)> Names = new()
     {
-        ["Tab"] = (0x09, false), ["Enter"] = (0x0D, false), ["Escape"] = (0x1B, false), ["Space"] = (0x20, false),
+        ["Tab"] = (0x09, false), ["Enter"] = (0x0D, false), ["Escape"] = (0x1B, false), ["Space"] = (0x20, false), ["Backspace"] = (0x08, false),
         ["PageUp"] = (0x21, true), ["PageDown"] = (0x22, true), ["End"] = (0x23, true), ["Home"] = (0x24, true),
         ["Left"] = (0x25, true), ["Up"] = (0x26, true), ["Right"] = (0x27, true), ["Down"] = (0x28, true),
-        ["Menu"] = (0x5D, true), ["F5"] = (0x74, false), ["F10"] = (0x79, false), ["Shift"] = (0x10, false), ["Ctrl"] = (0x11, false), ["A"] = (0x41, false), ["R"] = (0x52, false),
+        ["Menu"] = (0x5D, true), ["F5"] = (0x74, false), ["F10"] = (0x79, false), ["Shift"] = (0x10, false), ["Ctrl"] = (0x11, false), ["A"] = (0x41, false), ["R"] = (0x52, false), ["V"] = (0x56, false),
     };
 
     /// <summary>Presses and lets go of a key, or a chord such as Shift+F10.</summary>

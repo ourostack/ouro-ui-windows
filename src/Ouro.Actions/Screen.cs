@@ -160,6 +160,27 @@ public static class OuroScreenRules
                 ["submit"] = new("Return or Enter in the field. It sends no words, because a change goes first.", new Dictionary<string, OuroScreenField>()),
             },
             NamedBy: "label"),
+        ["Screen.OtpField"] = new(
+            new("A labelled field for the six-digit code in a text message or an email. Edits are numbered as Screen.TextField's are.", new Dictionary<string, OuroComposedProp>
+            {
+                ["label"] = new("What the code is, such as Six-digit code. It is the field's spoken name.", OuroPropKind.String, true),
+                ["text"] = new("The digits in the field. It takes them when Screen.TextField would take its text, so an app clears a wrong code by sending empty text with the edit that code had.", OuroPropKind.String),
+                ["edit"] = new("The number of the edit that text answers, as text, as in Screen.TextField.", OuroPropKind.String),
+                ["description"] = new("Supporting words under the label, read after the name.", OuroPropKind.String),
+                ["error"] = new("What is wrong, such as That code has expired. The field is invalid while it has one.", OuroPropKind.String),
+                ["required"] = Flag("The code must be filled; the label gets a marker and the name says required."),
+                ["hideLabel"] = Flag("Hides the label's words; the field keeps it as its name."),
+                ["disabled"] = Flag("The code can't be changed."),
+            }),
+            new Dictionary<string, OuroScreenEventSpec>
+            {
+                ["change"] = new("What the field says now. It is sent as Screen.TextField's is, and at once when the last digit is in, so an app can check a full code without a button. One sent again has the same edit: check it once.", new Dictionary<string, OuroScreenField>
+                {
+                    ["text"] = new("The digits in the field, as 0 to 9.", "string"),
+                    ["edit"] = new("The number of the person's latest edit, which goes up with each one.", "number"),
+                }),
+            },
+            NamedBy: "label"),
         ["Screen.Centered"] = new(
             new("Part of a page with everything in the middle, such as the picture, the title and the words that open a welcome page. It fills the width. What isn't in it, such as the cards under it, stays as it is.", new Dictionary<string, OuroComposedProp>
             {
@@ -475,6 +496,8 @@ public static class OuroScreenRules
             }
             if (IsTyping(part, "change") && IsString(props["edit"], out var edit) && !IsEdit(edit))
                 problems.Add(new($"{at}/props/edit", $"edit is {Quote(edit)}, which isn't the number of an edit. Fix: send back the one its last change had, in digits such as 4, or leave it out."));
+            if (component == "Screen.OtpField" && IsString(props["text"], out var code) && !IsCode(code))
+                problems.Add(new($"{at}/props/text", $"text is {Quote(code)}, which isn't a code. Fix: up to six digits, 0 to 9, or empty to clear it."));
             if (component == "Screen.Page")
             {
                 foreach (var key in new[] { "refreshLabel", "refreshingLabel", "moreLabel", "loadingMoreLabel" })
@@ -773,6 +796,9 @@ public static class OuroScreenRules
         if (component == "Screen.Page" && name == "shown" && value["part"]!.GetValue<string>() is var done && !(IsString(PropsOf(node)["show"], out var asked) && done == asked))
             return No("/value/part", $"part names {Quote(done)}, which isn't what show names now.");
         if (IsTyping(part, name) && !(IsNumber(value["edit"], out var typed) && IsEdit(typed.ToString("R", CultureInfo.InvariantCulture)))) return No("/value/edit", "edit is a whole number from 0, of up to 15 digits.");
+        if (component == "Screen.OtpField" && IsString(value["text"], out var code) && !IsCode(code)) return No("/value/text", "text is up to six digits, 0 to 9.");
         return [];
     }
+
+    private static bool IsCode(string code) => code.Length <= 6 && code.All(char.IsAsciiDigit);
 }

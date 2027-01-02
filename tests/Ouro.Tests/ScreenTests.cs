@@ -35,7 +35,7 @@ public class ScreenTests
     private static string[] Expected(JsonNode c, string? added = null) => c["problems"]!.AsArray().Select(p =>
     {
         var message = p!["message"]!.GetValue<string>();
-        if (added is not null) message = message.Replace($"{added}App.", "Screen.Button, Screen.TextField, Screen.Centered, Screen.Page, Screen.TwoPages, App.", StringComparison.Ordinal);
+        if (added is not null) message = message.Replace($"{added}App.", "Screen.Button, Screen.TextField, Screen.OtpField, Screen.Centered, Screen.Page, Screen.TwoPages, App.", StringComparison.Ordinal);
         return $"{p["path"]!.GetValue<string>()} {message}";
     }).ToArray();
 

@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Ouro.UI.Windows;
 
@@ -57,6 +58,7 @@ public sealed partial class OuroTextField : Control
     private bool composing;
     private OuroTextFieldType? scoped;
     private string? spokenName;
+    internal int CodeLength { get; set; }
 
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), typeof(string), "");
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(OuroTextField), new PropertyMetadata("", (d, _) => ((OuroTextField)d).TextSet()));
@@ -78,6 +80,7 @@ public sealed partial class OuroTextField : Control
         HorizontalAlignment = HorizontalAlignment.Stretch;
         OuroUI.Follow(this, Refresh);
         RegisterPropertyChangedCallback(IsEnabledProperty, (_, _) => Refresh());
+        RegisterPropertyChangedCallback(AutomationProperties.AutomationIdProperty, (_, _) => Refresh());
         SizeChanged += (_, _) => Refresh();
     }
 
@@ -155,7 +158,13 @@ public sealed partial class OuroTextField : Control
         var text = Text;
         scoped = null;
         if (composing) Compose(false);
-        input?.UnregisterPropertyChangedCallback(TextBox.TextProperty, inputTextCallback);
+        if (input is not null)
+        {
+            input.UnregisterPropertyChangedCallback(TextBox.TextProperty, inputTextCallback);
+            input.BeforeTextChanging -= LimitCode;
+            input.TextChanged -= NormalizeCode;
+            input.Paste -= PasteCode;
+        }
         secret?.UnregisterPropertyChangedCallback(PasswordBox.PasswordProperty, secretPasswordCallback);
         base.OnApplyTemplate();
         label = GetTemplateChild("LabelText") as TextBlock;
@@ -171,7 +180,19 @@ public sealed partial class OuroTextField : Control
         {
             input.Text = text;
             // Native property callbacks run before a queued TextChanged or an immediate submit.
-            inputTextCallback = input.RegisterPropertyChangedCallback(TextBox.TextProperty, (box, _) => Text = ((TextBox)box).Text);
+            inputTextCallback = input.RegisterPropertyChangedCallback(TextBox.TextProperty, (box, _) =>
+            {
+                var native = (TextBox)box;
+                var raw = native.Text;
+                var normalized = CodeLength == 0 ? raw : OuroCode.Digits(raw, CodeLength);
+                if (CodeLength > 0 && OuroCode.Digits(raw, int.MaxValue).Length > CodeLength)
+                    normalized = (string)GetValue(TextProperty);
+                if (raw != normalized) return;
+                Text = normalized;
+            });
+            input.BeforeTextChanging += LimitCode;
+            input.TextChanged += NormalizeCode;
+            input.Paste += PasteCode;
             input.TextCompositionStarted += (_, _) => Compose(true);
             input.TextCompositionEnded += (_, _) => Compose(false);
             Watch(input);
@@ -205,6 +226,36 @@ public sealed partial class OuroTextField : Control
     {
         composing = on;
         ComposingChanged?.Invoke(on);
+    }
+
+    private void LimitCode(TextBox sender, TextBoxBeforeTextChangingEventArgs e)
+    {
+        if (CodeLength > 0 && OuroCode.Digits(e.NewText, int.MaxValue).Length > CodeLength) e.Cancel = true;
+    }
+
+    private void NormalizeCode(object sender, TextChangedEventArgs e)
+    {
+        if (CodeLength == 0 || input is not { } box || !ReferenceEquals(sender, box)) return;
+        var normalized = OuroCode.Digits(box.Text, CodeLength);
+        if (box.Text == normalized) return;
+        // WinUI can finish a native edit after its property callback returns.
+        var at = box.SelectionStart;
+        box.Text = normalized;
+        box.Select(Math.Min(at, normalized.Length), 0);
+    }
+
+    private async void PasteCode(object sender, TextControlPasteEventArgs e)
+    {
+        if (CodeLength == 0 || input is not { IsEnabled: true } box) return;
+        e.Handled = true;
+        var content = Clipboard.GetContent();
+        if (!content.Contains(StandardDataFormats.Text)) return;
+        var (before, start, selected) = (Text, box.SelectionStart, box.SelectionLength);
+        var pasted = await content.GetTextAsync();
+        // A clipboard read must not replace typing that happened while it was in flight.
+        if (!ReferenceEquals(input, box) || !IsEnabled || Text != before) return;
+        Text = OuroCode.Paste(before, pasted, start, selected, CodeLength);
+        box.Select(Math.Min(Text.Length, start + OuroCode.Digits(pasted, CodeLength).Length), 0);
     }
 
     private void Watch(Control box)
@@ -326,9 +377,9 @@ public sealed partial class OuroTextField : Control
             if (clear is not null) AutomationProperties.SetAutomationId(clear, $"{id}.clear");
             if (reveal is not null) AutomationProperties.SetAutomationId(reveal, $"{id}.reveal");
         }
-        OuroUI.Report(box, "", "text-field", ("label", OuroPaint.Hex(p.Text)), ("text", OuroPaint.Hex(p.Text)), ("description", OuroPaint.Hex(p.Muted)),
+        OuroUI.Report(box, "", CodeLength > 0 ? "otp-field" : "text-field", ("label", OuroPaint.Hex(p.Text)), ("text", OuroPaint.Hex(p.Text)), ("description", OuroPaint.Hex(p.Muted)),
             ("placeholder", OuroPaint.Hex(p.Placeholder)), ("error", OuroPaint.Hex(p.Error)), ("edge", OuroPaint.Hex(edge)), ("behind", OuroPaint.Hex(p.Behind)),
-            ("field", OuroPaint.Hex(p.Field)), ("fill", OuroPaint.Hex(fill)), ("required", IsRequired), ("type", Type.ToString().ToLowerInvariant()), ("described", help.Length > 0),
+            ("field", OuroPaint.Hex(p.Field)), ("fill", OuroPaint.Hex(fill)), ("required", IsRequired), ("disabled", !IsEnabled), ("type", Type.ToString().ToLowerInvariant()), ("described", help.Length > 0),
             ("trimmed", (label?.IsTextTrimmed ?? false) || (description?.IsTextTrimmed ?? false) || (error?.IsTextTrimmed ?? false)), ("textHeight", Math.Round(label?.ActualHeight ?? 0)));
     }
 

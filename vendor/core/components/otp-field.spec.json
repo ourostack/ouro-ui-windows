@@ -1,0 +1,237 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "otp-field",
+  "version": "1.0.0",
+  "summary": "A labelled field for a one-time code from a text message or an email.",
+  "role": "control",
+  "properties": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "What the code is, such as Six-digit code. It is the field's spoken name."
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "description": "The digits in the field, as 0 to 9."
+    },
+    {
+      "name": "length",
+      "type": "number",
+      "default": 6,
+      "description": "How many digits the code has. An app's own screen always asks for 6."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "Supporting words under the label, read after the name."
+    },
+    {
+      "name": "error",
+      "type": "string",
+      "description": "What is wrong, such as That code has expired. The field is invalid while it has one, and its edge turns destructive."
+    },
+    {
+      "name": "required",
+      "type": "boolean",
+      "default": false,
+      "description": "The code must be filled; the label gets a marker and the name says required."
+    },
+    {
+      "name": "hideLabel",
+      "type": "boolean",
+      "default": false,
+      "description": "Hides the label's words; the field keeps it as its name."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": false,
+      "description": "The code can't be changed."
+    }
+  ],
+  "slots": [],
+  "events": [
+    {
+      "name": "press",
+      "description": "Focus moves into the field."
+    },
+    {
+      "name": "change",
+      "description": "The digits changed. Only digits count, in any script, so a pasted 123 456 works. A full code that is pasted or offered replaces what was there, and one digit typed after a full code changes nothing. On an app's own screen it is sent as text-field's change is, and at once when the last digit is in, so an app can check a full code without a button. It never goes for digits the app sent.",
+      "value": {
+        "text": {
+          "type": "string",
+          "description": "The digits in the field, as 0 to 9."
+        },
+        "edit": {
+          "type": "number",
+          "description": "The number of the person's latest edit, which goes up with each one. Only an app's own screen needs it, as in text-field."
+        }
+      }
+    }
+  ],
+  "states": [
+    {
+      "name": "rest",
+      "description": "The edge at 3:1 on the page, so the field can be found."
+    },
+    {
+      "name": "focused",
+      "description": "The ring colour, twice as thick."
+    },
+    {
+      "name": "disabled",
+      "description": "Faded, and it takes no digits."
+    }
+  ],
+  "tokens": {
+    "label": "foreground",
+    "text": "foreground",
+    "description": "muted-foreground",
+    "error": "destructive",
+    "edge": "input",
+    "focus": "ring",
+    "surface": "background"
+  },
+  "metrics": {
+    "minHeight": 44,
+    "edgeContrast": 3
+  },
+  "claims": [
+    "contrast.text",
+    "focus.order",
+    "keyboard.operable",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "Its label, with required when it is; then its error, then its description.",
+    "keyboard": "Tab reaches the field once. Digits, Backspace and paste change the code. Where each digit has a box of its own, the arrow keys move between them.",
+    "web": "A role=\"group\" named by its label, with an <input> for each digit. The first is named by the label and has autocomplete=\"one-time-code\", and the others say their place. aria-describedby gives the description and error, and aria-invalid is set with an error.",
+    "apple": "One SwiftUI TextField with the oneTimeCode content type and a number pad, named by its label (\", required\"), with its error and description as its hint.",
+    "windows": "UI Automation ControlType.Edit with the Value pattern, named by its label, help text its error then its description.",
+    "android": "One Compose text field with an editable-text role and the SMS one-time-code content type, named by its label (\", required\"), its error then its description as its state description."
+  },
+  "cases": [
+    {
+      "id": "sent-to-a-phone",
+      "props": {
+        "label": "Six-digit code",
+        "description": "We texted it to (555) 010-0123."
+      },
+      "person": "A Six-digit code label, a line under it and a place for six digits.",
+      "agent": {
+        "role": "textbox",
+        "name": "Six-digit code",
+        "focusable": true
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Six-digit code"
+        }
+      ]
+    },
+    {
+      "id": "wrong-code",
+      "props": {
+        "label": "Six-digit code",
+        "value": "123456",
+        "error": "That code isn't right."
+      },
+      "person": "The six digits with a red edge and the error under them.",
+      "agent": {
+        "role": "textbox",
+        "name": "Six-digit code",
+        "focusable": true
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Six-digit code"
+        }
+      ]
+    },
+    {
+      "id": "required",
+      "props": {
+        "label": "Sign-in code",
+        "required": true
+      },
+      "person": "A Sign-in code label with a required marker, and a place for six digits.",
+      "agent": {
+        "role": "textbox",
+        "name": "Sign-in code, required",
+        "focusable": true
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Sign-in code, required"
+        }
+      ]
+    },
+    {
+      "id": "being-checked",
+      "props": {
+        "label": "Six-digit code",
+        "value": "123456",
+        "disabled": true
+      },
+      "person": "The six digits, faded.",
+      "agent": {
+        "role": "textbox",
+        "name": "Six-digit code",
+        "focusable": false
+      },
+      "focusOrder": []
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "OtpField (registry/ouro/components/ouro/otp-field)",
+      "deviations": [
+        "A box for each digit in a group, where native kits draw one field. The boxes after the first are named Character 2 of 6 and so on, in English unless the app passes slotLabel, and Tab goes to the first empty box, or the last when the code is full.",
+        "Required is the boxes' own state, so the name doesn't say it, and the description is read before the error.",
+        "Only 0 to 9 count, and a paste starts at the box it was pasted in.",
+        "Also onValueComplete, for a page to check a full code.",
+        "Also letters (validationType), dots over the code (mask) and boxes in groups (groupSize)."
+      ],
+      "focusOrder": {
+        "wrong-code": [
+          {
+            "role": "textbox",
+            "name": "Character 6 of 6"
+          }
+        ],
+        "required": [
+          {
+            "role": "textbox",
+            "name": "Sign-in code"
+          }
+        ]
+      }
+    },
+    "apple": {
+      "type": "OuroOtpField",
+      "deviations": [
+        "Also a placeholder, for an example of the code's shape.",
+        "Also onValueComplete, for a view to check a full code."
+      ]
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroOtpField (not yet built)",
+      "deviations": [
+        "Windows doesn't offer a code from a text message, so the person types or pastes it."
+      ]
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroOtpField (not yet built)"
+    }
+  }
+}
