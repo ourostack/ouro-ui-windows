@@ -480,7 +480,7 @@ jobs:
           out\walk\OuroShop.Walk.exe keys $env:APP "$env:EV\keys-2.json" tools\walk\keys.json from reorderable
           exit $LASTEXITCODE
       - name: Every spec case, in one theme and under a contrast theme
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-2' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
         run: |
           & tools/themes.ps1 -Themes coral
           $code = $LASTEXITCODE
