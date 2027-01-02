@@ -158,6 +158,12 @@ internal sealed class FooterCheck
         await Settle();
         Say("A footer that gets too tall scrolls, and the same button has focus, still in view", !Stays && ReferenceEquals(Find<OuroButton>(Foot), go) && ReferenceEquals(Focused, focused) && Y(go) >= 43 && Y(go) + go.ActualHeight <= 701, $"stays {Stays}, button at {Y(go):0.#}, scrolled {Whole.VerticalOffset:0.#}");
 
+        Whole.ChangeView(null, 0, null, true);
+        await Settle();
+        Room(640, 0, 44, 1400, 400);
+        await Settle();
+        Say("A page scrolled away from a focused button in its footer stays there when its height changes", !Stays && ReferenceEquals(Focused, focused) && Near(Whole.VerticalOffset, 0), $"stays {Stays}, scrolled {Whole.VerticalOffset:0.#}");
+
         Fresh(390);
         Room(700, 0, 44, 1400, 100);
         await Settle();

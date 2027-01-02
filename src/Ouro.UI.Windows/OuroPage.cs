@@ -306,8 +306,10 @@ public sealed partial class OuroPage : UserControl
     private FrameworkElement? FocusInView()
     {
         if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not FrameworkElement focused || ReferenceEquals(focused, scroll) || ReferenceEquals(focused, whole)) return null;
-        if (OuroFocus.Holds(foot, focused)) return focused;
-        if (Top(focused) is not { } top) return null;
+        var inFoot = OuroFocus.Holds(foot, focused);
+        // A footer that stays is always in view.
+        if (inFoot && stays) return focused;
+        if ((inFoot ? focused.TransformToVisual(whole).TransformPoint(new Point(0, 0)).Y : Top(focused)) is not { } top) return null;
         return top + focused.ActualHeight > 0 && top < seenHeight ? focused : null;
     }
 
