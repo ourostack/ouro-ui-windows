@@ -99,7 +99,9 @@ const headed = (page: any[], e: any) => e.name && page.some((h) => h.headingLeve
 /** What UI Automation must see for each component (its spec's accessibility.windows). */
 const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[] }) => boolean> = {
   page: ({ e, r, page }) => {
-    if (e.controlType !== "ControlType.Pane" || !e.name || !page.some((h) => h.controlType === "ControlType.Text" && h.headingLevel === 1 && h.name === e.name && inside(h.rect, e.rect))) return false;
+    // Its title is a level 1 heading or, with hideTitle, only the pane's name.
+    const titled = page.some((h) => h.controlType === "ControlType.Text" && h.headingLevel === 1 && h.name === e.name && inside(h.rect, e.rect));
+    if (e.controlType !== "ControlType.Pane" || !e.name || titled === (r.hideTitle === "true")) return false;
     const refresh = buttonsIn(page, e).find((button) => button.name === r.refreshLabel);
     return r.refreshable === "true"
       ? Boolean(refresh) && refresh!.isKeyboardFocusable && Number(r.refreshTarget) >= 44
@@ -334,7 +336,7 @@ const done = (kind: string, of: (s: Scenario) => boolean) =>
 const NAMED = ["Button", "CheckBox", "ComboBox", "Edit", "HeaderItem", "Hyperlink", "Image", "ListItem", "MenuItem", "TabItem"];
 /** The words a component shows on its own control, from its case's props. */
 const WORDS: Record<string, (p: any) => string | undefined> = {
-  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, "page-header": (p) => p.title, page: (p) => p.title, item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
+  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, "page-header": (p) => p.title, page: (p) => (p.hideTitle ? undefined : p.title), item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
   field: (p) => p.label, dialog: (p) => (p.hideTitle ? undefined : p.title), sheet: (p) => p.title, "confirm-dialog": (p) => p.title,
 };
 const asTree = (node: Node, stops: Stop[]): TreeNode => {

@@ -28,8 +28,6 @@ internal static class ScreenFades
         ["From the last question to the tabs"] = "tabs, #207",
         ["A second page during a fade fades in over both"] = "tabs, #207",
         ["A third page after going back: the one fading out stays as it is, and doesn't come up again"] = "tabs, #207",
-        ["A page with no bar: focus goes to the page itself, and its footer can be used from the first moment"] = "hideTitle and footer, #249",
-        ["A page with no bar and a heading of its own: focus goes to the heading"] = "hideTitle and footer, #249",
     };
 
     private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog();
@@ -166,8 +164,10 @@ internal static class ScreenFades
                 Check(readPages.SequenceEqual(new[] { step["current"]!.GetValue<string>() }), $"a screen reader finds {string.Join(", ", readPages)}");
                 Check(readControls.SequenceEqual(Strings(step["uses"])), $"a screen reader can use {string.Join(", ", readControls)}");
                 Check(touched.SequenceEqual(Strings(step["uses"])), $"a finger can use {string.Join(", ", touched)}");
+                // Core names the page for its title too; with no bar it is the page itself.
+                var titled = wants == screen.Tree!["id"]!.GetValue<string>() && screen.Tree["props"]!["hideTitle"]?.GetValue<bool>() != true;
                 if (step.AsObject().ContainsKey("focus"))
-                    Check(focus == (wants is null ? before : pages.Contains(wants) ? $"screen.{wants}.title" : $"screen.{wants}"), $"focus went from {before} to {focus}");
+                    Check(focus == (wants is null ? before : $"screen.{wants}{(titled ? ".title" : "")}"), $"focus went from {before} to {focus}");
                 foreach (var (id, text) in step["typed"]?.AsObject() ?? [])
                     Check(Box(screen, id)?.Text == text!.GetValue<string>(), $"{id} holds \"{Box(screen, id)?.Text}\"");
                 // Somebody was using the first page.
@@ -182,6 +182,7 @@ internal static class ScreenFades
         results.Add(await EndsWithTheSetting(place, failed));
         results.Add(await ComesBack(place, failed));
         results.Add(await OldPageIsGone(place, failed));
+        results.Add(await NoBar(place, failed));
     }
 
     // The new page goes from clear to full over a full old one, in core's 300 ms.
@@ -319,6 +320,39 @@ internal static class ScreenFades
         var back = Buttons(screen).Select(b => $"{Id(b)} {b.Focus(FocusState.Programmatic)}").ToArray();
         if (!back.SequenceEqual(new[] { "go True", "other True" })) failed.Add($"A page that came back can't be used by key: {string.Join(", ", back)}.");
         return new { why = "The page before acts as if it has gone", got, stops, stolen, during, onlyWords, back };
+    }
+
+    // A page with no bar takes the focus itself, or its heading does. Tab goes on to its first button from there, and never comes back to either.
+    private static async Task<object> NoBar(Grid place, List<string> failed)
+    {
+        static JsonObject Bare() => new() { ["title"] = "One last question", ["hideTitle"] = true, ["fadesIn"] = true, ["footer"] = new JsonArray("later") };
+        var seen = new List<object>();
+        foreach (var (takes, held) in new[] { ("screen.ask", Array.Empty<JsonNode>()), ("screen.own", [Node("own", "Heading", new JsonObject { ["text"] = "One last thing", ["level"] = 1 })]) })
+        {
+            var screen = await Fresh(place);
+            screen.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start")));
+            await Until(() => Buttons(screen).Any());
+            Buttons(screen).First().Focus(FocusState.Programmatic);
+            screen.Show(Catalog, Node("ask", "Screen.Page", Bare(), [.. held, Button("yes", "Yes"), Button("later", "Not now")]));
+            await Until(() => Focused(place) == takes && Buttons(screen).Count() == 3);
+            var first = Focused(place);
+            var stops = await TabThrough(screen, place);
+            if (first != takes || stops[0] != "screen.yes" || stops.Contains(takes)) failed.Add($"A page with no bar: focus went to {first}, and Tab from there to {string.Join(", ", stops)}.");
+            seen.Add(new { takes, first, stops });
+        }
+        // A long page whose only button is in its footer: the heading is no reason to leave out the stop that scrolls by key.
+        var tall = await Fresh(place);
+        tall.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start")));
+        await Until(() => Buttons(tall).Any());
+        tall.Show(Catalog, Node("ask", "Screen.Page", Bare(), [Node("own", "Heading", new JsonObject { ["text"] = "One last thing", ["level"] = 1 }), .. Enumerable.Range(1, 60).Select(i => Words($"row-{i}", $"Row {i}")), Button("later", "Not now")]));
+        await Until(() => Focused(place) == "screen.own" && Drawn(tall).Length == 1);
+        await Frames(3);
+        var on = Focused(place);
+        var scrolls = await TabThrough(tall, place);
+        if (on != "screen.own" || !scrolls.Contains("screen.ask.viewport") || !scrolls.Contains("screen.later") || scrolls.Contains("screen.own"))
+            failed.Add($"A long page with no bar: focus went to {on}, and Tab from there to {string.Join(", ", scrolls)}.");
+        seen.Add(new { takes = "screen.own", first = on, stops = scrolls });
+        return new { why = "A page with no bar is no Tab stop", seen };
     }
 
     // Where Tab lands three times on, then Shift+Tab three times back.

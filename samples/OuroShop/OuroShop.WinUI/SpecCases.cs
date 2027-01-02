@@ -143,7 +143,7 @@ internal sealed class SpecCases
         static JsonObject Node(string id, string component, JsonObject props, params JsonNode[] children) =>
             new() { ["id"] = id, ["component"] = component, ["props"] = props, ["children"] = new JsonArray(children) };
 
-        OuroScreen Make(string id, string title, bool refreshable, bool refreshing, string? fill, string layout, string? refreshLabel, params JsonNode[] content)
+        OuroScreen Make(string id, string title, bool refreshable, bool refreshing, string? fill, string layout, string? refreshLabel, JsonNode[] content, string[]? footer = null, bool hideTitle = false)
         {
             var catalog = OuroScreenRules.Catalog();
             var screen = new OuroScreen { Width = 600, Height = 300 };
@@ -157,6 +157,8 @@ internal sealed class SpecCases
                     ["refreshing"] = busy,
                     ["layout"] = layout,
                 };
+                if (hideTitle) props["hideTitle"] = true;
+                if (footer is not null) props["footer"] = new JsonArray([.. footer.Select(f => (JsonNode)f)]);
                 if (fill is not null) props["fill"] = fill;
                 if (refreshLabel is not null) props["refreshLabel"] = refreshLabel;
                 return Node(id, "Screen.Page", props, [..content.Select(n => n.DeepClone())]);
@@ -175,18 +177,29 @@ internal sealed class SpecCases
             return screen;
         }
 
-        Case("page", "plain", Make("plain", "Settings", false, false, null, "inset", null,
+        Case("page", "plain", Make("plain", "Settings", false, false, null, "inset", null, [
             Node("words", "Text", new JsonObject { ["text"] = "Dark at night" }),
-            Node("content", "Screen.Button", new JsonObject { ["label"] = "Open settings" })));
-        Case("page", "button-keeps-its-width", Make("button-keeps-its-width", "Album", false, false, null, "inset", null,
-            Node("content", "Screen.Button", new JsonObject { ["label"] = "Share" })));
-        Case("page", "own-colour-refreshable", Make("own-colour-refreshable", "The Toilet", true, false, "#6b3f1d", "edge", "Look for new ones",
+            Node("content", "Screen.Button", new JsonObject { ["label"] = "Open settings" })]));
+        Case("page", "button-keeps-its-width", Make("button-keeps-its-width", "Album", false, false, null, "inset", null, [
+            Node("content", "Screen.Button", new JsonObject { ["label"] = "Share" })]));
+        Case("page", "own-colour-refreshable", Make("own-colour-refreshable", "The Toilet", true, false, "#6b3f1d", "edge", "Look for new ones", [
             Node("maya", "Text", new JsonObject { ["text"] = "Maya" }),
             Node("leo", "Text", new JsonObject { ["text"] = "Leo" }),
-            Node("content", "Screen.Button", new JsonObject { ["label"] = "See photos" })));
-        Case("page", "refreshing", Make("refreshing", "Orders", true, true, null, "inset", null,
+            Node("content", "Screen.Button", new JsonObject { ["label"] = "See photos" })]));
+        Case("page", "refreshing", Make("refreshing", "Orders", true, true, null, "inset", null, [
             Node("lemons", "Text", new JsonObject { ["text"] = "Lemons" }),
-            Node("content", "Screen.Button", new JsonObject { ["label"] = "Open orders" })));
+            Node("content", "Screen.Button", new JsonObject { ["label"] = "Open orders" })]));
+        // Two of core's newest cases for a page. Each becomes a Case when the spec vendored here is from a release that has it.
+        Extra("page", "footer-stays", Make("footer-stays", "Flavour of the week", false, false, null, "inset", null, [
+            Node("lemon", "Text", new JsonObject { ["text"] = "Lemon" }),
+            Node("lime", "Text", new JsonObject { ["text"] = "Lime" }),
+            Node("mint", "Text", new JsonObject { ["text"] = "Mint" }),
+            Node("footer", "Screen.Button", new JsonObject { ["label"] = "Order" })], footer: ["footer"]));
+        Extra("page", "no-bar-with-footer", Make("no-bar-with-footer", "Reminders", false, false, null, "inset", null, [
+            Node("heading", "Heading", new JsonObject { ["text"] = "One last thing", ["level"] = 1 }),
+            Node("content", "Screen.Button", new JsonObject { ["label"] = "Set it up" }),
+            Node("footer", "Screen.Button", new JsonObject { ["label"] = "Not now", ["tone"] = "secondary", ["variant"] = "outline" }),
+            Node("note", "Text", new JsonObject { ["text"] = "You can do it later in Settings" })], footer: ["footer", "note"], hideTitle: true));
         Extra("page", "scrolling", Make("scrolling", "Long page", false, false, null, "inset", null,
             [..Enumerable.Range(1, 20).Select(i => Node($"long-{i}", "Text", new JsonObject { ["text"] = $"Long page row {i}" }))]));
     }

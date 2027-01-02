@@ -148,6 +148,8 @@ public sealed partial class OuroScreen : UserControl
         public Typing? Typing { get; set; }
         // It holds no other node, so it is a row or a part of one, which a page can keep in place.
         public bool Leaf { get; set; }
+        // Gives it back the alignment it had before a page's footer set its own.
+        public Action? Unfoot { get; set; }
     }
 
     public OuroScreen()
@@ -349,7 +351,7 @@ public sealed partial class OuroScreen : UserControl
         else if (changes) Fade();
         ForgetHolders();
         if (changes) FrameworkElementAutomationPeer.FromElement(this)?.RaiseStructureChangedEvent(AutomationStructureChangeType.ChildrenInvalidated, null);
-        if (takesFocus && top is OuroPage titled) titled.FocusTitle(() => ReferenceEquals(layer, current));
+        if (takesFocus && top is OuroPage titled) titled.FocusTitle(() => layer.Drawn.Values.Select(d => d.Element).OfType<OuroHeading>().FirstOrDefault(), () => ReferenceEquals(layer, current));
         AutomationProperties.SetName(this, isPage ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.
         if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused && !Focused(again))
@@ -373,10 +375,11 @@ public sealed partial class OuroScreen : UserControl
     private static bool Focused(Control part) => part.XamlRoot is { } root
         && FocusManager.GetFocusedElement(root) is DependencyObject now && (ReferenceEquals(now, part) || Within(now, part));
 
-    // A text field's focus is in the box inside it.
+    // A text field's focus is in the box inside it, and a heading is no Tab stop.
     private static void Refocus(Control part, FocusState how)
     {
         if (part is OuroTextField field) field.FocusInput(how);
+        else if (part is OuroHeading) OuroFocus.Take(part);
         else part.Focus(how);
     }
 
@@ -453,7 +456,7 @@ public sealed partial class OuroScreen : UserControl
         // A press that began on it ends here, so that it can't count if the page comes back before the finger lifts.
         if (!usable) LetGo(layer.Frame);
         // Tab past the last stop of a window comes in again at its first, and no GettingFocus handler can turn that away. So the page
-        // has no stops until it comes back. What has the focus keeps it until the new page's title takes it.
+        // has no stops until it comes back. What has the focus keeps it until the new page takes it.
         if (!usable) TakeStops(layer.Frame, layer.Stops);
         else
         {
@@ -468,8 +471,8 @@ public sealed partial class OuroScreen : UserControl
         if (from is UIElement { IsTabStop: true } stop)
         {
             stop.IsTabStop = false;
-            // A title is one only while it has the focus.
-            if (stop is not OuroPageTitle) stops.Add(stop);
+            // A heading, or a page with no bar, is one only while it has the focus.
+            if (stop is not (OuroHeading or OuroPage)) stops.Add(stop);
         }
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++) TakeStops(VisualTreeHelper.GetChild(from, i), stops);
     }
@@ -495,6 +498,7 @@ public sealed partial class OuroScreen : UserControl
         var props = node["props"]!.AsObject();
         var old = was.GetValueOrDefault(id) is { } w && w.Component == component ? w : null;
         var children = node["children"]!.AsArray().OfType<JsonObject>().ToArray();
+        old?.Unfoot?.Invoke();
         Drawn d;
         switch (component)
         {
@@ -541,6 +545,7 @@ public sealed partial class OuroScreen : UserControl
                 drawn[id] = d;
                 page.SetNodeId(id);
                 page.Title = Text(props, "title");
+                page.HideTitle = Flag(props, "hideTitle");
                 page.Fill = Text(props, "fill");
                 page.Refreshable = Flag(props, "refreshable");
                 page.Refreshing = Flag(props, "refreshing");
@@ -549,7 +554,13 @@ public sealed partial class OuroScreen : UserControl
                 var on = current!;
                 page.OnRefresh = origin => ActAndWait(on, new OuroScreenEvent(id, "refresh", null, origin));
                 page.SetLayout(Text(props, "layout"));
-                Sync(page.ChildrenPanel, children.Select(c => Draw(c, was)).ToList());
+                var kidsById = children.ToDictionary(c => c["id"]!.GetValue<string>(), StringComparer.Ordinal);
+                var footed = (props["footer"] as JsonArray ?? new JsonArray()).Select(n => n!.GetValue<string>()).ToList();
+                Sync(page.ChildrenPanel, children.Where(c => !footed.Contains(c["id"]!.GetValue<string>())).Select(c => Draw(c, was)).ToList());
+                var footer = footed.Select(f => Draw(kidsById[f], was)).ToList();
+                foreach (var f in footed) Foot(drawn[f]);
+                Sync(page.FooterPanel, footer);
+                page.FooterChanged();
                 page.Keep(places, kept => drawn.GetValueOrDefault(kept)?.Element);
                 break;
             default:
@@ -588,6 +599,21 @@ public sealed partial class OuroScreen : UserControl
         else if (d.Element is OuroTextField named) named.SpokenName = label;
         else if (label is not null) AutomationProperties.SetName(d.Element, label);
         return d.Element;
+    }
+
+    // A page's footer centres a line of words, and makes anything else as wide as itself.
+    private static void Foot(Drawn part)
+    {
+        var (line, element) = (part.Element as TextBlock, part.Element);
+        var (words, across) = (line?.TextAlignment ?? default, element.HorizontalAlignment);
+        if (line is not null) line.TextAlignment = TextAlignment.Center;
+        else element.HorizontalAlignment = HorizontalAlignment.Stretch;
+        part.Unfoot = () =>
+        {
+            if (line is not null) line.TextAlignment = words;
+            else element.HorizontalAlignment = across;
+            part.Unfoot = null;
+        };
     }
 
     private Drawn Container(string component, bool row, string shape)
@@ -691,9 +717,10 @@ public sealed partial class OuroScreen : UserControl
             case "Heading":
                 var level = OuroComposed.AsText(props["level"]) switch { "1" => 1, "3" => 3, _ => 2 };
                 var heading = new TextBlock { Text = Text(props, "text"), TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = level switch { 1 => 24, 3 => 16, _ => 20 } };
-                AutomationProperties.SetHeadingLevel(heading, level switch { 1 => AutomationHeadingLevel.Level1, 3 => AutomationHeadingLevel.Level3, _ => AutomationHeadingLevel.Level2 });
                 paint = () => heading.Foreground = OuroUI.Brush(OuroUI.SurfacePaint(heading).Text);
-                e = heading;
+                e = level == 1 ? new OuroHeading(heading) : heading;
+                AutomationProperties.SetHeadingLevel(e, level switch { 1 => AutomationHeadingLevel.Level1, 3 => AutomationHeadingLevel.Level3, _ => AutomationHeadingLevel.Level2 });
+                if (level == 1) AutomationProperties.SetName(e, heading.Text);
                 break;
             case "Text":
                 var muted = Text(props, "tone") == "muted";
