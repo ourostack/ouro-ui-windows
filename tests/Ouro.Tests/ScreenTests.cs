@@ -35,7 +35,7 @@ public class ScreenTests
     private static string[] Expected(JsonNode c, string? added = null) => c["problems"]!.AsArray().Select(p =>
     {
         var message = p!["message"]!.GetValue<string>();
-        if (added is not null) message = message.Replace($"{added}App.", "Screen.Button, Screen.TextField, Screen.Page, Screen.TwoPages, App.", StringComparison.Ordinal);
+        if (added is not null) message = message.Replace($"{added}App.", "Screen.Button, Screen.TextField, Screen.Centered, Screen.Page, Screen.TwoPages, App.", StringComparison.Ordinal);
         return $"{p["path"]!.GetValue<string>()} {message}";
     }).ToArray();
 
@@ -119,6 +119,40 @@ public class ScreenTests
             var got = Said(OuroScreenRules.TreeProblems(PageCatalog, c!["tree"]));
             Assert.True(Expected(c).Select(WithoutTabs).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
+    }
+
+    // Core's welcome page holds a Screen.Picture, which this kit doesn't draw yet (#221), so an app's own part with the same id stands in.
+    [Fact]
+    public void Every_core_centred_tree_case_gives_its_problems()
+    {
+        static void Swap(JsonNode? n)
+        {
+            if (n is not JsonObject o) return;
+            if (o["component"]?.GetValue<string>() == "Screen.Picture") (o["component"], o["props"]) = ("App.Note", new JsonObject { ["label"] = "A waving hand" });
+            foreach (var child in o["children"] as JsonArray ?? []) Swap(child);
+        }
+        var cases = PageCases["trees"]!.AsArray().Where(c => HasComponent(c!["tree"], "Screen.Centered")).ToList();
+        Assert.True(cases.Count >= 5, $"only {cases.Count} of core's trees have a centred group");
+        foreach (var c in cases)
+        {
+            var tree = c!["tree"]!.DeepClone();
+            Swap(tree);
+            var got = Said(OuroScreenRules.TreeProblems(PageCatalog, tree));
+            Assert.True(Expected(c).Select(WithoutTabs).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+        }
+    }
+
+    [SameReleaseFact(PageCasesFile, "vendor/core/components/centered.spec.json")]
+    public void Screen_Centered_has_its_spec_props()
+    {
+        var spec = Read("vendor/core/components/centered.spec.json");
+        var part = OuroScreenRules.Components["Screen.Centered"];
+        var gap = Assert.Single(spec["properties"]!.AsArray())!;
+        Assert.Equal(["gap", "children"], part.Spec.Props.Keys);
+        Assert.Equal(gap["values"]!.AsArray().Select(v => v!.GetValue<string>()), part.Spec.Props["gap"].Values);
+        Assert.Equal(gap["default"]!.GetValue<string>(), part.Spec.Props["gap"].Default);
+        Assert.Equal(OuroPropKind.Children, part.Spec.Props["children"].Kind);
+        Assert.Empty(part.Events);
     }
 
     [Fact]

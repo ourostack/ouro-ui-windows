@@ -160,6 +160,13 @@ public static class OuroScreenRules
                 ["submit"] = new("Return or Enter in the field. It sends no words, because a change goes first.", new Dictionary<string, OuroScreenField>()),
             },
             NamedBy: "label"),
+        ["Screen.Centered"] = new(
+            new("Part of a page with everything in the middle, such as the picture, the title and the words that open a welcome page. It fills the width. What isn't in it, such as the cards under it, stays as it is.", new Dictionary<string, OuroComposedProp>
+            {
+                ["gap"] = Choice("Space between its children, as in a Stack.", ["none", "small", "medium", "large"], "medium"),
+                ["children"] = new("What it holds, from the top down, as in a vertical Stack, except that each child that keeps its own width is in the middle, and so is every line of a Heading or a Text. Only its own children: what is inside one of them, such as the words in a Card or a vertical Stack, stays as it was.", OuroPropKind.Children, true),
+            }),
+            new Dictionary<string, OuroScreenEventSpec>()),
         ["Screen.Page"] = new(
             new("A whole screen: a bar with its title, under it what it holds, which scrolls and can be refreshed, and a footer that stays at the bottom. It is the root of its tree, or one of a Screen.TwoPages.", new Dictionary<string, OuroComposedProp>
             {

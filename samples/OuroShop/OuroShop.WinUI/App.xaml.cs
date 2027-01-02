@@ -1,6 +1,6 @@
 // Ouro Shop's start: one action runtime for the app, a window, and an App Action launch when there is one.
-// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen|screen-plain|screen-fades|screen-footer|screen-first-run|screen-two-pages|screen-typing|screen-typing-silent, --fold upright|across (with screen-two-pages: a fold through the middle of the window, half folded), --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
-// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), --fades FILE --cases FILE (replay core's fades cases, write what each step drew, and leave), --footer-check FILE --cases FILE (replay core's page footer cases on real pages, and leave), --two-pages-check FILE --cases FILE (the same for two pages), --typing FILE (check typing on an app's own screen, write what happened, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
+// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen|screen-plain|screen-fades|screen-footer|screen-first-run|screen-two-pages|screen-centered|screen-typing|screen-typing-silent, --fold upright|across (with screen-two-pages: a fold through the middle of the window, half folded), --direction rtl (with screen-centered: in Arabic, read from the right), --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
+// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), --fades FILE --cases FILE (replay core's fades cases, write what each step drew, and leave), --footer-check FILE --cases FILE (replay core's page footer cases on real pages, and leave), --two-pages-check FILE --cases FILE (the same for two pages), --centered-check FILE --cases FILE (the same for a centred group), --typing FILE (check typing on an app's own screen, write what happened, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Ouro.Actions;
@@ -70,6 +70,12 @@ public partial class App : Application
         if (Arg("--two-pages-check") is { } pages)
         {
             window = TwoPagesCheck.Start(pages, Arg("--cases") ?? throw new ArgumentException("--two-pages-check needs --cases <file>"));
+            window.Activate();
+            return;
+        }
+        if (Arg("--centered-check") is { } groups)
+        {
+            window = CenteredCheck.Start(groups, Arg("--cases") ?? throw new ArgumentException("--centered-check needs --cases <file>"));
             window.Activate();
             return;
         }

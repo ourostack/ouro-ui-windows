@@ -10,8 +10,8 @@ namespace Ouro.UI.Windows;
 
 internal static class OuroNames
 {
-    // A message's name holds what a person wrote, which no developer can fix.
-    private static readonly HashSet<string> Written = ["message"];
+    // A message's name holds what a person wrote, which no developer can fix, and a centred line is only words to read.
+    private static readonly HashSet<string> Written = ["message", "centered"];
     // These may go without a name: a line, a list of terms, a card with no title, a screen with no heading, and two pages, each named by its title.
     private static readonly HashSet<string> Nameless = ["separator", "description-list", "card", "screen", "two-pages"];
 

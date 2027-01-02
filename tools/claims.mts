@@ -32,7 +32,7 @@ const confirmOf = (id: string): string | undefined => {
 const vendor = new URL("../vendor/core/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const claims = (await json(join(vendor, "components.claims.json")))?.claims as { id: string; tier: string; appliesTo: string[] }[];
 /** The components this kit ships. Core specs more; each one joins here when its control does, with a check for each claim. */
-const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface", "page", "two-pages"];
+const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface", "page", "two-pages", "centered"];
 /** The panels that open over a page, and the bars of buttons: each holds buttons of its own (close, cancel, confirm, a reaction), which are its controls. */
 const PANELS = ["dialog", "sheet", "confirm-dialog", "reaction-bar", "message-list", "composer"];
 const specs = (await Promise.all((await readdir(join(vendor, "components"))).filter((f) => f.endsWith(".spec.json")).map((f) => json(join(vendor, "components", f))))).filter((s: any) => KIT.includes(s?.name));
@@ -45,15 +45,17 @@ if (missing.length) {
 /** Every dump, by the setting it was taken under. Each holds the list page and the gallery's two pages. */
 const settings = ["light", "dark", "contrast", "noanim", "text225"] as const;
 type Setting = (typeof settings)[number];
-const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-centered-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
 
 const report = (e: any): Record<string, string> => {
   const m = /ouro:([\w-]+);(.*)$/.exec(String(e?.itemStatus ?? ""));
   return m ? { kind: m[1]!, ...Object.fromEntries(m[2]!.split(";").filter(Boolean).map((kv) => kv.split("=") as [string, string])) } : {};
 };
 /** The kit's controls of one kind under a setting (a composer's Send button is judged by the composer's checks, since it can be unavailable or busy and a button's spec has no case for that), each with its self-report and the rest of its page, keyed by automation id or name. */
+/** A card on an app's own page with no heading in it: it has no title, and so no name and no words of its own to measure. */
+const untitled = (e: any) => String(e.automationId).startsWith("screen.") && !e.name;
 const of = (setting: Setting, kind: string) =>
-  dumps[setting].flatMap((d) => (d.elements as any[]).map((e) => ({ e, r: report(e), dpi: (d.systemDpi ?? 96) / 96, page: d.elements as any[] })).filter((x) => x.r.kind === kind && !(kind === "button" && x.e.automationId === "SendButton") && (scope === undefined || belongs(x, scope))));
+  dumps[setting].flatMap((d) => (d.elements as any[]).map((e) => ({ e, r: report(e), dpi: (d.systemDpi ?? 96) / 96, page: d.elements as any[] })).filter((x) => x.r.kind === kind && !(kind === "card" && untitled(x.e)) && !(kind === "button" && x.e.automationId === "SendButton") && (scope === undefined || belongs(x, scope))));
 /** What a component's own words and presses are drawn by: two pages have none but those of the pages they hold. */
 const drawnBy = (setting: Setting, kind: string) =>
   kind === "two-pages" ? of(setting, "page").filter((x) => x.page.some((e) => report(e).kind === kind && inside(x.e.rect, e.rect))) : of(setting, kind);
@@ -353,6 +355,17 @@ const asTree = (node: Node, stops: Stop[]): TreeNode => {
   return { role: node.role, name: node.name, states: [...node.states, ...(node.focusable ? ["focusable"] : [])], actions: node.actions, ...(at >= 0 ? { focus: at + 1 } : {}), children: node.children.map((n) => asTree(n, stops)) };
 };
 
+/** A group that is no stop of its own: a screen reader finds what each case holds, in order, and nothing for the group. */
+const heldInOrder = (kind: string) => all(casesOf(kind).map((c) => {
+  const r = reading(BASE, kind, c.id);
+  if (!r) return { ok: false, why: unread(BASE, kind, c.id) };
+  const flat = (n: Node): Node[] => [n, ...(n.role === "Button" ? [] : n.children.flatMap(flat))];
+  const nodes = flat(r.tree);
+  const heard = nodes.filter((n) => ["Image", "Text", "Button"].includes(n.role)).map((n) => `${n.states.some((s) => s.startsWith("heading")) ? "heading" : n.role.toLowerCase()} "${n.name}"`);
+  const want = (c.agent.children as { role: string; name: string }[]).map((n) => `${n.role} "${n.name}"`);
+  return { ok: heard.join() === want.join() && !nodes.some((n) => n.automationId === "screen.intro"), why: `${c.id}: reads ${heard.join(", ") || "nothing"}` };
+}), `${kind} cases read in order, with no stop for the group`);
+
 const checks: Record<string, (kind: string) => Result> = {
   "focus.order": (kind) => all(casesOf(kind).map((c) => {
     const r = reading(BASE, kind, c.id);
@@ -409,7 +422,7 @@ const checks: Record<string, (kind: string) => Result> = {
     return { ok: problems.length === 0, why: `${c.id}: ${problems.slice(0, 2).join(" ")}${cut(SAME_TREE_SETTINGS)}` };
   }), `${kind} cases with one tree under all ${SAME_TREE_SETTINGS.length} themes and modes`),
 
-  "name.spoken": (kind) => all(of("light", kind).map((x) => ({ ok: spoken[kind]!(x), why: `${key(x)}: ${x.e.controlType} "${x.e.name}" focusable ${x.e.isKeyboardFocusable} help "${x.e.helpText ?? ""}"` })), `${kind}s named and typed as the spec says`),
+  "name.spoken": (kind) => kind === "centered" ? heldInOrder(kind) : all(of("light", kind).map((x) => ({ ok: spoken[kind]!(x), why: `${key(x)}: ${x.e.controlType} "${x.e.name}" focusable ${x.e.isKeyboardFocusable} help "${x.e.helpText ?? ""}"` })), `${kind}s named and typed as the spec says`),
   "dismiss.reachable": (kind) => all(of("light", kind).map((x) => { const b = named(x.page, x.e, x.r.close); return { ok: Boolean(b) && b.isKeyboardFocusable, why: `${key(x)}: close "${x.r.close}" ${b ? `found, focusable ${b.isKeyboardFocusable}` : "not found inside it"}` }; }), `${kind}s with a named Close button a screen reader reaches`),
   "target.touch": (kind) => kind === "update-surface"
     ? all((["light", "text225"] as const).flatMap((s) => of(s, kind).map(buttonsFit)).concat(of("light", kind).flatMap(bannerLevel), of("light", kind).flatMap((x) => {
@@ -467,7 +480,7 @@ const rows = specs.flatMap((spec: any) =>
   }),
 );
 /** One line per spec case, in the shape of the xUnit lines the cross-kit grid already reads: a case passes when every check that applies to it holds and at least one ran. */
-const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "sheet", "update-surface", "page", "two-pages"];
+const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "sheet", "update-surface", "page", "two-pages", "centered"];
 const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap((spec: any) =>
   (spec.cases as PanelCase[]).map((c) => {
     scope = `gallery.${spec.name}.${c.id}`;

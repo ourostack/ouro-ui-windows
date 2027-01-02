@@ -54,6 +54,7 @@ internal sealed class SpecCases
         Words();
         Pages();
         TwoPages();
+        Centered();
         Fields();
         Navigation();
         Lists();
@@ -230,6 +231,25 @@ internal sealed class SpecCases
         Both("side-by-side", "wheel", null, 620, 300, new(true, 310, 310, false));
         Both("above-and-below", "wheel", "feed", 620, 600, new(false, 300, 300, true));
         Both("second-is-main", "feed", null, 620, 300, new(true, 310, 310, false));
+    }
+
+    private void Centered()
+    {
+        // As wide as the phone the cases' words are about.
+        void Group(string id, JsonObject props, params JsonNode[] held)
+        {
+            var screen = CenteredGallery.Screen();
+            (screen.Width, screen.HorizontalAlignment) = (320, HorizontalAlignment.Left);
+            if (id == "read-from-the-right") (screen.FlowDirection, screen.Language) = (FlowDirection.RightToLeft, "ar");
+            if (screen.Show(CenteredGallery.Catalog, CenteredGallery.Node("intro", "Screen.Centered", props, held)) is { Count: > 0 } problems) throw new InvalidOperationException(string.Join("; ", problems));
+            Case("centered", id, screen);
+        }
+        var question = "How would you like to be reminded to cook dinner?";
+        Group("welcome", new(), CenteredGallery.Hand("A waving hand"), CenteredGallery.Title("Welcome"), CenteredGallery.Words("words", "Cook with what you have."), CenteredGallery.Later("Not now"));
+        Group("title-on-two-lines", new(), CenteredGallery.Title(question));
+        Group("largest-text", new(), CenteredGallery.Title(question), CenteredGallery.Words("words", "You can change this later in Settings."), CenteredGallery.Later("Not now"));
+        Group("read-from-the-right", new(), CenteredGallery.Title("أهلاً بك في المطبخ"), CenteredGallery.Words("words", "اطبخ بما لديك في البيت."), CenteredGallery.Later("ليس الآن"));
+        Group("close-together", new() { ["gap"] = "small" }, CenteredGallery.Title("Welcome"), CenteredGallery.Words("words", "Cook with what you have."));
     }
 
     private void Fields()
