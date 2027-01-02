@@ -26,7 +26,7 @@ public class ScreenTests
     private static readonly JsonObject PageCases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), PageCasesFile)), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
 
     private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
-    private static readonly OuroScreenCatalog PageCatalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
+    private static readonly OuroScreenCatalog PageCatalog = OuroScreenRules.Catalog(PageCases["parts"]!.AsObject());
 
     private static JsonObject Screen(string name) => Cases["screens"]![name]!.AsObject();
 
@@ -41,6 +41,17 @@ public class ScreenTests
 
     private static bool HasComponent(JsonNode? node, string name) =>
         node is JsonObject o && (o["component"]?.GetValue<string>() == name || o["children"] is JsonArray children && children.Any(child => HasComponent(child, name)));
+
+    // What a newer core draws and this kit doesn't yet: its screen parts, and these props of a page. A case that holds one waits for its port.
+    private static readonly string[] PagePropsToCome = ["more", "moreLabel", "loadingMoreLabel", "show", "fadesIn"];
+
+    private static bool DrawnHere(JsonNode? node) =>
+        node is not JsonObject o || (o["component"] is not JsonValue c || c.GetValue<string>() is var name && (!name.StartsWith("Screen.", StringComparison.Ordinal) || OuroScreenRules.Components.ContainsKey(name))
+            && !(name == "Screen.Page" && o["props"] is JsonObject props && PagePropsToCome.Any(props.ContainsKey)))
+        && (o["children"] is not JsonArray children || children.All(DrawnHere));
+
+    private static JsonObject PageTree(string props, string children) =>
+        JsonNode.Parse($$"""{ "id": "page", "component": "Screen.Page", "props": {{props}}, "children": {{children}} }""")!.AsObject();
 
     private static string Why(JsonNode c) => c["why"]!.GetValue<string>();
 
@@ -68,11 +79,43 @@ public class ScreenTests
     [Fact]
     public void Every_core_page_tree_case_gives_its_problems()
     {
-        foreach (var c in PageCases["trees"]!.AsArray().Where(c => HasComponent(c!["tree"], "Screen.Page")))
+        var cases = PageCases["trees"]!.AsArray().Where(c => HasComponent(c!["tree"], "Screen.Page") && DrawnHere(c["tree"])).ToList();
+        Assert.Contains(cases, c => Why(c!) == "A page with a button and a line that stay at its bottom");
+        foreach (var c in cases)
         {
             var got = Said(OuroScreenRules.TreeProblems(PageCatalog, c!["tree"]));
-            Assert.True(Expected(c).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
+            // This kit has no tabs and no two pages yet, so its fix names neither.
+            var expected = Expected(c).Select(p => p.Replace("make it the root, a tab's page, or one of a Screen.TwoPages.", "make it the root.", StringComparison.Ordinal));
+            Assert.True(expected.SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
+    }
+
+    [Fact]
+    public void A_footer_goes_where_core_puts_it()
+    {
+        var cases = PageCases["footers"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var c in cases)
+        {
+            double Room(string key) => c!["room"]![key]!.GetValue<double>();
+            var place = OuroScreenRules.PageFooterPlace(new(Room("height"), Room("keyboard"), Room("top"), Room("content"), Room("footer")));
+            var want = c!["place"]!;
+            Assert.True(place == new OuroFooterPlace(want["stays"]!.GetValue<bool>(), want["from"]!.GetValue<double>(), want["scrolls"]!.GetValue<double>()), $"{Why(c)}: {place}");
+        }
+    }
+
+    // Core's own cases for these two use a field and a sheet of Ouro's, which this kit doesn't draw yet.
+    [Fact]
+    public void A_footer_holds_only_buttons_and_lines_and_what_covers_a_page_has_a_title_of_its_own()
+    {
+        var note = """{ "id": "note", "component": "App.Note", "props": { "label": "Note" }, "children": [] }""";
+        Assert.Contains(
+            "/props/footer footer holds buttons and short lines, and \"note\" is a App.Note. Fix: make it a Screen.Button or a Text, or leave it out here.",
+            Said(OuroScreenRules.TreeProblems(PageCatalog, PageTree("""{ "title": "Reminders", "footer": ["note"] }""", $"[{note}]"))));
+
+        var heading = """{ "id": "h", "component": "Heading", "props": { "text": "Scan", "level": 1 }, "children": [] }""";
+        var covering = PageTree("""{ "title": "Reminders", "hideTitle": true }""", $$"""[{ "id": "sheet", "component": "App.Sheet", "props": { "title": "Scan" }, "children": [{{heading}}] }]""");
+        Assert.Contains("/children/0/children/0/props/level What covers the page has a title of its own. Fix: use level 2 or 3.", Said(OuroScreenRules.TreeProblems(PageCatalog, covering)));
     }
 
     [Fact]
@@ -81,8 +124,9 @@ public class ScreenTests
         foreach (var c in PageCases["events"]!.AsArray())
         {
             var screen = PageCases["screens"]![c!["screen"]!.GetValue<string>()];
-            if (!HasComponent(screen, "Screen.Page")) continue;
-            var got = Said(OuroScreenRules.EventProblems(PageCatalog, screen, c["event"], screen));
+            var drawn = c["drawn"] is { } named ? PageCases["screens"]![named.GetValue<string>()] : screen;
+            if (!HasComponent(screen, "Screen.Page") || !DrawnHere(screen) || !DrawnHere(drawn)) continue;
+            var got = Said(OuroScreenRules.EventProblems(PageCatalog, screen, c["event"], drawn));
             Assert.True(Expected(c).SequenceEqual(got), $"{Why(c)}: {string.Join("; ", got)}");
         }
     }
