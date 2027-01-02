@@ -269,7 +269,7 @@ public sealed partial class OuroScreen : UserControl
 
     private static void Fields(JsonNode node, HashSet<string> ids)
     {
-        if (node["component"]!.GetValue<string>() == "Screen.TextField") ids.Add(node["id"]!.GetValue<string>());
+        if (node["component"]!.GetValue<string>() is "Screen.TextField" or "Screen.OtpField") ids.Add(node["id"]!.GetValue<string>());
         foreach (var child in node["children"]!.AsArray()) Fields(child!, ids);
     }
 
@@ -562,12 +562,13 @@ public sealed partial class OuroScreen : UserControl
                 button.IsBusy = Flag(props, "busy");
                 break;
             case "Screen.TextField":
+            case "Screen.OtpField":
                 // The same field on the page before carries on here, and one on a page that comes back holds what it held.
                 var typed = typedBefore.GetValueOrDefault(id) ?? (leaving.Remove(id, out var back) ? back : old?.Typing) ?? StartTyping(id);
-                d = old ?? Field(id);
+                d = old ?? Field(id, component == "Screen.OtpField");
                 d.Typing = typing[id] = typed;
                 drawn[id] = d;
-                Fill(typed, (OuroTextField)d.Element, props);
+                Fill(typed, d.Element is OuroOtpField otp ? otp.Field : (OuroTextField)d.Element, props);
                 break;
             case "Screen.Page":
                 var page = old?.Element as OuroPage ?? new OuroPage();
@@ -641,6 +642,7 @@ public sealed partial class OuroScreen : UserControl
         var label = props["@label"] is JsonValue l ? OuroComposed.AsText(l) : null;
         if (component == "Screen.Button") AutomationProperties.SetName(d.Element, label ?? Text(props, "label"));
         else if (d.Element is OuroTextField named) named.SpokenName = label;
+        else if (d.Element is OuroOtpField code) code.Field.SpokenName = label;
         // A centred group is no stop for a screen reader, so a name on it would say nothing.
         else if (label is not null && component != "Screen.Centered") AutomationProperties.SetName(d.Element, label);
         return d.Element;
@@ -681,15 +683,23 @@ public sealed partial class OuroScreen : UserControl
         return new Drawn("Screen.Button", button);
     }
 
-    private Drawn Field(string id)
+    private Drawn Field(string id, bool code)
     {
-        var box = new OuroTextField();
+        var otp = code ? new OuroOtpField() : null;
+        var box = otp?.Field ?? new OuroTextField();
         var on = current!;
         // Another control may show the field by now, as on the next page of a fade.
         Typing? Here() => typing.GetValueOrDefault(id) is { } t && ReferenceEquals(t.Box, box) ? t : null;
         box.TextChanged += (_, text) =>
         {
-            if (Here() is { Filling: false } t && t.Words.Type(text)) t.Pause.Start();
+            if (Here() is not { Filling: false } t || !t.Words.Type(text)) return;
+            if (code && text.Length == 6)
+            {
+                _ = Tell(t);
+                // Queue the app's answer after the native property's callback has finished.
+                DispatcherQueue.TryEnqueue(() => Answer(turns.Run()));
+            }
+            else t.Pause.Start();
         };
         box.ComposingChanged += composing =>
         {
@@ -698,8 +708,8 @@ public sealed partial class OuroScreen : UserControl
             // Windows can say that a word is finished before its last letters are in the box.
             else DispatcherQueue.TryEnqueue(() => Composed(t, box));
         };
-        box.Submitted += (_, _) => Act(on, new OuroScreenEvent(id, "submit"));
-        return new Drawn("Screen.TextField", box);
+        if (!code) box.Submitted += (_, _) => Act(on, new OuroScreenEvent(id, "submit"));
+        return new Drawn(code ? "Screen.OtpField" : "Screen.TextField", (FrameworkElement?)otp ?? box);
     }
 
     private Typing StartTyping(string id)
@@ -737,7 +747,7 @@ public sealed partial class OuroScreen : UserControl
         box.Placeholder = Text(props, "placeholder");
         box.Description = Text(props, "description");
         box.Error = Text(props, "error");
-        box.Type = Text(props, "type") switch { "email" => OuroTextFieldType.Email, "password" => OuroTextFieldType.Password, "tel" => OuroTextFieldType.Tel, "url" => OuroTextFieldType.Url, "search" => OuroTextFieldType.Search, _ => OuroTextFieldType.Text };
+        box.Type = box.CodeLength > 0 ? OuroTextFieldType.Number : Text(props, "type") switch { "email" => OuroTextFieldType.Email, "password" => OuroTextFieldType.Password, "tel" => OuroTextFieldType.Tel, "url" => OuroTextFieldType.Url, "search" => OuroTextFieldType.Search, _ => OuroTextFieldType.Text };
         box.Variant = Text(props, "variant") == "plain" ? OuroFrame.Plain : OuroFrame.Outline;
         box.Size = Text(props, "size") == "lg" ? OuroTextFieldSize.Large : OuroTextFieldSize.Medium;
         box.IsRequired = Flag(props, "required");
