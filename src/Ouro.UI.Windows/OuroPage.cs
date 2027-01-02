@@ -69,6 +69,8 @@ public sealed partial class OuroPage : UserControl
     private bool stays = true, placing, pullHeld;
     private double margin = 16, covered, seenHeight;
     private InputPane? keyboard;
+    private ulong keyboardWindow;
+    private bool asking, askAgain;
     private TaskCompletionSource? refreshCleared;
 
     public OuroPage()
@@ -116,17 +118,21 @@ public sealed partial class OuroPage : UserControl
         whole.ViewChanged += (_, e) => { if (!e.IsIntermediate) HoldPull(); };
         SizeChanged += (_, _) =>
         {
-            if (keyboard is { Visible: true } up) Cover(up.OccludedRect);
+            AskKeyboard();
             PlaceSoon();
         };
         bar.SizeChanged += (_, _) => PlaceSoon();
         foot.SizeChanged += (_, _) => PlaceSoon();
         Loaded += (_, _) =>
         {
-            HearKeyboard();
+            AskKeyboard();
             PlaceSoon();
         };
-        Unloaded += (_, _) => StopHearingKeyboard();
+        Unloaded += (_, _) =>
+        {
+            Covered = 0;
+            AskKeyboard();
+        };
         scroll.Content = children;
         pull.Content = scroll;
         pull.RefreshRequested += OnPullRefresh;
@@ -405,24 +411,49 @@ public sealed partial class OuroPage : UserControl
         scroll.VerticalScrollBarVisibility = stays ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
     }
 
-    private void HearKeyboard()
+    // Windows' touch keyboard is another process. While the page waits for its answer, this thread goes on taking messages, and one that reaches
+    // WinUI while it is raising an event closes the app: a finger held as the page loaded did. So it is asked in a turn of its own, never in an event.
+    private void AskKeyboard()
     {
-        if (keyboard is not null || XamlRoot?.ContentIslandEnvironment is not { } island) return;
-        try { keyboard = InputPaneInterop.GetForWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(island.AppWindowId)); }
-        // An edition of Windows without the touch keyboard: nothing ever covers the page.
-        catch (COMException) { return; }
-        keyboard.Showing += OnKeyboard;
-        keyboard.Hiding += OnKeyboard;
-        Cover(keyboard.OccludedRect);
+        askAgain = true;
+        if (asking) return;
+        asking = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.High, () =>
+        {
+            try
+            {
+                // The page can load, leave or change size during the wait too.
+                while (askAgain)
+                {
+                    askAgain = false;
+                    HearKeyboard();
+                }
+            }
+            // An edition of Windows without the touch keyboard, or a window that has closed: nothing covers the page.
+            catch (COMException) { }
+            finally { asking = false; }
+        });
     }
 
-    private void StopHearingKeyboard()
+    private void HearKeyboard()
     {
-        if (keyboard is null) return;
-        keyboard.Showing -= OnKeyboard;
-        keyboard.Hiding -= OnKeyboard;
-        keyboard = null;
-        Covered = 0;
+        var window = IsLoaded && XamlRoot?.ContentIslandEnvironment is { } island ? island.AppWindowId : default;
+        if (keyboard is { } old && keyboardWindow != window.Value)
+        {
+            keyboard = null;
+            old.Showing -= OnKeyboard;
+            old.Hiding -= OnKeyboard;
+        }
+        if (window.Value == 0) return;
+        if (keyboard is null)
+        {
+            var pane = InputPaneInterop.GetForWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(window));
+            (keyboard, keyboardWindow) = (pane, window.Value);
+            pane.Showing += OnKeyboard;
+            pane.Hiding += OnKeyboard;
+        }
+        if (!keyboard.Visible) return;
+        var over = keyboard.OccludedRect;
+        if (IsLoaded) Cover(over);
     }
 
     private void OnKeyboard(InputPane sender, InputPaneVisibilityEventArgs e)
@@ -430,7 +461,7 @@ public sealed partial class OuroPage : UserControl
         // The page keeps what has focus in it in view itself, so Windows doesn't move the window for it. Anywhere else, such as in a dialog over the page, Windows does.
         if (DispatcherQueue.HasThreadAccess && OuroFocus.Within(this)) e.EnsuredFocusedElementInView = true;
         var over = e.OccludedRect;
-        DispatcherQueue.TryEnqueue(() => { if (keyboard is not null) Cover(over); });
+        DispatcherQueue.TryEnqueue(() => { if (IsLoaded) Cover(over); });
     }
 
     // A keyboard that is away, or floats, covers nothing: its height is 0.

@@ -202,6 +202,7 @@ internal sealed class FooterCheck
 
     private async Task Keyboard()
     {
+        await AsksOutsideEvents();
         foreach (var (name, footer) in new[] { ("the footer sits on it", 60.0), ("the footer scrolls", 220.0) })
         {
             Fresh(390);
@@ -221,6 +222,24 @@ internal sealed class FooterCheck
             await Settle();
             Say($"The keyboard goes again after {name}", ReferenceEquals(Focused, field) && Y(field) >= 43 && Y(field) + Field <= Y(Foot) + 1 && Near(FootEnds, 700), $"field {Y(field):0.#}, footer at {Y(Foot):0.#}");
         }
+    }
+
+    // Windows' keyboard answers from another process, and WinUI closes the app when a message reaches it during that wait in one of its events.
+    private async Task AsksOutsideEvents()
+    {
+        canvas.Children.Clear();
+        var asked = new OuroPage { Title = "Reminders", Width = 390, Height = 600 };
+        bool Hears() => typeof(OuroPage).GetField("keyboard", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(asked) is not null;
+        // These run after the page's own handlers for the same events.
+        bool? loading = null, leaving = null;
+        asked.Loaded += (_, _) => loading = Hears();
+        asked.Unloaded += (_, _) => leaving = Hears();
+        canvas.Children.Add(asked);
+        await Settle();
+        var loaded = Hears();
+        canvas.Children.Clear();
+        await Settle();
+        Say("A page asks Windows for its keyboard after the event that loads it, and lets go of it after the one that takes it away", loading == false && loaded && leaving == true && !Hears(), $"has it while loading {loading}, then {loaded}, while leaving {leaving}, then {Hears()}");
     }
 
     private async Task Bare()
