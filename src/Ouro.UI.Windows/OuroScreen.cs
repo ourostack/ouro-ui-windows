@@ -90,6 +90,8 @@ public sealed partial class OuroScreen : UserControl
     // From the back to the front; more than one only during a fade.
     private readonly List<Layer> layers = [];
     private Layer? current;
+    // How many times another page has taken the place of the one before.
+    private int turnsOver;
     private OuroScreenPages? showing;
     private bool fading;
     private long? fadeBegan;
@@ -184,17 +186,15 @@ public sealed partial class OuroScreen : UserControl
     }
 
     // A press that began on a page does nothing once another has taken its place, even where that one has a part with the same id.
-    private void Act(Layer on, OuroScreenEvent e)
-    {
-        if (ReferenceEquals(on, current)) Answer(turns.Act(e));
-        else turns.Refuse(e);
-    }
+    private void Act(Layer on, OuroScreenEvent e) => Answer(turns.Act(e, Still(on)));
 
-    private Task ActAndWait(Layer on, OuroScreenEvent e)
+    private Task ActAndWait(Layer on, OuroScreenEvent e) => turns.ActAndWait(e, Still(on));
+
+    // Asked when the event's turn comes, as the app may have changed the page while it waited.
+    private Func<bool> Still(Layer on)
     {
-        if (ReferenceEquals(on, current)) return turns.ActAndWait(e);
-        turns.Refuse(e);
-        return Task.CompletedTask;
+        var (here, then) = (ReferenceEquals(on, current), turnsOver);
+        return () => here && then == turnsOver;
     }
 
     // The app's answer runs on, and anything it throws reaches the app as a Click handler's would.
@@ -235,6 +235,7 @@ public sealed partial class OuroScreen : UserControl
         var isPage = tree["component"]!.GetValue<string>() == "Screen.Page";
         // A page fills the screen and scrolls itself. Anything else is as tall as it needs.
         layer.Frame.VerticalAlignment = isPage ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        if (!ReferenceEquals(layer, current)) turnsOver++;
         current = layer;
         layer.Id = next.Current;
         var was = layer.Drawn;
@@ -313,7 +314,7 @@ public sealed partial class OuroScreen : UserControl
             layers.Remove(gone);
             root.Children.Remove(gone.Frame);
         }
-        showing = new OuroScreenPages([current.Id], current.Id);
+        showing = new OuroScreenPages(new[] { current.Id }, current.Id);
         ForgetHolders();
         Report();
     }

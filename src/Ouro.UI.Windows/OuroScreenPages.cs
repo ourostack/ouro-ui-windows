@@ -19,11 +19,11 @@ internal sealed record OuroScreenPages(IReadOnlyList<string> Pages, string Curre
     public static OuroScreenPages Next(OuroScreenPages? showing, JsonObject root, bool reducedMotion)
     {
         var current = root["id"]!.GetValue<string>();
-        var alone = new OuroScreenPages([current], current);
+        var alone = new OuroScreenPages(new[] { current }, current);
         if (showing is null || reducedMotion) return alone;
         if (current == showing.Current) return showing;
         if (!FadesIn(root)) return alone;
-        return new(showing.Pages.Contains(current) ? showing.Pages : [.. showing.Pages, current], current);
+        return new(showing.Pages.Contains(current) ? showing.Pages : showing.Pages.Append(current).ToArray(), current);
     }
 
     /// <summary>Whether focus goes to the root's title: a page that fades in says where the person is now, with reduced motion too.</summary>

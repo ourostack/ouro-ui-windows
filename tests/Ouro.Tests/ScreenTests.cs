@@ -362,6 +362,20 @@ public class ScreenTests
     }
 
     [Fact]
+    public async Task A_second_tap_is_refused_once_another_page_has_taken_over_even_with_a_button_of_the_same_id()
+    {
+        var there = true;
+        var (turns, got, gate) = Turns(Photos(3), _ => { there = false; return Photos(3); });
+        var first = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer), () => there);
+        _ = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer), () => there);
+        gate.SetResult();
+        await first;
+        Assert.Single(got);
+        Assert.Equal((1, 1), (turns.Counted, turns.Refused));
+        Assert.Equal("/id \"send\" is no longer on the screen.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+    }
+
+    [Fact]
     public async Task A_queued_refresh_waits_for_its_turn_and_is_refused_when_the_page_is_still_refreshing()
     {
         var gate = new TaskCompletionSource();

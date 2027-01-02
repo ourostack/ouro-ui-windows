@@ -52,7 +52,7 @@ internal static class ScreenFades
         var screen = new OuroScreen();
         AutomationProperties.SetAutomationId(screen, "gallery.screen");
         JsonObject Join(bool fadesIn) => Page("join", "Welcome aboard", fadesIn,
-            Button("go", "Start"), Button("later", "Start in a moment"), Words("said", $"Pressed: {pressed}"));
+            Button("go", "Start"), Button("later", "Start in a moment"), Button("peek", "Look ahead and come back"), Words("said", $"Pressed: {pressed}"));
         JsonObject Ask() => Page("ask", "One last question", true,
             Button("go", "Yes, remind me"), Button("back", "Back"), Words("said", $"Pressed: {pressed}"));
         screen.OnEvent = async e =>
@@ -64,6 +64,11 @@ internal static class ScreenFades
                 _ = Later();
                 return;
             }
+            if (e.Id == "peek")
+            {
+                _ = Peek();
+                return;
+            }
             await Task.Yield();
             screen.Show(Catalog, e.Id == "back" ? Join(true) : Ask());
         };
@@ -71,6 +76,14 @@ internal static class ScreenFades
         {
             await Task.Delay(1500);
             screen.Show(Catalog, Ask());
+        }
+        // Back before the other page is all there, so this one is the same page.
+        async Task Peek()
+        {
+            await Task.Delay(1500);
+            screen.Show(Catalog, Ask());
+            await Task.Delay(100);
+            screen.Show(Catalog, Join(true));
         }
         screen.Show(Catalog, Join(false));
         return screen;
@@ -144,7 +157,7 @@ internal static class ScreenFades
                     if (!right) failed.Add($"{why}: {act.ToJsonString()}: {what}");
                 }
                 Check(pages.SequenceEqual(Strings(step["pages"])), $"drew {string.Join(", ", pages)}");
-                Check(readPages.SequenceEqual([step["current"]!.GetValue<string>()]), $"a screen reader finds {string.Join(", ", readPages)}");
+                Check(readPages.SequenceEqual(new[] { step["current"]!.GetValue<string>() }), $"a screen reader finds {string.Join(", ", readPages)}");
                 Check(readButtons.SequenceEqual(Strings(step["uses"])), $"a screen reader can use {string.Join(", ", readButtons)}");
                 Check(touched.SequenceEqual(Strings(step["uses"])), $"a finger can use {string.Join(", ", touched)}");
                 if (step.AsObject().ContainsKey("focus"))
@@ -192,30 +205,44 @@ internal static class ScreenFades
         return new { why = "The fade itself", ms = clock.ElapsedMilliseconds, newPage = during.Select(f => Math.Round(f[1], 3)) };
     }
 
-    // Windows' setting turned off partway ends the fade there. The setting takes its time to arrive, so this tries a few times to catch a fade partway.
+    // Windows' setting turned off partway ends the fade there: it is over sooner than 300 ms after it was asked for, which no fade that runs
+    // its time can be. The setting takes its time to arrive, so each try asks for the page a little before the last one's did.
     private static async Task<object> EndsWithTheSetting(Grid place, List<string> failed)
     {
         var tries = new List<object>();
         var caught = false;
+        var arrives = 0L;
         for (var i = 0; i < 8 && !caught; i++)
         {
             await Animate(true);
             var screen = await Fresh(place);
             screen.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start")));
             await Until(() => screen.IsLoaded);
-            screen.Show(Catalog, Page("ask", "One last question", true, Button("yes", "Yes")));
             var last = 0.0;
             void Frame(object? sender, object e)
             {
                 if (Drawn(screen) is { Length: 2 } two) last = ((FrameworkElement)VisualTreeHelper.GetParent(two[1])).Opacity;
             }
             CompositionTarget.Rendering += Frame;
-            _ = Task.Run(() => SetAnimations(false));
+            var sent = Stopwatch.StartNew();
+            var setting = Task.Run(() => SetAnimations(false));
+            var arrived = Arrives();
+            async Task<long> Arrives()
+            {
+                await Until(() => !OuroUI.AnimationsEnabled);
+                return sent.ElapsedMilliseconds;
+            }
+            await Task.Delay((int)Math.Max(0, arrives - 120));
+            var took = Stopwatch.StartNew();
+            screen.Show(Catalog, Page("ask", "One last question", true, Button("yes", "Yes")));
+            var began = Drawn(screen).Length == 2;
             await Until(() => Drawn(screen).Length == 1);
+            took.Stop();
             CompositionTarget.Rendering -= Frame;
-            caught = last < 0.9;
-            tries.Add(new { lastOpacity = Math.Round(last, 3) });
-            await Until(() => !OuroUI.AnimationsEnabled);
+            caught = began && took.ElapsedMilliseconds < 300;
+            arrives = await arrived;
+            await setting;
+            tries.Add(new { began, arrives, endedAfter = took.ElapsedMilliseconds, lastOpacity = Math.Round(last, 3) });
         }
         await Animate(true);
         if (!caught) failed.Add("Animations turned off during a fade: no fade ended early.");
@@ -279,7 +306,7 @@ internal static class ScreenFades
         await Until(() => Drawn(screen).Length == 1);
         if (!during) failed.Add("The old page: the fade was over before every check.");
         if (oldPressed > 0) failed.Add("The old page: its button reached the app.");
-        if (!got.SequenceEqual(["ask go"])) failed.Add($"The new page during a fade: the app got {string.Join(", ", got)}.");
+        if (!got.SequenceEqual(new[] { "ask go" })) failed.Add($"The new page during a fade: the app got {string.Join(", ", got)}.");
         if (stolen || stops.Any(s => s.EndsWith("old page", StringComparison.Ordinal))) failed.Add($"The old page took focus: {string.Join(", ", stops)}{(stolen ? ", and when asked to" : "")}.");
         if (stops.Skip(1).Any(s => s == "screen.ask.title")) failed.Add($"Tab stopped on the title: {string.Join(", ", stops)}.");
         return new { why = "The page before acts as if it has gone", got, stops, stolen, during };

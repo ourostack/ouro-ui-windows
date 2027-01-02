@@ -220,15 +220,22 @@ $result.refreshAddsAbove = $newest.Current.Name -eq "New photo added just now" -
 # One page fades in over another: focus is on its title, once, and the old page has gone.
 function Start-Fades { Start-Screen "screen-fades" "screen.go" }
 Start-Fades
-$old = 0; $new = 0
-Tap (Spot "screen.go")
-$clock = [Diagnostics.Stopwatch]::StartNew()
-while ($clock.ElapsedMilliseconds -lt 1500) {
-  # The new page is looked for first, so the old one found after it was still there beside it.
-  if (Find "screen.ask") { $new++; if (Find "screen.join") { $old++ } }
+$old = 0; $during = 0
+# A slow machine can miss one whole fade, so this goes back and looks again until it has seen one.
+for ($try = 0; $try -lt 5 -and $during -eq 0; $try++) {
+  if ($try -gt 0) { Tap (Spot "screen.back"); Start-Sleep -Milliseconds 1500 }
+  Tap (Spot "screen.go")
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($clock.ElapsedMilliseconds -lt 1500) {
+    if ((Find "screen.ask")) {
+      $found = Find "screen.join"
+      # The screen says it still draws both, so the old one was there to be found.
+      if ((Report).pages -eq "join,ask") { $during++; if ($found) { $old++ } }
+    }
+  }
 }
-$result.fadeReads = "the new page $new times, the old one beside it $old"
-$result.fadeHidesTheOldPage = $new -gt 0 -and $old -eq 0
+$result.fadeReads = "$during times during a fade, the old page found in $old, after $try tries"
+$result.fadeHidesTheOldPage = $during -gt 0 -and $old -eq 0
 $result.fadeFocusesTheTitle = $script:Uia::FocusedElement.Current.AutomationId -eq "screen.ask.title"
 $title = Find "screen.ask.title"
 $heading = [int]$title.GetCurrentPropertyValue($script:HeadingLevel)
@@ -249,6 +256,17 @@ Settle
 $r = Report
 $result.fadeHeld = "$((Find "screen.said").Current.Name), on $($r.current)"
 $result.fadeHeldPressDoesNothing = $r.current -eq "ask" -and (Find "screen.said").Current.Name -eq "Pressed: join later"
+
+# The same, but the first page is back before the finger lifts: the press ended when the page did.
+Start-Fades
+$go = Spot "screen.go"
+Tap (Spot "screen.peek")
+Start-Sleep -Milliseconds 500
+[OuroScreenTouch]::Hold($go[0], $go[1], 2000)
+Settle
+$r = Report
+$result.fadeHeldBack = "$((Find "screen.said").Current.Name), on $($r.current)"
+$result.fadeHeldPressStaysOver = $r.current -eq "join" -and (Find "screen.said").Current.Name -eq "Pressed: join peek"
 
 if ($Film) {
   Add-Type -AssemblyName System.Drawing

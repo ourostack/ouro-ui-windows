@@ -9,7 +9,7 @@ namespace Ouro.UI.Windows;
 /// <summary>A screen's events, in turn: each is checked when its turn comes, and only one that counts reaches the app.</summary>
 internal sealed class OuroScreenTurns
 {
-    private readonly Queue<(JsonObject Event, JsonObject Drawn, TaskCompletionSource? Completion)> waiting = new();
+    private readonly Queue<(JsonObject Event, JsonObject Drawn, Func<bool>? Still, TaskCompletionSource? Completion)> waiting = new();
     private bool answering;
 
     /// <summary>The catalog the newest tree passed with.</summary>
@@ -34,31 +34,24 @@ internal sealed class OuroScreenTurns
 
     /// <summary>
     /// A person did something to the tree on the screen now. The task ends when every event waiting has had its turn; an
-    /// event that arrives while another is being answered waits, and the task for it ends at once.
+    /// event that arrives while another is being answered waits, and the task for it ends at once. <paramref name="still"/> is
+    /// asked when its turn comes: false when the page it was done to has given way to another, whatever that one holds.
     /// </summary>
-    public Task Act(OuroScreenEvent e)
+    public Task Act(OuroScreenEvent e, Func<bool>? still = null)
     {
         if (Tree is null) return Task.CompletedTask;
-        waiting.Enqueue((e.ToJson(), Tree, null));
+        waiting.Enqueue((e.ToJson(), Tree, still, null));
         return Turns();
     }
 
     /// <summary>Acts like <see cref="Act"/> but completes when this event has had its turn, even if it waited.</summary>
-    public Task ActAndWait(OuroScreenEvent e)
+    public Task ActAndWait(OuroScreenEvent e, Func<bool>? still = null)
     {
         if (Tree is null) return Task.CompletedTask;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        waiting.Enqueue((e.ToJson(), Tree, completion));
+        waiting.Enqueue((e.ToJson(), Tree, still, completion));
         _ = Turns();
         return completion.Task;
-    }
-
-    /// <summary>Refuses what a person did to a page that another has taken the place of, whatever that one holds.</summary>
-    public void Refuse(OuroScreenEvent e)
-    {
-        Refused++;
-        Refusal = new OuroTreeProblem("/id", $"{OuroJson.Write(JsonValue.Create(e.Id))} is no longer on the screen.");
-        Changed?.Invoke();
     }
 
     private async Task Turns()
@@ -71,7 +64,9 @@ internal sealed class OuroScreenTurns
             {
                 try
                 {
-                    IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") } : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
+                    IReadOnlyList<OuroTreeProblem> problems = Catalog is null || Tree is null ? new[] { new OuroTreeProblem("", "The screen shows no tree.") }
+                        : next.Still?.Invoke() == false ? new[] { new OuroTreeProblem("/id", $"{OuroJson.Write(next.Event["id"]!)} is no longer on the screen.") }
+                        : OuroScreenRules.EventProblems(Catalog, Tree, next.Event, next.Drawn);
                     if (problems.Count > 0)
                     {
                         // A refused event does nothing.

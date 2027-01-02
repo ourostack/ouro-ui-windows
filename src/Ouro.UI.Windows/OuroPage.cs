@@ -357,7 +357,11 @@ internal sealed partial class OuroPageTitle : UserControl
         IsTabStop = false;
         UseSystemFocusVisuals = false;
         Content = words;
-        LostFocus += (_, _) => IsTabStop = false;
+        LostFocus += (_, _) =>
+        {
+            // Another window in front leaves it the focused part of this one.
+            if (XamlRoot is { } at && FocusManager.GetFocusedElement(at) is { } now && !ReferenceEquals(now, this)) IsTabStop = false;
+        };
     }
 
     public void Take()
