@@ -97,6 +97,8 @@ public sealed partial class OuroScreen : UserControl
     // How many times another page has taken the place of the one before.
     private int turnsOver;
     private OuroScreenPages? showing;
+    // Something in the newest tree covers its pages.
+    private bool covered;
     private bool fading;
     private long? fadeBegan;
     // The newest root's controls: current's.
@@ -251,7 +253,7 @@ public sealed partial class OuroScreen : UserControl
         Answer(turns.Act(e, Still(on)));
     }
 
-    private Task ActAndWait(Layer on, OuroScreenEvent e)
+    private Task<bool> ActAndWait(Layer on, OuroScreenEvent e)
     {
         _ = Owed();
         return turns.ActAndWait(e, Still(on));
@@ -338,6 +340,7 @@ public sealed partial class OuroScreen : UserControl
         drawn = layer.Drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
         typedBefore = typing;
         typing = new(StringComparer.Ordinal);
+        covered = OuroScreenMore.IsCovered(tree, Catalog!);
         var top = Draw(tree, was);
         if (layer.Frame.Children.Count != 1 || !ReferenceEquals(layer.Frame.Children[0], top))
         {
@@ -362,7 +365,7 @@ public sealed partial class OuroScreen : UserControl
                 alone.ComeBack(Rows(layer.Drawn));
             }
         }
-        if (takesFocus && (two?.Main ?? top as OuroPage) is { } titled) titled.FocusTitle(() => OwnHeading(layer, titled), () => ReferenceEquals(layer, current));
+        if (takesFocus && (two?.Main ?? top as OuroPage) is { Brings: false } titled) titled.FocusTitle(() => OwnHeading(layer, titled), () => ReferenceEquals(layer, current));
         AutomationProperties.SetName(this, isPage ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.
         if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused && two?.Shows(again) != false && !Focused(again))
@@ -594,6 +597,12 @@ public sealed partial class OuroScreen : UserControl
                 Sync(page.FooterPanel, footer);
                 page.FooterChanged();
                 page.Keep(places, kept => drawn.GetValueOrDefault(kept)?.Element);
+                page.Find = named => on.Drawn.GetValueOrDefault(named)?.Element;
+                page.Own = () => OwnHeading(on, page);
+                page.OnMore = origin => ActAndWait(on, new OuroScreenEvent(id, "more", null, origin));
+                page.OnShown = part => ActAndWait(on, new OuroScreenEvent(id, "shown", new JsonObject { ["part"] = part }));
+                page.SetMore(Text(props, "more"), Text(props, "moreLabel"), Text(props, "loadingMoreLabel"), OuroScreenMore.FromTheEnd(node, Catalog!), covered);
+                page.SetShow(Text(props, "show"));
                 break;
             case "Screen.TwoPages":
                 var two = old?.Element as OuroTwoPages ?? new OuroTwoPages();

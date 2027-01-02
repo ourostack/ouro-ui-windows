@@ -117,6 +117,40 @@ internal sealed class OuroFocus
         if (!control.Focus(FocusState.Programmatic)) control.IsTabStop = false;
     }
 
+    /// <summary>
+    /// Gives the focus to something that is no Tab stop of its own, such as a line of words, with no ring, until the focus moves on.
+    /// <paramref name="then"/> runs after that.
+    /// </summary>
+    internal static void TakeOnce(FrameworkElement element, Action then)
+    {
+        if (element is OuroHeading or OuroPage)
+        {
+            Take((Control)element);
+            return;
+        }
+        var (stop, ring) = (element.IsTabStop, element.UseSystemFocusVisuals);
+        element.IsTabStop = true;
+        element.UseSystemFocusVisuals = false;
+        element.LostFocus += Lost;
+        element.Unloaded += Left;
+        if (!element.Focus(FocusState.Programmatic)) Back();
+
+        void Lost(object sender, RoutedEventArgs e)
+        {
+            // Another window in front leaves it the focused part of this one.
+            if (element.XamlRoot is { } at && ReferenceEquals(FocusManager.GetFocusedElement(at), element)) return;
+            Back();
+        }
+        void Left(object sender, RoutedEventArgs e) => Back();
+        void Back()
+        {
+            element.LostFocus -= Lost;
+            element.Unloaded -= Left;
+            (element.IsTabStop, element.UseSystemFocusVisuals) = (stop, ring);
+            then();
+        }
+    }
+
     internal static Control? First(UIElement element) =>
         element is Control { IsTabStop: true, IsEnabled: true, Visibility: Visibility.Visible } control ? control : FocusManager.FindFirstFocusableElement(element) as Control;
 

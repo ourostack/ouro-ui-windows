@@ -10,7 +10,7 @@ namespace Ouro.UI.Windows;
 /// <summary>A screen's events, in turn: each is checked when its turn comes, and only one that counts reaches the app.</summary>
 internal sealed class OuroScreenTurns
 {
-    private sealed record Waiting(JsonObject Event, OuroScreenCatalog? Catalog, JsonObject Drawn, Func<bool>? Still = null, TaskCompletionSource? Completion = null, bool Typed = false, bool Again = false, bool Held = false);
+    private sealed record Waiting(JsonObject Event, OuroScreenCatalog? Catalog, JsonObject Drawn, Func<bool>? Still = null, TaskCompletionSource<bool>? Completion = null, bool Typed = false, bool Again = false, bool Held = false);
 
     private readonly Queue<Waiting> waiting = new();
     private bool answering;
@@ -47,11 +47,11 @@ internal sealed class OuroScreenTurns
         return Turns();
     }
 
-    /// <summary>Acts like <see cref="Act"/> but completes when this event has had its turn, even if it waited, and fails when the app fails on it.</summary>
-    public Task ActAndWait(OuroScreenEvent e, Func<bool>? still = null)
+    /// <summary>Acts like <see cref="Act"/> but completes when this event has had its turn, even if it waited, and fails when the app fails on it. Says whether the event counted.</summary>
+    public Task<bool> ActAndWait(OuroScreenEvent e, Func<bool>? still = null)
     {
-        if (Tree is null) return Task.CompletedTask;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Tree is null) return Task.FromResult(false);
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         waiting.Enqueue(new(e.ToJson(), Catalog, Tree, still, completion, Held: true));
         Observe(Turns());
         return completion.Task;
@@ -65,7 +65,7 @@ internal sealed class OuroScreenTurns
     public Task Add(OuroScreenEvent change, bool again = false)
     {
         if (Tree is null) return Task.CompletedTask;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         waiting.Enqueue(new(change.ToJson(), Catalog, Tree, null, completion, Typed: true, again));
         return completion.Task;
     }
@@ -98,7 +98,7 @@ internal sealed class OuroScreenTurns
         Refused++;
         Refusal = why;
         Changed?.Invoke();
-        next.Completion?.TrySetResult();
+        next.Completion?.TrySetResult(false);
     }
 
     // What a person typed counts even when its field has gone since: then it is checked against the tree they typed it in.
@@ -123,7 +123,7 @@ internal sealed class OuroScreenTurns
                 {
                     if (next.Again && Tree is { } newest && Edit(newest, next.Event["id"]!.GetValue<string>()) == OuroJson.Write(next.Event["value"]!["edit"]!))
                     {
-                        next.Completion?.TrySetResult();
+                        next.Completion?.TrySetResult(true);
                         continue;
                     }
                     var problems = Faults(next);
@@ -135,7 +135,7 @@ internal sealed class OuroScreenTurns
                     Counted++;
                     Changed?.Invoke();
                     if (Answer is { } answer) await answer(Read(next.Event));
-                    next.Completion?.TrySetResult();
+                    next.Completion?.TrySetResult(true);
                 }
                 catch (Exception error)
                 {

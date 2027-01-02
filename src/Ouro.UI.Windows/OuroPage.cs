@@ -16,7 +16,7 @@ using VirtualKeyModifiers = global::Windows.System.VirtualKeyModifiers;
 
 namespace Ouro.UI.Windows;
 
-/// <summary>A whole app screen: a fixed title bar above content that scrolls and can be refreshed, and a footer that stays at the bottom.</summary>
+/// <summary>A whole app screen: a fixed title bar above content that scrolls, can be refreshed and can get more at its end, and a footer that stays at the bottom.</summary>
 /// <remarks>
 /// Where the footer goes is core's rule (<see cref="OuroScreenRules.PageFooterPlace"/>). Both ways are one tree, so a change from one to the
 /// other keeps each control, its focus and a press in progress: while the footer stays, <c>scroll</c> scrolls what is above it; otherwise
@@ -102,7 +102,8 @@ public sealed partial class OuroPage : UserControl
         layout.Children.Add(bar);
         layout.Children.Add(announcement);
 
-        children.Spacing = 16;
+        held.Spacing = 16;
+        StartMore();
         // A finger that lands between the rows or under the last one pulls too: what holds them fills the view, and has a background to touch.
         children.Background = OuroUI.Brush(0);
         scroll.SizeChanged += (_, _) => { FillView(); Overflow(); };
@@ -193,7 +194,7 @@ public sealed partial class OuroPage : UserControl
 
     internal Func<OuroPressOrigin, Task>? OnRefresh { get; set; }
 
-    internal StackPanel ChildrenPanel => children;
+    internal StackPanel ChildrenPanel => held;
 
     /// <summary>What stays at the bottom, from the top down. Call <see cref="FooterChanged"/> when it holds other things.</summary>
     internal StackPanel FooterPanel => footer;
@@ -320,6 +321,8 @@ public sealed partial class OuroPage : UserControl
         AutomationProperties.SetAutomationId(heading, $"screen.{id}.title");
         AutomationProperties.SetAutomationId(refresh, $"screen.{id}.refresh");
         AutomationProperties.SetAutomationId(announcement, $"screen.{id}.refresh-status");
+        AutomationProperties.SetAutomationId(moreButton, $"screen.{id}.more");
+        AutomationProperties.SetAutomationId(moreStatus, $"screen.{id}.more-status");
         NameViewport();
     }
 
@@ -335,7 +338,7 @@ public sealed partial class OuroPage : UserControl
         var inset = value != "edge";
         margin = inset ? 16 : 0;
         Inset();
-        children.Spacing = inset ? 16 : 0;
+        held.Spacing = inset ? 16 : 0;
         HoldPull();
         FillView();
     }
@@ -380,11 +383,12 @@ public sealed partial class OuroPage : UserControl
         Overflow();
         ShowLine();
         // After the scroller has its place again, so this moves it only when what has focus would be out of view.
-        if (focused is not null)
+        if (focused is not null && goingTo is null)
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
                 if (focused.IsLoaded) focused.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
             });
+        LookSoon();
     }
 
     // The footer stops staying, or stays again. The page scrolls equally far either way (core's rule), so it keeps its place.
@@ -394,6 +398,8 @@ public sealed partial class OuroPage : UserControl
         var at = was.VerticalOffset - (pullHeld && ReferenceEquals(was, scroll) ? 2 : 0);
         var hadFocus = was.FocusState != FocusState.Unfocused;
         stays = next;
+        // A scroll to what show names starts again from the other scroller, once that one has its place.
+        StopWatching();
         children.MinHeight = 0;
         ReleasePull();
         foreach (var (scroller, on) in new[] { (scroll, stays), (whole, !stays) })
@@ -587,14 +593,14 @@ public sealed partial class OuroPage : UserControl
         }
     }
 
-    // Said once each time a refresh starts; gone when it ends, so nothing reads an empty line.
-    private void Announce(string words)
+    // Said once each time the page starts to get something; gone when it ends, so nothing reads an empty line.
+    private void Announce(TextBlock line, string words)
     {
-        if (announcement.Text == words) return;
-        announcement.Text = words;
-        announcement.Visibility = words.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (words.Length > 0 && hasRoom && announcement.IsLoaded)
-            FrameworkElementAutomationPeer.CreatePeerForElement(announcement)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        if (line.Text == words) return;
+        line.Text = words;
+        line.Visibility = words.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (words.Length > 0 && hasRoom && line.IsLoaded)
+            FrameworkElementAutomationPeer.CreatePeerForElement(line)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void Refresh()
@@ -642,11 +648,16 @@ public sealed partial class OuroPage : UserControl
         }
         AutomationProperties.SetName(this, Title);
         AutomationProperties.SetName(heading, Title);
-        Announce(IsBusy ? RefreshingLabel : "");
+        Announce(announcement, IsBusy ? RefreshingLabel : "");
+        RefreshMore();
+        var (spinner, spinnerBehind) = moreButton.SpinnerPaint;
+        var (line, inner) = MarkPaint;
         OuroUI.Report(this, IsBusy ? RefreshingLabel : "", "page",
             ("title", OuroPaint.Hex(words)), ("surface", OuroPaint.Hex(barFill)),
             ("button", OuroPaint.Hex(own?.Words ?? button.Label)), ("buttonBehind", OuroPaint.Hex(own?.Fill ?? button.Behind(barFill))),
             ("hideTitle", HideTitle), ("refreshable", Refreshable), ("refreshing", IsBusy), ("refreshLabel", RefreshLabel), ("refreshTarget", Math.Round(refresh.ActualHeight)), ("pressScale", OuroUI.PressScale),
+            ("more", moreButton.Visibility == Visibility.Visible), ("loadingMore", asks.Busy), ("moreSpinner", OuroPaint.Hex(spinner)), ("moreBehind", OuroPaint.Hex(spinnerBehind)),
+            ("marked", markedId), ("mark", OuroPaint.Hex(line)), ("markInner", OuroPaint.Hex(inner)),
             ("trimmed", title.IsTextTrimmed), ("textHeight", Math.Round(title.ActualHeight)));
         HoldPull();
         PlaceSoon();

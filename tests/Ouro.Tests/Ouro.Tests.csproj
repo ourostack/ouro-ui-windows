@@ -38,5 +38,7 @@
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTyping.cs" Link="Kit\OuroScreenTyping.cs" />
     <!-- Which pages OuroScreen draws while one fades in over another. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenPages.cs" Link="Kit\OuroScreenPages.cs" />
+    <!-- When a page asks for more by itself, and what it still has to bring into view. -->
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenMore.cs" Link="Kit\OuroScreenMore.cs" />
   </ItemGroup>
 </Project>

@@ -90,6 +90,18 @@ public sealed partial class OuroButton : Button
         set { onFill = value; Refresh(); }
     }
 
+    /// <summary>Its spinner takes the theme's primary in place of its words' colour.</summary>
+    internal bool PrimarySpinner { get; init; }
+
+    /// <summary>What its spinner and its fill are drawn in.</summary>
+    internal (uint Spinner, uint Fill) SpinnerPaint => Spin(OuroUI.Paint(this, Tone, Variant));
+
+    private (uint Spinner, uint Fill) Spin(OuroPaintResult on)
+    {
+        var fill = on.Behind(OuroUI.Surface(this));
+        return (PrimarySpinner && !OuroUI.HighContrast ? OuroPaint.Readable(OuroUI.Argb(OuroUI.Colors(this).Primary), fill, on.Label, OuroPaint.GraphicContrast) : on.Label, fill);
+    }
+
     /// <summary>It shows a symbol in place of its words, as wide as it is high.</summary>
     internal bool IsSymbol { get; init; }
 
@@ -207,7 +219,7 @@ public sealed partial class OuroButton : Button
         {
             spinner.IsActive = IsBusy;
             spinner.Visibility = IsBusy ? Visibility.Visible : Visibility.Collapsed;
-            spinner.Foreground = Foreground;
+            spinner.Foreground = OuroUI.Brush(Spin(paint).Spinner);
         }
         OuroUI.Report(this, IsBusy ? "Busy" : "", "button",
             ("tone", Tone), ("variant", Variant), ("fill", OuroPaint.Hex(paint.Fill)), ("label", OuroPaint.Hex(paint.Label)),
