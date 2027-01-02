@@ -70,7 +70,7 @@ internal sealed class OuroScreenMore
     }
 
     /// <summary>Everything the page holds without its footer, the last row first and then from the end up. Empty for a page that holds nothing.</summary>
-    public static IReadOnlyList<string> FromTheEnd(JsonObject page, OuroScreenCatalog catalog)
+    public static string[] FromTheEnd(JsonObject page, OuroScreenCatalog catalog)
     {
         static IEnumerable<string> Up(IEnumerable<JsonObject> nodes) => nodes.Reverse().SelectMany(n => Up(n["children"]!.AsArray().OfType<JsonObject>()).Append(Id(n)));
         var footer = Footer(page);

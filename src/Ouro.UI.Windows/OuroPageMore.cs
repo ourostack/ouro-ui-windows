@@ -40,7 +40,7 @@ public sealed partial class OuroPage
     private bool coveredByPart, looking, seen;
     // The button had focus as more came or the button went: what the page held until then, the last row first. Focus goes on from there.
     private IReadOnlyList<string>? focusAfter;
-    private IReadOnlyList<string> order = [];
+    private string[] order = [];
 
     // A scroll to what show names: where to, where it was when last looked at, and how many looks found it standing still.
     private double? goingTo;
@@ -106,10 +106,10 @@ public sealed partial class OuroPage
     /// What the newest tree says about more at the end. <paramref name="ids"/> is everything the page holds without its footer, the last row first and
     /// then from the end up. <paramref name="isCovered"/> says that something covers the page.
     /// </summary>
-    internal void SetMore(string says, string label, string loading, IReadOnlyList<string> ids, bool isCovered)
+    internal void SetMore(string says, string label, string loading, string[] ids, bool isCovered)
     {
         var busy = asks.Busy;
-        asks.Set(says, ids.Count > 0 ? ids[0] : null);
+        asks.Set(says, ids.Length > 0 ? ids[0] : null);
         moreButton.Label = label.Length > 0 ? label : "Show more";
         (loadingMoreLabel, coveredByPart) = (loading.Length > 0 ? loading : "Loading more", isCovered);
         if (focusAfter is null && (busy || !asks.Offers) && moreButton.Visibility == Visibility.Visible && OuroFocus.Within(moreButton)) focusAfter = order;
