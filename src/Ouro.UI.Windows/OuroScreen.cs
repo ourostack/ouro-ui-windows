@@ -6,6 +6,10 @@
 //
 // It has its own map of parts and shares none with OuroComposedSurface: a card never draws Screen.Button, and a screen
 // never draws an agent's ActionButton. Controls are kept by node id, so a part that moves keeps its focus and state.
+//
+// A root with fadesIn fades in over the one before (OuroScreenPages). Each root on the screen is a layer with controls of its
+// own, so one that goes keeps what it holds until it has gone, and two can use the same id. Only the newest can be used.
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -14,6 +18,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Ouro.Actions;
+using Ouro.UI.Hx.Tokens;
 
 namespace Ouro.UI.Windows;
 
@@ -24,11 +29,11 @@ namespace Ouro.UI.Windows;
 /// </summary>
 public sealed class OuroScreenPartContext
 {
-    private readonly OuroScreen screen;
+    private readonly Action<OuroScreenEvent> act;
 
-    internal OuroScreenPartContext(OuroScreen screen, string id, JsonObject node, IReadOnlyList<FrameworkElement> children)
+    internal OuroScreenPartContext(Action<OuroScreenEvent> act, string id, JsonObject node, IReadOnlyList<FrameworkElement> children)
     {
-        this.screen = screen;
+        this.act = act;
         Id = id;
         Node = node;
         Children = children;
@@ -53,7 +58,7 @@ public sealed class OuroScreenPartContext
     /// Says what a person did: one of the part's events, with its value. It reaches the app only if it counts when its
     /// turn comes (<see cref="OuroScreenRules.EventProblems"/>). A screen reader's action sends the same event as a finger.
     /// </summary>
-    public void Send(string name, JsonObject? value = null, OuroPressOrigin? origin = null) => screen.Act(new OuroScreenEvent(Id, name, value, origin));
+    public void Send(string name, JsonObject? value = null, OuroPressOrigin? origin = null) => act(new OuroScreenEvent(Id, name, value, origin));
 
     internal void Set(JsonObject node, IReadOnlyList<FrameworkElement> children)
     {
@@ -80,10 +85,32 @@ public sealed class OuroScreenPartContext
 /// </example>
 public sealed partial class OuroScreen : UserControl
 {
-    private readonly StackPanel root = new();
+    private readonly Grid root = new();
     private readonly OuroScreenTurns turns = new();
+    // From the back to the front; more than one only during a fade.
+    private readonly List<Layer> layers = [];
+    private Layer? current;
+    // How many times another page has taken the place of the one before.
+    private int turnsOver;
+    private OuroScreenPages? showing;
+    private bool fading;
+    private long? fadeBegan;
+    // The newest root's controls: current's.
     private Dictionary<string, Drawn> drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<FrameworkElement, Panel> holder = [];
+
+    // One root on the screen.
+    private sealed class Layer
+    {
+        public Grid Frame { get; } = new();
+        public string Id { get; set; } = "";
+        public Dictionary<string, Drawn> Drawn { get; set; } = new(StringComparer.Ordinal);
+        // Where the fade takes it from, and to.
+        public double From { get; set; } = 1;
+        public double To { get; set; } = 1;
+        // The Tab stops taken from it while another page has its place.
+        public List<UIElement> Stops { get; } = [];
+    }
 
     // One control the screen drew, by the id of its node.
     private sealed class Drawn(string component, FrameworkElement element)
@@ -95,6 +122,10 @@ public sealed partial class OuroScreen : UserControl
         public Panel? Holds { get; init; }
         public OuroScreenPartContext? Context { get; init; }
         public Action? Paint { get; init; }
+        // It holds no other node, so it is a row or a part of one, which a page can keep in place.
+        public bool Leaf { get; set; }
+        // Gives it back the alignment it had before a page's footer set its own.
+        public Action? Unfoot { get; set; }
     }
 
     public OuroScreen()
@@ -104,6 +135,7 @@ public sealed partial class OuroScreen : UserControl
         Content = root;
         turns.Changed += Report;
         OuroUI.Follow(this, Repaint);
+        Unloaded += (_, _) => EndFade();
     }
 
     /// <summary>
@@ -152,7 +184,17 @@ public sealed partial class OuroScreen : UserControl
         return problems;
     }
 
-    internal void Act(OuroScreenEvent e) => Answer(turns.Act(e));
+    // A press that began on a page does nothing once another has taken its place, even where that one has a part with the same id.
+    private void Act(Layer on, OuroScreenEvent e) => Answer(turns.Act(e, Still(on)));
+
+    private Task ActAndWait(Layer on, OuroScreenEvent e) => turns.ActAndWait(e, Still(on));
+
+    // Asked when the event's turn comes, as the app may have changed the page while it waited.
+    private Func<bool> Still(Layer on)
+    {
+        var (here, then) = (ReferenceEquals(on, current), turnsOver);
+        return () => here && then == turnsOver;
+    }
 
     // The app's answer runs on, and anything it throws reaches the app as a Click handler's would.
     private static async void Answer(Task turn) => await turn;
@@ -170,20 +212,48 @@ public sealed partial class OuroScreen : UserControl
     private void Render(JsonObject tree)
     {
         var focused = XamlRoot is { } xamlRoot && FocusManager.GetFocusedElement(xamlRoot) is Control f ? f : null;
+        var before = IsLoaded ? showing : null;
+        var next = OuroScreenPages.Next(before, tree, !OuroUI.AnimationsEnabled);
+        var takesFocus = OuroScreenPages.TakesFocus(before, tree);
+        var changes = showing?.Current != next.Current;
+        // A page that comes back before it has gone is still here. One that fades in starts afresh, and any other change keeps the
+        // controls of the ids it still has.
+        var layer = layers.Find(l => l.Id == next.Current) ?? (takesFocus ? null : current);
+        if (layer is null)
+        {
+            layer = new Layer();
+            layer.Frame.Opacity = next.Pages.Count > 1 ? 0 : 1;
+            layers.Add(layer);
+            root.Children.Add(layer.Frame);
+            OnlyWhileCurrent(layer);
+        }
+        // Focus on a page that is going stays out of this one, which may have a part with the same id.
+        if (takesFocus || focused is null || !Within(focused, layer.Frame)) focused = null;
         var focusedId = focused is null ? "" : AutomationProperties.GetAutomationId(focused);
         var state = focused?.FocusState ?? FocusState.Unfocused;
-        var was = drawn;
-        drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
+        var isPage = tree["component"]!.GetValue<string>() == "Screen.Page";
+        // A page fills the screen and scrolls itself. Anything else is as tall as it needs.
+        layer.Frame.VerticalAlignment = isPage ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        if (!ReferenceEquals(layer, current)) turnsOver++;
+        current = layer;
+        layer.Id = next.Current;
+        var was = layer.Drawn;
+        drawn = layer.Drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
         var top = Draw(tree, was);
-        if (root.Children.Count != 1 || !ReferenceEquals(root.Children[0], top))
+        if (layer.Frame.Children.Count != 1 || !ReferenceEquals(layer.Frame.Children[0], top))
         {
             Detach(top);
-            root.Children.Clear();
-            root.Children.Add(top);
+            layer.Frame.Children.Clear();
+            layer.Frame.Children.Add(top);
         }
-        var kept = drawn.Values.Select(d => d.Element).ToHashSet();
-        foreach (var gone in holder.Keys.Where(e => !kept.Contains(e)).ToArray()) holder.Remove(gone);
-        AutomationProperties.SetName(this, FirstHeading(tree) ?? "");
+        showing = next;
+        foreach (var l in layers) Usable(l, ReferenceEquals(l, layer));
+        if (next.Pages.Count == 1) EndFade();
+        else if (changes) Fade();
+        ForgetHolders();
+        if (changes) FrameworkElementAutomationPeer.FromElement(this)?.RaiseStructureChangedEvent(AutomationStructureChangeType.ChildrenInvalidated, null);
+        if (takesFocus && top is OuroPage titled) titled.FocusTitle(() => layer.Drawn.Values.Select(d => d.Element).OfType<OuroHeading>().FirstOrDefault(), () => ReferenceEquals(layer, current));
+        AutomationProperties.SetName(this, isPage ? "" : FirstHeading(tree) ?? "");
         // The part that had focus has it again, wherever it is now.
         if (focusedId.StartsWith("screen.", StringComparison.Ordinal) && drawn.GetValueOrDefault(focusedId["screen.".Length..])?.Element is Control again && state != FocusState.Unfocused)
         {
@@ -195,13 +265,122 @@ public sealed partial class OuroScreen : UserControl
                 once = (_, _) =>
                 {
                     again.Loaded -= once;
-                    again.Focus(how);
+                    if (again is OuroHeading) OuroFocus.Take(again);
+                    else again.Focus(how);
                 };
                 again.Loaded += once;
             }
         }
         if (IsLoaded) Repaint();
     }
+
+    // The new page goes to full and each one in front of it to clear, from where they are now; any behind it stays as it is.
+    private void Fade()
+    {
+        var at = layers.IndexOf(current!);
+        for (var i = 0; i < layers.Count; i++)
+        {
+            layers[i].From = layers[i].Frame.Opacity;
+            layers[i].To = i < at ? layers[i].From : i == at ? 1 : 0;
+        }
+        fadeBegan = null;
+        if (fading) return;
+        fading = true;
+        CompositionTarget.Rendering += Step;
+    }
+
+    private void Step(object? sender, object e)
+    {
+        // Animations turned off during a fade end it. Windows' event for that can come after the fade is over, so each frame asks.
+        if (!OuroUI.AnimationsEnabled)
+        {
+            EndFade();
+            return;
+        }
+        // The clock starts with the new page's first frame, so one that is slow to lay out still fades.
+        if (!current!.Frame.IsLoaded) return;
+        fadeBegan ??= Stopwatch.GetTimestamp();
+        var ease = OuroTokens.Ease.Out;
+        var t = Stopwatch.GetElapsedTime(fadeBegan.Value).TotalMilliseconds / OuroTokens.Duration.Slow;
+        var done = OuroScreenPages.Ease(t, ease.X1, ease.Y1, ease.X2, ease.Y2);
+        foreach (var l in layers) l.Frame.Opacity = l.From + (l.To - l.From) * done;
+        if (t >= 1) EndFade();
+    }
+
+    // Only the current page is drawn from here on. Nothing is said and the focus stays where it is.
+    private void EndFade()
+    {
+        if (fading) CompositionTarget.Rendering -= Step;
+        fading = false;
+        if (current is null || showing is null) return;
+        current.Frame.Opacity = 1;
+        if (layers.Count == 1) return;
+        foreach (var gone in layers.Where(l => !ReferenceEquals(l, current)).ToArray())
+        {
+            layers.Remove(gone);
+            root.Children.Remove(gone.Frame);
+        }
+        showing = new OuroScreenPages(new[] { current.Id }, current.Id);
+        ForgetHolders();
+        Report();
+    }
+
+    private void ForgetHolders()
+    {
+        var kept = layers.SelectMany(l => l.Drawn.Values).Select(d => d.Element).ToHashSet();
+        foreach (var gone in holder.Keys.Where(e => !kept.Contains(e)).ToArray()) holder.Remove(gone);
+    }
+
+    // A page that is going has no Tab stops (Usable). One it makes later gives way to the first or last of the current page.
+    private void OnlyWhileCurrent(Layer layer) => layer.Frame.GettingFocus += (_, e) =>
+    {
+        if (ReferenceEquals(layer, current) || current is null) return;
+        var to = e.Direction is FocusNavigationDirection.Previous or FocusNavigationDirection.Up or FocusNavigationDirection.Left
+            ? FocusManager.FindLastFocusableElement(current.Frame) : FocusManager.FindFirstFocusableElement(current.Frame);
+        if (to is null || !e.TrySetNewFocusedElement(to)) e.TryCancel();
+    };
+
+    private static void Usable(Layer layer, bool usable)
+    {
+        if (layer.Frame.IsHitTestVisible == usable) return;
+        layer.Frame.IsHitTestVisible = usable;
+        // A press that began on it ends here, so that it can't count if the page comes back before the finger lifts.
+        if (!usable) LetGo(layer.Frame);
+        // Tab past the last stop of a window comes in again at its first, and no GettingFocus handler can turn that away. So the page
+        // has no stops until it comes back. What has the focus keeps it until the new page takes it.
+        if (!usable) TakeStops(layer.Frame, layer.Stops);
+        else
+        {
+            foreach (var stop in layer.Stops) stop.IsTabStop = true;
+            layer.Stops.Clear();
+        }
+        foreach (var d in layer.Drawn.Values) if (d.Element is OuroPage page) page.Gone = !usable;
+    }
+
+    private static void TakeStops(DependencyObject from, List<UIElement> stops)
+    {
+        if (from is UIElement { IsTabStop: true } stop)
+        {
+            stop.IsTabStop = false;
+            // A heading, or a page with no bar, is one only while it has the focus.
+            if (stop is not (OuroHeading or OuroPage)) stops.Add(stop);
+        }
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++) TakeStops(VisualTreeHelper.GetChild(from, i), stops);
+    }
+
+    private static void LetGo(DependencyObject from)
+    {
+        if (from is UIElement e)
+        {
+            e.ReleasePointerCaptures();
+            // A scroll that a finger or its flick began stops where it is: the page's own, and any inside it.
+            e.CancelDirectManipulations();
+        }
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++) LetGo(VisualTreeHelper.GetChild(from, i));
+    }
+
+    /// <summary>Whether UI Automation finds this part of the screen: everything but a page that is going.</summary>
+    internal bool Finds(DependencyObject part) => !layers.Any(l => !ReferenceEquals(l, current) && (ReferenceEquals(l.Frame, part) || Within(part, l.Frame)));
 
     private FrameworkElement Draw(JsonObject node, Dictionary<string, Drawn> was)
     {
@@ -210,6 +389,7 @@ public sealed partial class OuroScreen : UserControl
         var props = node["props"]!.AsObject();
         var old = was.GetValueOrDefault(id) is { } w && w.Component == component ? w : null;
         var children = node["children"]!.AsArray().OfType<JsonObject>().ToArray();
+        old?.Unfoot?.Invoke();
         Drawn d;
         switch (component)
         {
@@ -240,6 +420,32 @@ public sealed partial class OuroScreen : UserControl
                 button.IsEnabled = !Flag(props, "disabled");
                 button.IsBusy = Flag(props, "busy");
                 break;
+            case "Screen.Page":
+                var page = old?.Element as OuroPage ?? new OuroPage();
+                // Read before anything moves: the rows first, then what holds them.
+                var places = page.Places(was.Where(p => p.Key != id).OrderBy(p => p.Value.Leaf ? 0 : 1).Select(p => (p.Key, p.Value.Element)));
+                d = old ?? new Drawn(component, page);
+                drawn[id] = d;
+                page.SetNodeId(id);
+                page.Title = Text(props, "title");
+                page.HideTitle = Flag(props, "hideTitle");
+                page.Fill = Text(props, "fill");
+                page.Refreshable = Flag(props, "refreshable");
+                page.Refreshing = Flag(props, "refreshing");
+                page.RefreshLabel = Text(props, "refreshLabel") is { Length: > 0 } refreshLabel ? refreshLabel : "Refresh";
+                page.RefreshingLabel = Text(props, "refreshingLabel") is { Length: > 0 } refreshingLabel ? refreshingLabel : "Refreshing";
+                var on = current!;
+                page.OnRefresh = origin => ActAndWait(on, new OuroScreenEvent(id, "refresh", null, origin));
+                page.SetLayout(Text(props, "layout"));
+                var kidsById = children.ToDictionary(c => c["id"]!.GetValue<string>(), StringComparer.Ordinal);
+                var footed = (props["footer"] as JsonArray ?? new JsonArray()).Select(n => n!.GetValue<string>()).ToList();
+                Sync(page.ChildrenPanel, children.Where(c => !footed.Contains(c["id"]!.GetValue<string>())).Select(c => Draw(c, was)).ToList());
+                var footer = footed.Select(f => Draw(kidsById[f], was)).ToList();
+                foreach (var f in footed) Foot(drawn[f]);
+                Sync(page.FooterPanel, footer);
+                page.FooterChanged();
+                page.Keep(places, kept => drawn.GetValueOrDefault(kept)?.Element);
+                break;
             default:
                 if (component.StartsWith("App.", StringComparison.Ordinal))
                 {
@@ -255,7 +461,8 @@ public sealed partial class OuroScreen : UserControl
                     else
                     {
                         foreach (var kid in kids) Detach(kid);
-                        var part = new OuroScreenPartContext(this, id, (JsonObject)node.DeepClone(), kids);
+                        var of = current!;
+                        var part = new OuroScreenPartContext(e => Act(of, e), id, (JsonObject)node.DeepClone(), kids);
                         made = new Drawn(component, Parts[component](part)) { Context = part };
                     }
                     drawn[id] = made;
@@ -267,12 +474,28 @@ public sealed partial class OuroScreen : UserControl
                 drawn[id] = d;
                 break;
         }
+        d.Leaf = children.Length == 0;
         // What UI Automation reads.
         AutomationProperties.SetAutomationId(d.Element, "screen." + id);
         var label = props["@label"] is JsonValue l ? OuroComposed.AsText(l) : null;
         if (component == "Screen.Button") AutomationProperties.SetName(d.Element, label ?? Text(props, "label"));
         else if (label is not null) AutomationProperties.SetName(d.Element, label);
         return d.Element;
+    }
+
+    // A page's footer centres a line of words, and makes anything else as wide as itself.
+    private static void Foot(Drawn part)
+    {
+        var (line, element) = (part.Element as TextBlock, part.Element);
+        var (words, across) = (line?.TextAlignment ?? default, element.HorizontalAlignment);
+        if (line is not null) line.TextAlignment = TextAlignment.Center;
+        else element.HorizontalAlignment = HorizontalAlignment.Stretch;
+        part.Unfoot = () =>
+        {
+            if (line is not null) line.TextAlignment = words;
+            else element.HorizontalAlignment = across;
+            part.Unfoot = null;
+        };
     }
 
     private Drawn Container(string component, bool row, string shape)
@@ -284,8 +507,10 @@ public sealed partial class OuroScreen : UserControl
 
     private Drawn Button(string id)
     {
-        var button = new OuroButton();
-        button.Click += (_, _) => Act(new OuroScreenEvent(id, "press", null, button.PressOrigin));
+        // As wide as its words need, from the leading edge of a column (core's Stack).
+        var button = new OuroButton { HorizontalAlignment = HorizontalAlignment.Left };
+        var on = current!;
+        button.Click += (_, _) => Act(on, new OuroScreenEvent(id, "press", null, button.PressOrigin));
         return new Drawn("Screen.Button", button);
     }
 
@@ -300,9 +525,10 @@ public sealed partial class OuroScreen : UserControl
             case "Heading":
                 var level = OuroComposed.AsText(props["level"]) switch { "1" => 1, "3" => 3, _ => 2 };
                 var heading = new TextBlock { Text = Text(props, "text"), TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = level switch { 1 => 24, 3 => 16, _ => 20 } };
-                AutomationProperties.SetHeadingLevel(heading, level switch { 1 => AutomationHeadingLevel.Level1, 3 => AutomationHeadingLevel.Level3, _ => AutomationHeadingLevel.Level2 });
                 paint = () => heading.Foreground = OuroUI.Brush(OuroUI.SurfacePaint(heading).Text);
-                e = heading;
+                e = level == 1 ? new OuroHeading(heading) : heading;
+                AutomationProperties.SetHeadingLevel(e, level switch { 1 => AutomationHeadingLevel.Level1, 3 => AutomationHeadingLevel.Level3, _ => AutomationHeadingLevel.Level2 });
+                if (level == 1) AutomationProperties.SetName(e, heading.Text);
                 break;
             case "Text":
                 var muted = Text(props, "tone") == "muted";
@@ -383,11 +609,11 @@ public sealed partial class OuroScreen : UserControl
 
     private void Repaint()
     {
-        foreach (var d in drawn.Values) d.Paint?.Invoke();
+        foreach (var d in layers.SelectMany(l => l.Drawn.Values)) d.Paint?.Invoke();
     }
 
     private void Report() => OuroUI.Report(this, "", "screen",
-        ("parts", drawn.Count), ("problems", Problems.Count), ("counted", turns.Counted), ("refused", turns.Refused), ("refusal", turns.Refusal?.Message ?? ""));
+        ("parts", drawn.Count), ("pages", string.Join(",", layers.Select(l => l.Id))), ("current", current?.Id ?? ""), ("problems", Problems.Count), ("counted", turns.Counted), ("refused", turns.Refused), ("refusal", turns.Refusal?.Message ?? ""));
 
     protected override AutomationPeer OnCreateAutomationPeer() => new OuroScreenAutomationPeer(this);
 
@@ -416,4 +642,8 @@ public sealed partial class OuroScreenAutomationPeer(OuroScreen owner) : Framewo
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
 
     protected override string GetClassNameCore() => nameof(OuroScreen);
+
+    // From the first moment of a fade a screen reader finds only the new page.
+    protected override IList<AutomationPeer> GetChildrenCore() =>
+        (base.GetChildrenCore() ?? []).Where(p => p is not FrameworkElementAutomationPeer { Owner: { } part } || owner.Finds(part)).ToList();
 }

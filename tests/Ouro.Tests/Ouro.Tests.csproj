@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- ReportsWatch.cs has the Main, so a test can start this project as a program of its own. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -26,9 +28,13 @@
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroChatRules.cs" Link="Kit\OuroChatRules.cs" />
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroTableRules.cs" Link="Kit\OuroTableRules.cs" />
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroUpdateRules.cs" Link="Kit\OuroUpdateRules.cs" />
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroIdeasRules.cs" Link="Kit\OuroIdeasRules.cs" />
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroIdeasDraft.cs" Link="Kit\OuroIdeasDraft.cs" />
     <!-- Core's Turn rule, run against the cases core ships. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroTurn.cs" Link="Kit\OuroTurn.cs" />
     <!-- OuroScreen's turns: each event checked when its turn comes, after the app answered the one before. -->
     <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenTurns.cs" Link="Kit\OuroScreenTurns.cs" />
+    <!-- Which pages OuroScreen draws while one fades in over another. -->
+    <Compile Include="..\..\src\Ouro.UI.Windows\OuroScreenPages.cs" Link="Kit\OuroScreenPages.cs" />
   </ItemGroup>
 </Project>

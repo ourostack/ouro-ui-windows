@@ -3,13 +3,13 @@
 // holds a machine id. The rule's page is standard/hx/accessible-names.md and its claim is `name.well-formed` in
 // standard/hx/components.claims.json; standard/hx/accessible-names.cases.json holds the cases every kit's copy passes.
 //
-// It imports nothing. src/actions.mts, which imports only node: modules, and src/composed.mts and src/chat-choice.mts,
-// which import nothing, carry the block between the markers byte for byte: `pnpm hx:names` writes their copies, and
+// It imports nothing. src/actions.mts, which imports only node: modules, and src/composed.mts, src/chat-choice.mts and
+// src/ideas.mts, which import nothing, carry the block between the markers byte for byte: `pnpm hx:names` writes their copies, and
 // test/accessible-name.test.mts fails when one differs. Apps and kits vendor it from a release as
 // `ouro-accessible-name.mts`.
 
 // ---- Ouro HX's accessible-name rule (standard/hx/accessible-names.md). src/accessible-name.mts is its source, and
-// ---- pnpm hx:names copies it into src/actions.mts, src/composed.mts and src/chat-choice.mts byte for byte. Begin.
+// ---- pnpm hx:names copies it into src/actions.mts, src/composed.mts, src/chat-choice.mts and src/ideas.mts byte for byte. Begin.
 
 /** What can be wrong with an accessible name, in the order the rule checks it. */
 export type NameProblem = "empty" | "not-one-line" | "no-letter-or-number" | "machine-id" | "visible-words-missing";

@@ -97,8 +97,38 @@ internal sealed class OuroFocus
         FocusManager.LosingFocus += losing;
     }
 
+    /// <summary>Makes a control one that <see cref="Take"/> can give the focus, and never a stop on the way through the page with Tab.</summary>
+    internal static void OnlyFromCode(Control control)
+    {
+        control.IsTabStop = false;
+        control.UseSystemFocusVisuals = false;
+        control.LostFocus += (_, _) =>
+        {
+            // Another window in front leaves it the focused part of this one.
+            if (control.XamlRoot is { } at && FocusManager.GetFocusedElement(at) is { } now && !ReferenceEquals(now, control)) control.IsTabStop = false;
+        };
+        control.Unloaded += (_, _) => control.IsTabStop = false;
+    }
+
+    /// <summary>Gives the focus to a control that is a Tab stop only while it has it (<see cref="OnlyFromCode"/>).</summary>
+    internal static void Take(Control control)
+    {
+        control.IsTabStop = true;
+        if (!control.Focus(FocusState.Programmatic)) control.IsTabStop = false;
+    }
+
     internal static Control? First(UIElement element) =>
         element is Control { IsTabStop: true, IsEnabled: true, Visibility: Visibility.Visible } control ? control : FocusManager.FindFirstFocusableElement(element) as Control;
+
+    /// <summary>The first thing in the element that Tab can come back to, so not a heading that is a stop only while it has the focus.</summary>
+    internal static Control? FirstToStay(UIElement element)
+    {
+        var found = First(element);
+        if (found is not OuroHeading) return found;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            if (VisualTreeHelper.GetChild(element, i) is UIElement part and not OuroHeading && FirstToStay(part) is { } next) return next;
+        return null;
+    }
 
     /// <summary>Whether focus is on the element or inside it.</summary>
     internal static bool Within(UIElement element) => element.XamlRoot is { } root && Holds(element, FocusManager.GetFocusedElement(root) as DependencyObject);

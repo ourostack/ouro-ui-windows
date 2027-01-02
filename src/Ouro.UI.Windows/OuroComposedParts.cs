@@ -26,6 +26,9 @@ internal sealed partial class OuroWrapPanel : Panel
     /// <summary>Whether children that stretch share a row's spare width.</summary>
     public bool Grows { get; set; } = true;
 
+    /// <summary>Whether children sit centred on their line, as core says of a Stack's row, instead of at its top.</summary>
+    public bool Centres { get; set; } = true;
+
     protected override Size MeasureOverride(Size available)
     {
         places.Clear();
@@ -54,6 +57,7 @@ internal sealed partial class OuroWrapPanel : Panel
             var stretchy = !Grows ? 0 : r.Count(c => c.Child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch });
             var grow = width == double.MaxValue || stretchy == 0 ? 0 : (width - natural) / stretchy;
             double x = 0, tallest = 0;
+            var first = places.Count;
             foreach (var (child, w) in r)
             {
                 var final = w + (child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Stretch } ? Math.Max(0, grow) : 0);
@@ -61,6 +65,12 @@ internal sealed partial class OuroWrapPanel : Panel
                 places.Add((child, new Rect(x, y, final, child.DesiredSize.Height)));
                 tallest = Math.Max(tallest, child.DesiredSize.Height);
                 x += final + Spacing;
+            }
+            for (var i = first; Centres && i < places.Count; i++)
+            {
+                var (child, place) = places[i];
+                place.Y += (tallest - place.Height) / 2;
+                places[i] = (child, place);
             }
             widest = Math.Max(widest, x - Spacing);
             y += tallest + Spacing;
