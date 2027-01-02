@@ -1,8 +1,8 @@
 {
   "$schema": "./component.schema.json",
   "name": "item-group",
-  "version": "1.2.0",
-  "summary": "A labelled list of Items, with a line between the rows, an optional numbering and a message when it has none.",
+  "version": "1.3.0",
+  "summary": "A labelled list of Items, with a line between the rows, an optional numbering, and what to show while it has none.",
   "role": "group",
   "properties": [
     {
@@ -31,6 +31,17 @@
       "name": "empty",
       "type": "string",
       "description": "What to show in place of the list and its label when there are no rows, such as \"No recipes yet\". Without it, a list with no rows shows only its label."
+    },
+    {
+      "name": "loading",
+      "type": "boolean",
+      "default": false,
+      "description": "The first rows are on their way. While there are none, the outlines of a few show in their place, and never the empty message. Once there are rows, it changes nothing."
+    },
+    {
+      "name": "loadingLabel",
+      "type": "string",
+      "description": "What assistive technology says for the outlines, when \"Loading\" isn't right, such as in another language."
     }
   ],
   "slots": [
@@ -44,6 +55,10 @@
     {
       "name": "rest",
       "description": "The variant's lines or frame."
+    },
+    {
+      "name": "busy",
+      "description": "Loading with no rows: the label, and under it the outlines of loadingRows rows with the variant's lines or frame, drawn as Skeleton's row. They are still for a second, then breathe, and stay still under reduced motion."
     }
   ],
   "tokens": {
@@ -54,23 +69,25 @@
   "metrics": {
     "dividerWidth": 1,
     "outlineRadius": 12,
-    "emptyPadding": 24
+    "emptyPadding": 24,
+    "loadingRows": 4
   },
   "claims": [
     "contrast.text",
     "focus.order",
+    "motion.reduced",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "Its label, with the count of rows (\"Recipes, list, 3 items\"); an ordered list also gives each row's place.",
+    "name": "Its label, with the count of rows (\"Recipes, list, 3 items\"); an ordered list also gives each row's place. While it loads with no rows, it is its label and one element named Loading, and no count.",
     "keyboard": "The group is not a tab stop. Each pressable row is its own tab stop, in order.",
-    "web": "A <ul> (an <ol> when ordered) named by its label or an aria-label, each Item wrapped in an <li>; with no rows and an empty message, the message replaces the list and its label.",
-    "apple": "A container of OuroItems, with the label as the accessibility label of the group.",
-    "windows": "UI Automation ControlType.List named by its label, each row a ControlType.ListItem; the Items keep their own Invoke pattern.",
-    "android": "A collection (CollectionInfo with the row count) named by its label, each row a collection item; an ordered list adds each row's position."
+    "web": "A <ul> (an <ol> when ordered) named by its label or an aria-label, each Item wrapped in an <li>; with no rows, not loading and an empty message, the message replaces the list and its label. While it loads with no rows there is no list: a role=\"group\" with the same name and aria-busy holds loadingLabel (the word Loading unless given), visually hidden, and the outlines, which are aria-hidden.",
+    "apple": "A container of OuroItems, with the label as the accessibility label of the group. While it loads with no rows, the container holds one element named loadingLabel, or Loading when that is not given.",
+    "windows": "UI Automation ControlType.List named by its label, each row a ControlType.ListItem; the Items keep their own Invoke pattern. While it loads with no rows, it is a ControlType.Group with the same name, holding one ControlType.Text named loadingLabel, or Loading when that is not given.",
+    "android": "A collection (CollectionInfo with the row count) named by its label, each row a collection item; an ordered list adds each row's position. While it loads with no rows, it has its name but no CollectionInfo, and holds one node named loadingLabel, or Loading when that is not given."
   },
   "cases": [
     {
@@ -114,6 +131,27 @@
         "role": "text",
         "name": "No recipes yet",
         "focusable": false
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "loading",
+      "props": {
+        "label": "Recipes",
+        "loading": true,
+        "empty": "No recipes yet"
+      },
+      "person": "The label \"Recipes\" above the grey outlines of four rows. \"No recipes yet\" doesn't show.",
+      "agent": {
+        "role": "group",
+        "name": "Recipes",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Loading"
+          }
+        ]
       },
       "focusOrder": []
     }

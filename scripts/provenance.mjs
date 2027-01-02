@@ -55,6 +55,7 @@ const MAP = {
   "vendor/core/components/item.spec.json": "dist/hx/components/item.spec.json",
   "vendor/core/components/checkbox.spec.json": "dist/hx/components/checkbox.spec.json",
   "vendor/core/components/text-field.spec.json": "dist/hx/components/text-field.spec.json",
+  "vendor/core/components/otp-field.spec.json": "dist/hx/components/otp-field.spec.json",
   "vendor/core/components/separator.spec.json": "dist/hx/components/separator.spec.json",
   "vendor/core/components/description-list.spec.json": "dist/hx/components/description-list.spec.json",
   "vendor/core/components/tabs.spec.json": "dist/hx/components/tabs.spec.json",
@@ -82,6 +83,7 @@ const MAP = {
   "vendor/core/screens.cases.json": "dist/hx/screens.cases.json",
   "vendor/core/screens-page.cases.json": "dist/hx/screens.cases.json",
   "vendor/core/screens-fades.cases.json": "dist/hx/screens.cases.json",
+  "vendor/core/screens-otp.cases.json": "dist/hx/screens.cases.json",
   "vendor/core/ouro-a2ui.mts": "dist/a2ui/ouro-a2ui.mts",
   "vendor/core/ouro-a2ui-catalog.mts": "dist/a2ui/ouro-a2ui-catalog.mts",
   "vendor/core/a2ui/catalog.json": "dist/hx/a2ui/catalog.json",
@@ -150,7 +152,8 @@ if (cmd === "update" && /^v\d+\.\d+\.\d+$/.test(tag ?? "") && known) {
   }
   const dir = mkdtempSync(join(tmpdir(), "ouro-core-"));
   execFileSync("gh", ["release", "download", tag, "-R", "ourostack/ouro-ui-core", "-p", `ouro-ui-core-${tag}-dist.zip`, "-D", dir], { stdio: "inherit" });
-  execFileSync("unzip", ["-q", join(dir, `ouro-ui-core-${tag}-dist.zip`), "-d", join(dir, "dist")], { stdio: "inherit" });
+  mkdirSync(join(dir, "dist"));
+  execFileSync("tar", ["-xf", join(dir, `ouro-ui-core-${tag}-dist.zip`), "-C", join(dir, "dist")], { stdio: "inherit" });
   const files = {};
   for (const [here, from] of Object.entries(MAP)) {
     if (kept.includes(here)) { files[here] = old[here]; continue; }

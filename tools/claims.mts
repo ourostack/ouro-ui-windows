@@ -32,7 +32,7 @@ const confirmOf = (id: string): string | undefined => {
 const vendor = new URL("../vendor/core/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const claims = (await json(join(vendor, "components.claims.json")))?.claims as { id: string; tier: string; appliesTo: string[] }[];
 /** The components this kit ships. Core specs more; each one joins here when its control does, with a check for each claim. */
-const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface", "page", "two-pages", "centered"];
+const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "otp-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface", "page", "two-pages", "centered"];
 /** The panels that open over a page, and the bars of buttons: each holds buttons of its own (close, cancel, confirm, a reaction), which are its controls. */
 const PANELS = ["dialog", "sheet", "confirm-dialog", "reaction-bar", "message-list", "composer"];
 const specs = (await Promise.all((await readdir(join(vendor, "components"))).filter((f) => f.endsWith(".spec.json")).map((f) => json(join(vendor, "components", f))))).filter((s: any) => KIT.includes(s?.name));
@@ -146,6 +146,7 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
   select: ({ e, r }) =>
     e.controlType === "ControlType.ComboBox" && e.isKeyboardFocusable && Boolean(e.name) && (r.described === "true") === Boolean(e.helpText) && (r.required !== "true" || e.name.endsWith(", required")),
   "text-field": ({ e, r }) => e.controlType === "ControlType.Edit" && e.isKeyboardFocusable && Boolean(e.name) && (r.described === "true") === Boolean(e.helpText) && (r.required !== "true" || e.name.endsWith(", required")),
+  "otp-field": ({ e, r }) => e.controlType === "ControlType.Edit" && e.isKeyboardFocusable === (r.disabled !== "true") && Boolean(e.name) && typeof e.value === "string" && (r.described === "true") === Boolean(e.helpText) && (r.required !== "true" || e.name.endsWith(", required")),
   separator: ({ e, r }) => (r.labelled === "true" ? e.controlType === "ControlType.Text" && Boolean(e.name) : e.controlType === "ControlType.Separator") && !e.isKeyboardFocusable,
   dialog: ({ e, r, page }) => e.controlType === "ControlType.Window" && Boolean(e.name) && (r.hideTitle === "true" || Boolean(headed(page, e))) && Boolean(named(page, e, r.close)),
   sheet: ({ e, r, page }) => e.controlType === "ControlType.Pane" && Boolean(e.name) && (r.hideTitle === "true" || Boolean(headed(page, e))) && Boolean(named(page, e, r.close)),
@@ -229,6 +230,7 @@ const pairs = (r: Record<string, string>): [string, string, string, number][] =>
     case "badge":
       return [["label", r.label!, r.behind!, 4.5]];
     case "text-field":
+    case "otp-field":
       return [["label", r.label!, r.behind!, 4.5], ["text", r.text!, r.field!, 4.5], ["description", r.description!, r.behind!, 4.5], ["placeholder", r.placeholder!, r.field!, 4.5], ["error", r.error!, r.behind!, 4.5], ["edge", r.edge!, r.behind!, 3]];
     case "checkbox":
       return [["label", r.label!, r.behind!, 4.5], ["description", r.description!, r.behind!, 4.5], ["edge", r.edge!, r.behind!, 3], ...(r.state === "off" ? [] : [["tick", r.tick!, r.checked!, 3] as [string, string, string, number]])];
@@ -347,7 +349,7 @@ const done = (kind: string, of: (s: Scenario) => boolean) =>
 const NAMED = ["Button", "CheckBox", "ComboBox", "Edit", "HeaderItem", "Hyperlink", "Image", "ListItem", "MenuItem", "TabItem"];
 /** The words a component shows on its own control, from its case's props. */
 const WORDS: Record<string, (p: any) => string | undefined> = {
-  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, "page-header": (p) => p.title, page: (p) => (p.hideTitle ? undefined : p.title), item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
+  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, "page-header": (p) => p.title, page: (p) => (p.hideTitle ? undefined : p.title), item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, "otp-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
   field: (p) => p.label, dialog: (p) => (p.hideTitle ? undefined : p.title), sheet: (p) => p.title, "confirm-dialog": (p) => p.title,
 };
 const asTree = (node: Node, stops: Stop[]): TreeNode => {
@@ -480,7 +482,7 @@ const rows = specs.flatMap((spec: any) =>
   }),
 );
 /** One line per spec case, in the shape of the xUnit lines the cross-kit grid already reads: a case passes when every check that applies to it holds and at least one ran. */
-const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "sheet", "update-surface", "page", "two-pages", "centered"];
+const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "otp-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "sheet", "update-surface", "page", "two-pages", "centered"];
 const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap((spec: any) =>
   (spec.cases as PanelCase[]).map((c) => {
     scope = `gallery.${spec.name}.${c.id}`;

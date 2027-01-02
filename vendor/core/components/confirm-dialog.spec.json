@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "confirm-dialog",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "summary": "A centered question that asks the person to confirm an action before it runs, with Cancel focused first.",
   "role": "group",
   "properties": [
@@ -14,7 +14,7 @@
     {
       "name": "description",
       "type": "string",
-      "description": "A short line under the title, read out when the panel opens."
+      "description": "A short line under the title, read out when the panel opens and again when it changes, such as when the action failed."
     },
     {
       "name": "confirmLabel",
@@ -37,6 +37,12 @@
       ],
       "default": "primary",
       "description": "The confirm button's colour role; destructive for what can't be undone."
+    },
+    {
+      "name": "busy",
+      "type": "boolean",
+      "default": false,
+      "description": "The confirmed action is running: the confirm button keeps its width and can't be pressed again. Cancel still closes."
     },
     {
       "name": "action",
@@ -66,7 +72,7 @@
     },
     {
       "name": "busy",
-      "description": "The confirmed action is running: the confirm button keeps its width and can't be pressed again; Cancel still closes. It scrolls and stays clear of toasts as it does at rest."
+      "description": "busy is set: the confirm button keeps its width, stays focused, says it is busy and can't be pressed again; Cancel and Escape still close. It scrolls and stays clear of toasts as it does at rest."
     }
   ],
   "tokens": {
@@ -184,6 +190,45 @@
         {
           "role": "button",
           "name": "Share"
+        }
+      ]
+    },
+    {
+      "id": "deleting",
+      "props": {
+        "title": "Delete recipe?",
+        "confirmLabel": "Delete",
+        "tone": "destructive",
+        "busy": true
+      },
+      "person": "The same question, with a spinner on the red button in place of its word. Cancel still closes it.",
+      "agent": {
+        "role": "group",
+        "name": "Delete recipe?",
+        "focusable": true,
+        "children": [
+          {
+            "role": "heading",
+            "name": "Delete recipe?"
+          },
+          {
+            "role": "button",
+            "name": "Cancel"
+          },
+          {
+            "role": "button",
+            "name": "Delete"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Cancel"
+        },
+        {
+          "role": "button",
+          "name": "Delete"
         }
       ]
     }

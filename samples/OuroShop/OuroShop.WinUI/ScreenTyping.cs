@@ -7,6 +7,9 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
+using Windows.ApplicationModel.DataTransfer;
 using Ouro.Actions;
 using Ouro.UI.Windows;
 
@@ -27,6 +30,8 @@ internal static class ScreenTyping
     }
 
     private static JsonObject Button(string id, string label) => Node(id, "Screen.Button", new JsonObject { ["label"] = label });
+    private static JsonObject Code(string text = "", string edit = "0", string error = "") => Node("code", "Screen.OtpField",
+        new JsonObject { ["label"] = "Six-digit code", ["text"] = text, ["edit"] = edit, ["error"] = error, ["description"] = "Enter the code from your message.", ["required"] = true });
 
     private static string Edit(OuroScreenEvent e) => e.Value!["edit"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture);
 
@@ -70,6 +75,28 @@ internal static class ScreenTyping
         };
         if (screen.Show(Catalog, Tree()) is { Count: > 0 } problems) heard.Text = $"The screen doesn't validate: {string.Join("; ", problems)}";
         return new StackPanel { Spacing = 16, Padding = new Thickness(16), Children = { screen, heard, composed } };
+    }
+
+    /// <summary>Check a sign-in code without a submit tap; a rejected code is cleared in place.</summary>
+    public static OuroScreen CodeSample()
+    {
+        var (text, edit, error, status) = ("", "0", "", "Enter your six-digit code.");
+        JsonObject Tree() => Node("sign-in", "Screen.Page", new JsonObject { ["title"] = "Sign in" },
+            Code(text, edit, error), Node("code-status", "Text", new JsonObject { ["text"] = status }));
+        var screen = new OuroScreen();
+        screen.OnEvent = e =>
+        {
+            text = e.Value!["text"]!.GetValue<string>();
+            edit = Edit(e);
+            error = text == "123456" ? "That code isn't right. Try another." : "";
+            status = text.Length == 6 ? error.Length > 0 ? "Enter the new code." : "Code checked." : "Enter your six-digit code.";
+            if (error.Length > 0) text = "";
+            screen.Show(Catalog, Tree());
+            return Task.CompletedTask;
+        };
+        var problems = screen.Show(Catalog, Tree());
+        if (problems.Count > 0) throw new InvalidOperationException(string.Join("; ", problems));
+        return screen;
     }
 
     /// <summary>Checks typing in a window of its own.</summary>
@@ -123,6 +150,68 @@ internal static class ScreenTyping
 
     private static readonly (string Why, Func<Try, Task> Check)[] Checks =
     [
+        ("A native Value fill sends one full code at once, with no submit or completion event", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(box)!;
+            ((IValueProvider)peer.GetPattern(PatternInterface.Value)).SetValue("654321");
+            await ScreenFades.Until(() => t.Heard.Count > 0);
+            t.HeardIs("code says 654321 at 1");
+            box.Text += "9";
+            await Task.Delay(600);
+            t.Check(box.Text == "654321", $"a seventh digit changed the code to {box.Text}");
+            t.HeardIs("code says 654321 at 1");
+        }),
+        ("A full native paste replaces a wrong code even at its end, in one change", async t =>
+        {
+            var box = await t.Show(Form(Code("123456", "6", "That code isn't right.")), "code");
+            box.Focus(FocusState.Programmatic);
+            box.Select(6, 0);
+            var content = new DataPackage();
+            content.SetText("６５٤ ٣٢١");
+            Clipboard.SetContent(content);
+            box.PasteFromClipboard();
+            await ScreenFades.Until(() => box.Text == "654321" && t.Heard.Count > 0);
+            await Task.Delay(600);
+            t.HeardIs("code says 654321 at 7");
+            t.Check(box.SelectionStart == 6, $"the caret is at {box.SelectionStart}");
+            t.Check(AutomationProperties.GetName(box) == "Six-digit code, required", $"the code is named {AutomationProperties.GetName(box)}");
+            t.Check(!AutomationProperties.GetIsDataValidForForm(box), "the wrong code wasn't marked invalid");
+        }),
+        ("The app clears a wrong code only with its latest edit, without an echo or losing focus", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            box.Focus(FocusState.Programmatic);
+            box.Text = "123456";
+            await ScreenFades.Until(() => t.Heard.Count > 0);
+            await t.Show(Form(Code("", "0", "That code isn't right.")), "code");
+            t.Check(box.Text == "123456", $"an old answer cleared it: {box.Text}");
+            await t.Show(Form(Code("", "1", "That code isn't right.")), "code");
+            t.Check(box.Text == "", $"a matching answer didn't clear it: {box.Text}");
+            t.Check(ScreenFades.Focused(t.Place) == "screen.code", $"focus moved to {ScreenFades.Focused(t.Place)}");
+            await Task.Delay(600);
+            t.HeardIs("code says 123456 at 1");
+            box.Text = "654321";
+            await ScreenFades.Until(() => t.Heard.Count > 1);
+            t.HeardIs("code says 123456 at 1", "code says 654321 at 2");
+        }),
+        ("Part of a code pauses, goes before a press, and goes when it leaves", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            box.Text = "12";
+            await Task.Delay(100);
+            t.HeardIs();
+            await ScreenFades.Until(() => t.Heard.Count > 0);
+            await t.Show(Form(Code("12", "1")), "code");
+            box.Text = "123";
+            ScreenFades.Press(ScreenFades.Buttons(t.Screen).First());
+            await ScreenFades.Until(() => t.Heard.Count > 2);
+            t.HeardIs("code says 12 at 1", "code says 123 at 2", "send press");
+            box.Text = "1234";
+            t.Screen.Show(Catalog, Form(Field("other", "Other")));
+            await ScreenFades.Until(() => t.Heard.Count > 3);
+            t.HeardIs("code says 12 at 1", "code says 123 at 2", "send press", "code says 1234 at 3");
+        }),
         ("A pause sends one change, with all that was typed", async t =>
         {
             var box = await t.Show(Form(Field("to", "To", "ma", "4")));

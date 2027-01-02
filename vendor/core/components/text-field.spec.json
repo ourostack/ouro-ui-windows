@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "text-field",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "summary": "A labelled field for a line of text, such as an email address, a password or a search.",
   "role": "control",
   "properties": [
@@ -43,7 +43,7 @@
         "search"
       ],
       "default": "text",
-      "description": "What kind of text it holds; each sets the keyboard and autofill. password adds a show button."
+      "description": "What kind of text it holds; each sets the keyboard and autofill. It never refuses what a person types, so an email field can take a phone number: only error marks it wrong. password adds a show button."
     },
     {
       "name": "variant",
@@ -98,7 +98,17 @@
     },
     {
       "name": "change",
-      "description": "The text changed."
+      "description": "The text changed. On an app's own screen it is sent after a pause in the typing, when the field leaves the screen, and before the kit tells the app anything else: another event, the system's back, a link, or going to the back. Before those it is sent whenever the newest tree's edit isn't the latest one, even if it was sent before, because an app that started again has lost it. A half-composed word is finished first.",
+      "value": {
+        "text": {
+          "type": "string",
+          "description": "All of the text in the field."
+        },
+        "edit": {
+          "type": "number",
+          "description": "The number of the person's latest edit, which goes up with each one. Only an app's own screen needs it: there, text the app sends back replaces what is typed only when it answers this edit."
+        }
+      }
     },
     {
       "name": "submit",
