@@ -233,6 +233,20 @@ internal sealed class MoreCheck
         await Settle(600);
         Say("When the button goes and nothing came, the focus goes to the last row", Focused == "screen.order-30" && Button.Visibility == Visibility.Collapsed, $"focus on {Focused}, the button {Button.Visibility}");
 
+        Fresh(0, "press", before: [MoreGallery.Node("rows", "Stack", new())]);
+        await Settle(300);
+        answer = e =>
+        {
+            (first, more) = ([MoreGallery.Node("rows", "Stack", new(), [.. MoreGallery.Orders(3)])], "none");
+            Draw();
+            return Task.CompletedTask;
+        };
+        Button.Focus(FocusState.Keyboard);
+        await Settle();
+        ScreenFades.Press(Button);
+        await Settle(600);
+        Say("Into an empty group, it goes to the first thing in it", Focused == "screen.order-1", $"focus on {Focused}");
+
         Fresh(30, "press");
         await Settle(300);
         await Ask(40, "none", wait: 500);
@@ -332,6 +346,41 @@ internal sealed class MoreCheck
         Draw();
         await Until(() => Shown == 1);
         Say("It still gets there when the page changes on the way", InTheMiddle(Row("order-45")) && Shown == 1, $"at {Y(Row("order-45")):0.#}, shown {Shown}; {string.Join(" ", trace)}");
+
+        // One comes in above and one goes below, so the page keeps its height and moves to keep what is in view in its place.
+        Fresh(60);
+        answer = Drop;
+        await Settle(300);
+        show = "order-45";
+        Draw();
+        await ScreenFades.Until(() => Scroll.VerticalOffset > 200);
+        (first, rows) = ([MoreGallery.Node("newest", "App.Order", new() { ["words"] = "The newest order" })], 59);
+        Draw();
+        await Until(() => Shown == 1);
+        Say("And when it changes but keeps its height", InTheMiddle(Row("order-45")) && Focused == "screen.order-45", $"at {Y(Row("order-45")):0.#}, focus on {Focused}; {string.Join(" ", trace)}");
+
+        // Words are no Tab stop, before or after they have been shown.
+        JsonNode Words(string words) => MoreGallery.Node("words", "Text", new() { ["text"] = words });
+        Fresh(30, before: [Words("Limes are in")]);
+        answer = Drop;
+        await Settle(300);
+        foreach (var time in new[] { 1, 2 })
+        {
+            show = "words";
+            Draw();
+            await Until(() => Shown == time);
+        }
+        var had = ReferenceEquals(FocusManager.GetFocusedElement(place.XamlRoot), Row("words"));
+        Row("order-1").Focus(FocusState.Programmatic);
+        await Settle();
+        Say("Words that were shown twice are no Tab stop once the focus has moved on", had && !Row("words").IsTabStop, $"had the focus {had}, a stop {Row("words").IsTabStop}");
+
+        await ScreenFades.Until(() => Part<bool>("fading"));
+        var faded = Part<bool>("fading");
+        first = [Words("Limes are in again")];
+        Draw();
+        await Settle(600);
+        Say("The mark fades, and goes too when what it is on changes meanwhile", faded && Marked.Length == 0 && Part<object?>("mark") is null, $"faded {faded}, marked \"{Marked}\"");
     }
 
     private async Task Waits()
@@ -343,6 +392,19 @@ internal sealed class MoreCheck
         place.Visibility = Visibility.Visible;
         await Until(() => Shown == 1);
         Say("A page that is hidden waits with both, and goes on when it shows", before == 0 && InTheMiddle(Row("order-25")) && Shown == 1, $"{before} events while hidden, then the row at {Y(Row("order-25")):0.#}, shown {Shown}");
+
+        Fresh(30);
+        answer = Drop;
+        await Settle(300);
+        place.Visibility = Visibility.Collapsed;
+        await Settle(300);
+        show = "order-25";
+        Draw();
+        await Settle(300);
+        before = events.Count;
+        place.Visibility = Visibility.Visible;
+        await Until(() => Shown == 1);
+        Say("So does one that was idle when it was hidden", before == 0 && Shown == 1 && InTheMiddle(Row("order-25")), $"{before} events while hidden, then shown {Shown}");
 
         // Anything else that moves the page on the way is the person.
         async Task Elsewhere(string who, Action scroll, Func<double> to)
@@ -381,8 +443,13 @@ internal sealed class MoreCheck
         }
         await Settle(100);
         Say("With Windows' animations off the page is there at once", InTheMiddle(Row("order-45")) && Marked == "order-45" && stops.Count <= 2, $"{clock.ElapsedMilliseconds} ms, seen at {string.Join(", ", stops)}");
-        await ScreenFades.Until(() => Marked.Length == 0);
-        Say("And its mark goes without a fade", Marked.Length == 0, $"marked \"{Marked}\"");
+        var fades = false;
+        while (Marked.Length > 0 && clock.ElapsedMilliseconds < 6000)
+        {
+            fades |= Part<bool>("fading");
+            await Task.Delay(1);
+        }
+        Say("And its mark goes without a fade", Marked.Length == 0 && !fades, $"marked \"{Marked}\", faded {fades}");
     }
 
     private static IEnumerable<FrameworkElement> All(DependencyObject from)

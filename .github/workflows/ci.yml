@@ -506,12 +506,12 @@ jobs:
           & tools/themes.ps1 -Themes pearl, abyss, brass, chart, cookbook
           exit $LASTEXITCODE
       - name: Core's behaviour cases, replayed with real keys, clicks and UI Automation
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
         run: |
           out\walk\OuroShop.Walk.exe replay $env:APP "$env:EV\replay.json" vendor\core\components
           exit $LASTEXITCODE
       - name: Core's list journey, read as assistive technology reads it and compared with web's and with the reading accepted before
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
         run: |
           out\walk\OuroShop.Walk.exe journey $env:APP "$env:EV\list.windows.json" vendor\core\journeys\list.journey.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

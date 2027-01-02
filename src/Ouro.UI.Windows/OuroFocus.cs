@@ -1,5 +1,6 @@
 // Where focus goes when a panel or a menu closes (core's claim focus.returns): back to the control that opened it, or, when that
 // control has gone, to what took its place.
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -128,6 +129,13 @@ internal sealed class OuroFocus
             Take((Control)element);
             return;
         }
+        // It still has the focus from the last time, and what it was before that is what it goes back to.
+        if (IsTakenOnce(element))
+        {
+            element.Focus(FocusState.Programmatic);
+            return;
+        }
+        takenOnce.Add(element, element);
         var (stop, ring) = (element.IsTabStop, element.UseSystemFocusVisuals);
         element.IsTabStop = true;
         element.UseSystemFocusVisuals = false;
@@ -146,10 +154,16 @@ internal sealed class OuroFocus
         {
             element.LostFocus -= Lost;
             element.Unloaded -= Left;
+            takenOnce.Remove(element);
             (element.IsTabStop, element.UseSystemFocusVisuals) = (stop, ring);
             then();
         }
     }
+
+    private static readonly ConditionalWeakTable<UIElement, UIElement> takenOnce = new();
+
+    /// <summary>It is a Tab stop only until the focus <see cref="TakeOnce"/> gave it moves on.</summary>
+    internal static bool IsTakenOnce(UIElement element) => takenOnce.TryGetValue(element, out _);
 
     internal static Control? First(UIElement element) =>
         element is Control { IsTabStop: true, IsEnabled: true, Visibility: Visibility.Visible } control ? control : FocusManager.FindFirstFocusableElement(element) as Control;

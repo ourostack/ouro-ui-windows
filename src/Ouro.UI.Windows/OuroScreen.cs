@@ -489,8 +489,8 @@ public sealed partial class OuroScreen : UserControl
         if (from is UIElement { IsTabStop: true } stop)
         {
             stop.IsTabStop = false;
-            // A heading, or a page with no bar, is one only while it has the focus.
-            if (stop is not (OuroHeading or OuroPage)) stops.Add(stop);
+            // A heading, a page with no bar, or what a page brought into view is one only while it has the focus.
+            if (stop is not (OuroHeading or OuroPage) && !OuroFocus.IsTakenOnce(stop)) stops.Add(stop);
         }
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++) TakeStops(VisualTreeHelper.GetChild(from, i), stops);
     }
@@ -601,7 +601,7 @@ public sealed partial class OuroScreen : UserControl
                 page.Own = () => OwnHeading(on, page);
                 page.OnMore = origin => ActAndWait(on, new OuroScreenEvent(id, "more", null, origin));
                 page.OnShown = part => ActAndWait(on, new OuroScreenEvent(id, "shown", new JsonObject { ["part"] = part }));
-                page.SetMore(Text(props, "more"), Text(props, "moreLabel"), Text(props, "loadingMoreLabel"), OuroScreenMore.FromTheEnd(node, Catalog!), covered);
+                page.SetMore(Text(props, "more"), Text(props, "moreLabel"), Text(props, "loadingMoreLabel"), OuroScreenMore.FromTheEnd(node, Catalog!), OuroScreenMore.EndsOpen(node, Catalog!), covered);
                 page.SetShow(Text(props, "show"));
                 break;
             case "Screen.TwoPages":

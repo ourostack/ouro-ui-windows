@@ -383,10 +383,10 @@ public sealed partial class OuroPage : UserControl
         Overflow();
         ShowLine();
         // After the scroller has its place again, so this moves it only when what has focus would be out of view.
-        if (focused is not null && goingTo is null)
+        if (focused is not null)
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
-                if (focused.IsLoaded) focused.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+                if (focused.IsLoaded && goingTo is null && !shows.Waits) focused.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
             });
         LookSoon();
     }
@@ -553,7 +553,9 @@ public sealed partial class OuroPage : UserControl
         foreach (var (id, was) in places)
         {
             if (find(id) is not { } element || Top(element) is not { } now) continue;
-            if (Math.Abs(now - was) > 0.5) Active.ChangeView(null, Math.Clamp(Active.VerticalOffset + now - was, 0, Active.ScrollableHeight), null, true);
+            double? to = Math.Abs(now - was) > 0.5 ? Math.Clamp(Active.VerticalOffset + now - was, 0, Active.ScrollableHeight) : null;
+            if (to is not null) Active.ChangeView(null, to, null, true);
+            GoOnFrom(to);
             return;
         }
     }

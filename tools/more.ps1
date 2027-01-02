@@ -40,11 +40,11 @@ function Find([string]$Id) { Find-ByAutomationId (Get-OuroWindow $ProcessName) $
 function Box([string]$Id) { (Find $Id).Current.BoundingRectangle }
 function Shown([string]$Id) { $e = Find $Id; [bool]($e -and -not $e.Current.IsOffscreen -and $e.Current.BoundingRectangle.Height -gt 10) }
 # A row of the app's own that isn't a control, so UI Automation has only its words.
-function LateShown {
+function Late {
   $named = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, "Order 17: limes, late")
-  $e = (Get-OuroWindow $ProcessName).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $named)
-  [bool]($e -and -not $e.Current.IsOffscreen)
+  (Get-OuroWindow $ProcessName).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $named)
 }
+function LateShown { $e = Late; [bool]($e -and -not $e.Current.IsOffscreen) }
 function Said { (Find "screen.status").Current.Name }
 function Asked { [int][regex]::Match((Said), 'Asked for more: (\d+)').Groups[1].Value }
 function Told { ([regex]::Matches((Said), 'order-\d+')).Count }
@@ -52,6 +52,17 @@ function Scrolled { (Find "screen.orders.viewport").GetCurrentPattern([System.Wi
 function Focused { [System.Windows.Automation.AutomationElement]::FocusedElement.Current.AutomationId }
 function Invoke([string]$Id) { (Find $Id).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Shot([string]$Name) { & "$PSScriptRoot\screenshot.ps1" -Out (Join-Path $Shots "$Name.png") -ProcessName $ProcessName | Out-Null }
+# The mark's own colour, at the left edge of what it is on, half way down. Read from the picture, because nothing else says that it was drawn.
+function MarkIn([string]$Name, $Box, [double]$Left) {
+  $colour = [regex]::Match((Find "screen.orders").Current.ItemStatus, 'mark=#..([0-9A-F]{6})').Groups[1].Value
+  $whole = (Get-OuroWindow $ProcessName).Current.BoundingRectangle
+  $picture = [System.Drawing.Bitmap]::new((Join-Path $Shots "$Name.png"))
+  try { $seen = $picture.GetPixel([int][Math]::Floor($Box.X - $whole.X + $Left + 1), [int]($Box.Y - $whole.Y + $Box.Height / 2)) } finally { $picture.Dispose() }
+  $want = [System.Drawing.ColorTranslator]::FromHtml("#$colour")
+  $off = [Math]::Abs($seen.R - $want.R) + [Math]::Abs($seen.G - $want.G) + [Math]::Abs($seen.B - $want.B)
+  if ($off -gt 24) { Write-Host "$($Name): $seen at the edge, where the mark is $want" }
+  $off -le 24
+}
 function WaitFor([scriptblock]$Done, [int]$Ms = 5000) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   while ($clock.ElapsedMilliseconds -lt $Ms) { if (& $Done) { return $true }; Start-Sleep -Milliseconds 30 }
@@ -107,11 +118,14 @@ foreach ($theme in "light", "dark") {
   Invoke "screen.find-far"
   $result["$theme comes"] = (WaitFor { (Told) -eq 1 }) -and (Shown "screen.order-28")
   Shot "show-row-$theme"
+  $result["$theme mark is drawn"] = MarkIn "show-row-$theme" (Box "screen.order-28") 0
   $result["$theme takes the focus"] = (Focused) -eq "screen.order-28"
   Invoke "screen.find-late"
   [void](WaitFor { (Told) -eq 2 })
   $result["$theme comes back"] = LateShown
   Shot "show-own-colour-$theme"
+  # Its words start 16 in.
+  $result["$theme mark is drawn on a colour"] = MarkIn "show-own-colour-$theme" (Late).Current.BoundingRectangle -16
 }
 
 # The person scrolls while the page is on its way: it goes where they take it.

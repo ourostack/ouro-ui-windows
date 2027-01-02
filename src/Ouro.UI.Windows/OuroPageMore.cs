@@ -42,10 +42,11 @@ public sealed partial class OuroPage
     // The button had focus as more came or the button went: what the page held until then, the last row first. Focus goes on from there.
     private IReadOnlyList<string>? focusAfter;
     private string[] order = [];
+    private bool openEnd, intoLast;
 
     // A scroll to what show names. The page takes each step itself, so a place it didn't put itself is where the person took it, and nothing it began runs on.
     private double? goingTo;
-    private double start, put, before, tall, grown;
+    private double start, put, before, tall;
     private long began;
     private int waited;
     // What takes the focus now doesn't scroll the page.
@@ -58,6 +59,7 @@ public sealed partial class OuroPage
     private FrameworkElement? marked;
     private ShapeVisual? mark;
     private DispatcherQueueTimer? markEnds;
+    private bool fading, kept;
 
     /// <summary>Tells the app that a person wants more; the origin is null when the page asks by itself. Says whether it counted.</summary>
     internal Func<OuroPressOrigin?, Task<bool>>? OnMore { get; set; }
@@ -102,8 +104,7 @@ public sealed partial class OuroPage
         // What the page is in, such as a tab, can show again with no event of its own.
         LayoutUpdated += (_, _) =>
         {
-            if (!asks.MayAsk && !shows.Waits) return;
-            var now = Free;
+            var now = (asks.MayAsk || shows.Waits || shows.SayAgain) && Free;
             if (now && !seen) LookSoon();
             seen = now;
         };
@@ -116,17 +117,17 @@ public sealed partial class OuroPage
 
     /// <summary>
     /// What the newest tree says about more at the end. <paramref name="ids"/> is everything the page holds without its footer, the last row first and
-    /// then from the end up. <paramref name="isCovered"/> says that something covers the page.
+    /// then from the end up; <paramref name="endsOpen"/> says that the last row is a group with nothing in it, which more can come into. <paramref name="isCovered"/> says that something covers the page.
     /// </summary>
-    internal void SetMore(string says, string label, string loading, string[] ids, bool isCovered)
+    internal void SetMore(string says, string label, string loading, string[] ids, bool endsOpen, bool isCovered)
     {
         var busy = asks.Busy;
         asks.Set(says, ids.Length > 0 ? ids[0] : null);
         moreButton.Label = label.Length > 0 ? label : "Show more";
         (loadingMoreLabel, coveredByPart) = (loading.Length > 0 ? loading : "Loading more", isCovered);
-        if (focusAfter is null && (busy || !asks.Offers) && moreButton.Visibility == Visibility.Visible && OuroFocus.Within(moreButton)) focusAfter = order;
+        if (focusAfter is null && (busy || !asks.Offers) && moreButton.Visibility == Visibility.Visible && OuroFocus.Within(moreButton)) (focusAfter, intoLast) = (order, openEnd);
         if (focusAfter is not null) DispatcherQueue.TryEnqueue(FocusGoesOn);
-        order = ids;
+        (order, openEnd) = (ids, endsOpen);
         Refresh();
     }
 
@@ -140,7 +141,7 @@ public sealed partial class OuroPage
         // Drawn again, so the mark goes on it where it is now.
         if (marked is not null && Find(markedId) is var now && !ReferenceEquals(now, marked))
         {
-            if (now is null) Unmark();
+            if (now is null || fading) Unmark();
             else PutMark(now);
         }
         LookSoon();
@@ -168,7 +169,7 @@ public sealed partial class OuroPage
             // Place asks again when it is done.
             if (placing || !Free) return;
             Bring();
-            if (asks.MayAsk && Left < Active.ViewportHeight) _ = AskMore(null);
+            if (asks.MayAsk && Left < Active.ViewportHeight) Answer(AskMore(null));
         });
     }
 
@@ -211,7 +212,7 @@ public sealed partial class OuroPage
         }
         layout.UpdateLayout();
         var from = after.Select(Find).FirstOrDefault(e => e is not null && OuroFocus.Holds(held, e));
-        var to = from is null ? OuroFocus.FirstToStay(held) : After(from);
+        var to = from is null ? OuroFocus.FirstToStay(held) : (intoLast && ReferenceEquals(from, Find(after[0])) ? OuroFocus.FirstToStay(from) : null) ?? After(from);
         if (to is null && !asks.Offers) to = FocusManager.FindLastFocusableElement(held) as Control;
         if (to is null)
         {
@@ -267,7 +268,7 @@ public sealed partial class OuroPage
 
     private void Bring()
     {
-        if (shows.SayAgain) _ = Say();
+        if (shows.SayAgain) Answer(Say());
         if (!shows.Waits || goingTo is not null || Find(shows.Id) is not { } part) return;
         if (!part.IsLoaded)
         {
@@ -299,7 +300,7 @@ public sealed partial class OuroPage
     private void Go(double to)
     {
         var at = Active.VerticalOffset;
-        (goingTo, start, put, before, tall, grown, began, waited) = (to, at, at, at, Active.ScrollableHeight, 0, Stopwatch.GetTimestamp(), 0);
+        (goingTo, start, put, before, tall, began, waited, kept) = (to, at, at, at, Active.ScrollableHeight, Stopwatch.GetTimestamp(), 0, false);
         CompositionTarget.Rendering -= Step;
         CompositionTarget.Rendering += Step;
     }
@@ -314,21 +315,25 @@ public sealed partial class OuroPage
             return;
         }
         var at = Active.VerticalOffset;
+        if (kept)
+        {
+            // The page's own move shows a frame or so later.
+            if (Math.Abs(at - put) >= 1 && ++waited <= MostWaits) return;
+            layout.UpdateLayout();
+            GoOn();
+            return;
+        }
         if (Math.Abs(Active.ScrollableHeight - tall) >= 1)
         {
             // The page is another height now, so the part may be somewhere else.
-            var by = Active.ScrollableHeight - tall;
             layout.UpdateLayout();
             GoOn();
-            grown = by;
             return;
         }
         if (Math.Abs(at - put) >= 1)
         {
-            // WinUI moves the page by what came in above, to keep what is in view in its place, and can do so a frame later. Otherwise the step before
-            // isn't drawn yet, or the person took the page elsewhere.
-            if (grown != 0 && (Math.Abs(at - put - grown) < 1 || Math.Abs(at - before - grown) < 1)) GoOn();
-            else if (Math.Abs(at - before) >= 1 || ++waited > MostWaits) Interrupt();
+            // The step before isn't drawn yet, or the person took the page elsewhere.
+            if (Math.Abs(at - before) >= 1 || ++waited > MostWaits) Interrupt();
             return;
         }
         if (Math.Abs(at - to) < 1)
@@ -348,6 +353,12 @@ public sealed partial class OuroPage
         }
     }
 
+    // The page itself moves on the way, to keep what is in view in its place for a new tree, so it goes on from there once it has.
+    private void GoOnFrom(double? offset)
+    {
+        if (goingTo is not null) (put, waited, kept) = (offset ?? put, 0, true);
+    }
+
     private void StopGoing()
     {
         goingTo = null;
@@ -362,7 +373,7 @@ public sealed partial class OuroPage
         if (Find(shows.Id) is { } part) Mark(part);
         // A page that has just taken another's place still needs the focus.
         if (Focused() is not { } focused || OnPageThatWent(focused)) TakeTitle(Own);
-        _ = Say();
+        Answer(Say());
     }
 
     private bool Scrolls(VirtualKey key) => goingTo is not null && key switch
@@ -377,8 +388,11 @@ public sealed partial class OuroPage
         StopGoing();
         Mark(part);
         GiveFocus(part);
-        _ = Say();
+        Answer(Say());
     }
+
+    // What the app throws reaches it as a Click handler's would.
+    private static async void Answer(Task told) => await told;
 
     private async Task Say()
     {
@@ -502,6 +516,7 @@ public sealed partial class OuroPage
             Unmark();
             return;
         }
+        fading = true;
         var compositor = fades.Compositor;
         var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
         var clear = compositor.CreateScalarKeyFrameAnimation();
@@ -517,7 +532,7 @@ public sealed partial class OuroPage
         markEnds?.Stop();
         var had = marked is not null;
         TakeMark();
-        markedId = "";
+        (markedId, fading) = ("", false);
         if (had) Refresh();
     }
 

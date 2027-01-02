@@ -77,6 +77,17 @@ internal sealed class OuroScreenMore
         return LastRow(page, catalog) is { } last ? [last, .. Up(page["children"]!.AsArray().OfType<JsonObject>().Where(c => !footer.Contains(Id(c))))] : [];
     }
 
+    /// <summary>The last row is a Stack or a centred group with nothing in it.</summary>
+    public static bool EndsOpen(JsonObject page, OuroScreenCatalog catalog)
+    {
+        var last = LastRow(page, catalog);
+        return last is not null && Opens(page);
+
+        bool Opens(JsonObject node) => Id(node) == last
+            ? node["component"]!.GetValue<string>() is "Stack" or "Screen.Centered"
+            : node["children"]!.AsArray().OfType<JsonObject>().Any(Opens);
+    }
+
     private static HashSet<string> Footer(JsonObject page) => (page["props"]!["footer"] as JsonArray ?? []).Select(f => f!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
 
     private static string Id(JsonObject node) => node["id"]!.GetValue<string>();

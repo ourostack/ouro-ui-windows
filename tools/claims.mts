@@ -107,7 +107,7 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
     // Its title is a level 1 heading or, with hideTitle, only the pane's name.
     const titled = page.some((h) => h.controlType === "ControlType.Text" && h.headingLevel === 1 && h.name === e.name && inside(h.rect, e.rect));
     if (e.controlType !== "ControlType.Pane" || !e.name || titled === (r.hideTitle === "true")) return false;
-    if (r.more === "true" && !named(page, e, r.moreLabel)?.focusable) return false;
+    if (r.more === "true" && !named(page, e, r.moreLabel)?.isKeyboardFocusable) return false;
     const refresh = buttonsIn(page, e).find((button) => button.name === r.refreshLabel);
     return r.refreshable === "true"
       ? Boolean(refresh) && refresh!.isKeyboardFocusable && Number(r.refreshTarget) >= 44
