@@ -42,9 +42,7 @@ public class ScreenTests
     private static bool HasComponent(JsonNode? node, string name) =>
         node is JsonObject o && (o["component"]?.GetValue<string>() == name || o["children"] is JsonArray children && children.Any(child => HasComponent(child, name)));
 
-    // What a newer core draws and this kit doesn't yet: its screen parts, and these props of a page. A case that holds one waits for its port.
-    private static readonly string[] PagePropsToCome = ["more", "moreLabel", "loadingMoreLabel", "show"];
-
+    // What a newer core draws and this kit doesn't yet: its screen parts. A case that holds one waits for its port.
     // And what an app's own part can't say here yet: which props name a child, or are a colour. The cases' props of those kinds.
     private static string[] PartKeysToCome => ["slots", "showsOnly", "colors"];
 
@@ -62,7 +60,7 @@ public class ScreenTests
 
     private static bool DrawnHere(JsonNode? node) =>
         node is not JsonObject o || (o["component"] is not JsonValue c || c.GetValue<string>() is var name && (!name.StartsWith("Screen.", StringComparison.Ordinal) || OuroScreenRules.Components.ContainsKey(name))
-            && !UsesPartToCome(name, o) && !(name == "Screen.Page" && o["props"] is JsonObject props && PagePropsToCome.Any(props.ContainsKey)))
+            && !UsesPartToCome(name, o))
         && (o["children"] is not JsonArray children || children.All(DrawnHere));
 
     private static JsonObject PageTree(string props, string children) =>
@@ -222,13 +220,15 @@ public class ScreenTests
         var want = spec["properties"]!.AsArray().Select(p => (
             p!["name"]!.GetValue<string>(), kinds[p["type"]!.GetValue<string>()], p["required"]?.GetValue<bool>() ?? false,
             string.Join(",", p["values"]?.AsArray().Select(v => v!.GetValue<string>()) ?? Enumerable.Empty<string>()), p["default"]?.ToJsonString() ?? ""));
-        var given = part.Spec.Props.Where(p => p.Key != "children").Where(p => p.Key != "fadesIn" || want.Any(w => w.Item1 == "fadesIn")).Select(p => (
+        var given = part.Spec.Props.Where(p => p.Key != "children" && !part.Slots!.Contains(p.Key)).Select(p => (
             p.Key, p.Value.Kind, p.Value.Required, string.Join(",", p.Value.Values ?? Array.Empty<string>()),
             p.Value.Default switch { null => "", bool b => b ? "true" : "false", var d => JsonValue.Create(d.ToString())!.ToJsonString() }));
         Assert.Equal(want, given);
         Assert.Equal(OuroPropKind.Children, part.Spec.Props["children"].Kind);
         Assert.Contains(spec["slots"]!.AsArray(), s => s!["name"]!.GetValue<string>() == "content");
-        Assert.Contains(part.Events.Keys, name => name == spec["events"]![0]!["name"]!.GetValue<string>());
+        Assert.Equal(spec["events"]!.AsArray().Select(e => e!["name"]!.GetValue<string>()), part.Events.Keys);
+        foreach (var e in spec["events"]!.AsArray())
+            Assert.Equal((e!["value"] as JsonObject)?.Select(f => $"{f.Key}:{f.Value!["type"]}") ?? [], part.Events[e["name"]!.GetValue<string>()].Value.Select(f => $"{f.Key}:{f.Value.Type}"));
     }
 
     [Fact]

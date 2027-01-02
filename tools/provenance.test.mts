@@ -83,11 +83,11 @@ test("--keep-cases refuses a kept file that is wrong in any way, and lets the up
   assert.match((await keptProblems(unrecorded, map, here("old turn"), manifest))[0], /its release isn't known/);
 });
 
-test("the specs of the Item, the two pages and the centred group can have a release of their own, and no other component's can", () => {
+test("the specs of the Item, the page, the two pages and the centred group can have a release of their own, and no other component's can", () => {
   const spec = (name: string) => {
     const here = `vendor/core/components/${name}.spec.json`;
     return ownTagProblems({ coreTag: "v2.0.0", files: { [here]: { coreTag: "v1.0.0" } } }, { [here]: `dist/hx/components/${name}.spec.json` });
   };
-  for (const name of ["item", "two-pages", "centered"]) assert.deepEqual(spec(name), []);
+  for (const name of ["item", "page", "two-pages", "centered"]) assert.deepEqual(spec(name), []);
   assert.match(spec("button")[0], /has a coreTag of its own/);
 });

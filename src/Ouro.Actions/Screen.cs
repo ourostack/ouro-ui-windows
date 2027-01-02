@@ -178,11 +178,23 @@ public static class OuroScreenRules
                 ["refreshing"] = Flag("What's new is on its way, whoever asked. The page can still be used, and can't be refreshed again."),
                 ["refreshLabel"] = new("The name of the button or action that refreshes, when Refresh isn't right.", OuroPropKind.String),
                 ["refreshingLabel"] = new("What assistive technology says while it refreshes, when Refreshing isn't right.", OuroPropKind.String),
+                ["more"] = Choice("Whether there is more to add after what it holds. near asks when a person comes near the end, press waits for them to press the button there, as after one that failed, and loading says it is on its way.", ["none", "near", "press", "loading"], "none"),
+                ["moreLabel"] = new("The words on the button at the end, when Show more isn't right.", OuroPropKind.String),
+                ["loadingMoreLabel"] = new("What assistive technology says while more is on its way, when Loading more isn't right.", OuroPropKind.String),
+                ["show"] = new("The id of something in it to bring into view and point out, such as what a notification was about. Leave it out again after shown.", OuroPropKind.String),
                 ["footer"] = new("The ids of the children that stay at the bottom while the rest scrolls, from the top down, such as the page's main button and a short line. Each is a Screen.Button or a Text. They sit at the bottom when everything fits too, so nothing above moves them. When they would leave too little room for the rest, as very large text or the keyboard can, they come after it and scroll with it.", OuroPropKind.Strings),
                 ["fadesIn"] = Flag("It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root."),
                 ["children"] = new("Its footer, and what it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1, unless hideTitle is on.", OuroPropKind.Children, true),
             }),
-            new Dictionary<string, OuroScreenEventSpec> { ["refresh"] = new("A person asked for what's new.", new Dictionary<string, OuroScreenField>()) },
+            new Dictionary<string, OuroScreenEventSpec>
+            {
+                ["refresh"] = new("A person asked for what's new.", new Dictionary<string, OuroScreenField>()),
+                ["more"] = new("A person came near the end, or pressed the button there. Add what comes next, or say with more that there is none.", new Dictionary<string, OuroScreenField>()),
+                ["shown"] = new("The kit is done with what show names: it is in view and marked, or the person scrolled elsewhere first.", new Dictionary<string, OuroScreenField>
+                {
+                    ["part"] = new("The id it was given in show.", "string"),
+                }),
+            },
             NamedBy: "title", Slots: ["footer"]),
         ["Screen.TwoPages"] = new(
             new("Two pages, side by side or above and below a fold where there is room for both, and the main one alone where there isn't. The device decides, and the app isn't told. It is the root of its tree.", new Dictionary<string, OuroComposedProp>
@@ -412,6 +424,8 @@ public static class OuroScreenRules
             if (component is "Screen.Page" or "Screen.TwoPages" && at.Length > 0 && IsTrue(props["fadesIn"]))
                 problems.Add(new($"{at}/props/fadesIn", "fadesIn is for a screen's root, which takes the place of the page before. Fix: set it on the root, or leave it out."));
             var children = (JsonArray)node["children"]!;
+            if (component == "Screen.Page" && IsString(props["show"], out var show) && !children.Any(c => ScrollsWith(catalog, c, show)))
+                problems.Add(new($"{at}/props/show", $"show names {Quote(show)}, which isn't something this page always shows. Fix: name something in it, outside any sheet, question, toast, swipe or ring, or leave it out."));
             if (component == "Screen.TwoPages")
             {
                 if (children.Count != 2)
@@ -463,7 +477,7 @@ public static class OuroScreenRules
                 problems.Add(new($"{at}/props/edit", $"edit is {Quote(edit)}, which isn't the number of an edit. Fix: send back the one its last change had, in digits such as 4, or leave it out."));
             if (component == "Screen.Page")
             {
-                foreach (var key in new[] { "refreshLabel", "refreshingLabel" })
+                foreach (var key in new[] { "refreshLabel", "refreshingLabel", "moreLabel", "loadingMoreLabel" })
                     if (IsString(props[key], out var words) && OuroAccessibleName.Fault(words) is { } fault)
                         problems.Add(new($"{at}/props/{key}", $"{key} {fault}"));
                 if (IsString(props["fill"], out var fill) && !Regex.IsMatch(fill, "^#[0-9a-f]{6}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
@@ -599,6 +613,11 @@ public static class OuroScreenRules
         return [];
     }
 
+    // Whether the node is this one, or holds it where it scrolls with the page: outside anything that covers.
+    private static bool ScrollsWith(OuroScreenCatalog catalog, JsonNode? n, string id) =>
+        IsNode(n, out var node, out var its, out var component) && catalog.Components.GetValueOrDefault(component)?.Covers != true
+        && (its == id || ((JsonArray)node["children"]!).Any(c => ScrollsWith(catalog, c, id)));
+
     // The covering part on top: the last one in the tree, as the last drawn is above the rest.
     private static JsonObject? TopCover(OuroScreenCatalog catalog, JsonObject node)
     {
@@ -726,7 +745,14 @@ public static class OuroScreenRules
             if (component == "Screen.Button" && IsTrue(props["busy"])) return No("/id", $"{Quote(id)} is busy.");
             if (component == "Screen.Page" && name == "refresh" && !IsTrue(props["refreshable"])) return No("/id", $"{Quote(id)} isn't refreshable.");
             if (component == "Screen.Page" && name == "refresh" && IsTrue(props["refreshing"])) return No("/id", $"{Quote(id)} is refreshing.");
-            if (TopCover(catalog, (JsonObject)tree!) is { } cover && !path.Contains(cover)) return No("/id", $"{Quote(id)} is behind {Quote(IdOf(cover))}.");
+            if (component == "Screen.Page" && name == "more")
+            {
+                IsString(props["more"], out var more);
+                if (more == "loading") return No("/id", $"{Quote(id)} is loading more.");
+                if (more is not ("near" or "press")) return No("/id", $"{Quote(id)} has no more to load.");
+            }
+            // The page says it is done with show, which nobody did and nothing over it takes back.
+            if (!(component == "Screen.Page" && name == "shown") && TopCover(catalog, (JsonObject)tree!) is { } cover && !path.Contains(cover)) return No("/id", $"{Quote(id)} is behind {Quote(IdOf(cover))}.");
             bool IsExact(JsonObject n) => catalog.Components.GetValueOrDefault(ComponentOf(n))?.Exact == true || IsTrue(PropsOf(n)["exact"]);
             var before = PathTo((JsonObject)drawn!, id);
             if (before.Count == 0 || ComponentOf(before[^1]) != component) return No("/id", $"{Quote(id)} wasn't on the screen the person acted on.");
@@ -743,6 +769,9 @@ public static class OuroScreenRules
         if (stray is not null) return No($"/value/{stray}", $"{name} has no {stray}.");
         foreach (var (key, field) in declared.Value)
             if (FieldFault(field, node, value[key]) is { } fault) return No($"/value/{key}", $"{key} {fault}");
+        // The check above made it text.
+        if (component == "Screen.Page" && name == "shown" && value["part"]!.GetValue<string>() is var done && !(IsString(PropsOf(node)["show"], out var asked) && done == asked))
+            return No("/value/part", $"part names {Quote(done)}, which isn't what show names now.");
         if (IsTyping(part, name) && !(IsNumber(value["edit"], out var typed) && IsEdit(typed.ToString("R", CultureInfo.InvariantCulture)))) return No("/value/edit", "edit is a whole number from 0, of up to 15 digits.");
         return [];
     }

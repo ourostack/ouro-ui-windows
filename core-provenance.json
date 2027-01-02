@@ -90,7 +90,8 @@
     },
     "vendor/core/components/page.spec.json": {
       "from": "dist/hx/components/page.spec.json",
-      "sha256": "ddac542a1ef9bff0fb01482f153950891d1df23b996673e350febc7ea77a46b3"
+      "coreTag": "v1.18.43",
+      "sha256": "d8da408fdeedc2aaf3b62654aa3f584809424a1839c0c530a195f9a2c3901769"
     },
     "vendor/core/components/two-pages.spec.json": {
       "from": "dist/hx/components/two-pages.spec.json",
