@@ -40,7 +40,7 @@ internal sealed class FooterCheck
         var window = new Window { Title = "Ouro Shop: footer check", Content = check.canvas };
         check.canvas.Loaded += async (_, _) =>
         {
-            try { await check.Run(JsonNode.Parse(File.ReadAllText(cases))!["footers"]!.AsArray()); }
+            try { await check.Run(JsonNode.Parse(File.ReadAllText(cases), documentOptions: new JsonDocumentOptions { MaxDepth = 2048 })!["footers"]!.AsArray()); }
             catch (Exception e) { check.Say("The check ran to its end", false, e.ToString()); }
             File.WriteAllText(path, JsonSerializer.Serialize(check.results, new JsonSerializerOptions { WriteIndented = true }));
             Application.Current.Exit();

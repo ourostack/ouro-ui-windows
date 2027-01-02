@@ -224,14 +224,19 @@ public sealed partial class OuroPage : UserControl
     {
         var inset = value != "edge";
         margin = inset ? 16 : 0;
-        children.Margin = new Thickness(margin, margin + (pullHeld ? 2 : 0), margin, margin);
+        Inset();
         children.Spacing = inset ? 16 : 0;
         HoldPull();
         FillView();
     }
 
     // While the footer stays, what is above it fills its view. Otherwise it is as tall as it needs, and the footer comes after it.
-    private void FillView() => children.MinHeight = stays ? Math.Max(0, scroll.ActualHeight - 2 * margin) : 0;
+    private void FillView() => children.MinHeight = stays ? scroll.ActualHeight : 0;
+
+    // Padding, because WinUI's pull sets the offset of what the scroller holds to 0, and a margin would go with it.
+    private void Inset() => children.Padding = new Thickness(margin, margin + (pullHeld ? 2 : 0), margin, margin);
+
+    private double ContentHeight => children.ActualHeight - (pullHeld ? 2 : 0);
 
     internal void FooterChanged()
     {
@@ -255,7 +260,7 @@ public sealed partial class OuroPage : UserControl
         if (!IsLoaded) return;
         layout.UpdateLayout();
         var footed = foot.Visibility == Visibility.Visible;
-        var next = !footed || OuroScreenRules.PageFooterPlace(new(ActualHeight, covered, hideTitle ? 0 : bar.ActualHeight, children.ActualHeight + 2 * margin, foot.ActualHeight)).Stays;
+        var next = !footed || OuroScreenRules.PageFooterPlace(new(ActualHeight, covered, hideTitle ? 0 : bar.ActualHeight, ContentHeight, foot.ActualHeight)).Stays;
         var focused = Active.ActualHeight == seenHeight && next == stays ? null : FocusInView();
         if (next != stays) Turn(next);
         layout.UpdateLayout();
@@ -327,15 +332,15 @@ public sealed partial class OuroPage : UserControl
             pullHeld = true;
             // As tall as what it holds, or it would stretch to the height it gives the scroller, and each would follow the other down.
             children.VerticalAlignment = VerticalAlignment.Top;
+            Inset();
             children.UpdateLayout();
         }
         else if (scroll.VerticalOffset >= 1)
         {
-            scroll.Height = children.ActualHeight + 2 * margin;
+            scroll.Height = ContentHeight;
             return;
         }
-        scroll.Height = children.ActualHeight + 2 * margin;
-        children.Margin = new Thickness(margin, margin + 2, margin, margin);
+        scroll.Height = ContentHeight;
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
         scroll.UpdateLayout();
         scroll.ChangeView(null, 2, null, true);
@@ -346,7 +351,7 @@ public sealed partial class OuroPage : UserControl
     {
         pullHeld = false;
         children.VerticalAlignment = VerticalAlignment.Stretch;
-        children.Margin = new Thickness(margin);
+        Inset();
         scroll.Height = double.NaN;
         scroll.VerticalScrollBarVisibility = stays ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
     }

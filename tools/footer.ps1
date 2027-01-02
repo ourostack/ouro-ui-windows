@@ -63,6 +63,15 @@ function Drag([int]$By) {
 # Tall: the footer stays, and the rest scrolls above it.
 Start-Page "screen-footer" 420 720
 Shot "footer-tall"
+# The page's 16 at the leading edge is empty under the bar. Read from the picture, because UI Automation gives where things were laid out, not where they were drawn.
+$whole = (Get-OuroWindow $ProcessName).Current.BoundingRectangle
+$view = Box "screen.reminders.viewport"
+$edge = [OuroDpi]::GetDpiForSystem() / 96
+$picture = [System.Drawing.Bitmap]::new((Join-Path $Shots "footer-tall.png"))
+try {
+  $seen = foreach ($x in 3, 8, 13) { for ($y = 3; $y -lt $view.Height - 3; $y += 2) { $picture.GetPixel([int]($view.X - $whole.X + $x * $edge), [int]($view.Y - $whole.Y + $y)).ToArgb() } }
+  $result.tallInset = @($seen | Sort-Object -Unique).Count -eq 1
+} finally { $picture.Dispose() }
 $at = (Box "screen.go").Y
 $result.tallStays = (Shown "screen.go") -and (Shown "screen.later")
 # The bar, then what the page holds, then the footer, though the tree gives the footer first.
@@ -106,7 +115,7 @@ $result.shortReachesFooter = (Shown "screen.go") -and (Box "screen.go").Y -ge (B
 Shot "footer-short-end"
 Wheel 50
 # At the top, the same finger refreshes.
-Drag 200
+Drag 400
 $result.shortPullAtTopSaid = "$(Scrolled), $(Said)"
 $result.shortPullRefreshes = (Count "reminders refreshed") -eq 1
 (Find "screen.reminders.refresh").SetFocus()
