@@ -656,7 +656,7 @@ public sealed partial class OuroPage : UserControl
             ("title", OuroPaint.Hex(words)), ("surface", OuroPaint.Hex(barFill)),
             ("button", OuroPaint.Hex(own?.Words ?? button.Label)), ("buttonBehind", OuroPaint.Hex(own?.Fill ?? button.Behind(barFill))),
             ("hideTitle", HideTitle), ("refreshable", Refreshable), ("refreshing", IsBusy), ("refreshLabel", RefreshLabel), ("refreshTarget", Math.Round(refresh.ActualHeight)), ("pressScale", OuroUI.PressScale),
-            ("more", moreButton.Visibility == Visibility.Visible), ("loadingMore", asks.Busy), ("moreSpinner", OuroPaint.Hex(spinner)), ("moreBehind", OuroPaint.Hex(spinnerBehind)),
+            ("more", moreButton.Visibility == Visibility.Visible), ("moreLabel", moreButton.Label), ("loadingMore", asks.Busy), ("moreSpinner", OuroPaint.Hex(spinner)), ("moreBehind", OuroPaint.Hex(spinnerBehind)),
             ("marked", markedId), ("mark", OuroPaint.Hex(line)), ("markInner", OuroPaint.Hex(inner)),
             ("trimmed", title.IsTextTrimmed), ("textHeight", Math.Round(title.ActualHeight)));
         HoldPull();

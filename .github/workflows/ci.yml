@@ -380,6 +380,25 @@ jobs:
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
           & $picture contrast
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+      - name: A page that gets more and brings something into view, by touch, wheel and key
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        run: |
+          & tools/more.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\more.json" -Shots $env:EV
+          exit $LASTEXITCODE
+      - name: Read a page that is getting more as people and agents see it, under each setting
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        run: |
+          $picture = { param([string]$s, [string]$extra = "") & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-more --more loading $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-more-$s.json" }
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+          & $picture light "--theme light"
+          & $picture dark "--theme dark"
+          & tools/a11y.ps1 -Animations on -TextScale 225 -Contrast off
+          & $picture text225
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
+          & $picture contrast
+          & tools/a11y.ps1 -Animations off -TextScale 100 -Contrast off
+          & $picture noanim
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |

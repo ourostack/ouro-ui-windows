@@ -191,17 +191,56 @@ internal sealed class SpecCases
         Case("page", "refreshing", Make("refreshing", "Orders", true, true, null, "inset", null, [
             Node("lemons", "Text", new JsonObject { ["text"] = "Lemons" }),
             Node("content", "Screen.Button", new JsonObject { ["label"] = "Open orders" })]));
-        // Two of core's newest cases for a page. Each becomes a Case when the spec vendored here is from a release that has it.
-        Extra("page", "footer-stays", Make("footer-stays", "Flavour of the week", false, false, null, "inset", null, [
+        // A page the app answers: more adds to it once, and what it names is shown again each time it is asked for.
+        OuroScreen Answers(string id, JsonObject props, JsonNode[] content, JsonNode[]? adds = null, string shows = "")
+        {
+            var catalog = OuroScreenRules.Catalog();
+            var screen = new OuroScreen { Width = 600, Height = 300 };
+            var rows = content.ToList();
+            void Draw() => screen.Show(catalog, Node(id, "Screen.Page", (JsonObject)props.DeepClone(), [.. rows.Select(r => r.DeepClone())]));
+            screen.OnEvent = async e =>
+            {
+                Hear($"page.{id}", e.Event);
+                if (e.Event is "press" or "submit" && shows.Length > 0) props["show"] = shows;
+                if (e.Event == "shown") props.Remove("show");
+                if (e.Event == "more")
+                {
+                    props["more"] = "loading";
+                    Draw();
+                    await Task.Delay(100);
+                    rows.AddRange(adds ?? []);
+                    adds = null;
+                    props["more"] = "press";
+                }
+                Draw();
+            };
+            Draw();
+            return screen;
+        }
+        JsonObject Line(string id, string words) => Node(id, "Text", new JsonObject { ["text"] = words });
+        JsonObject Button(string id, string label) => Node(id, "Screen.Button", new JsonObject { ["label"] = label });
+
+        Case("page", "more-to-press-for", Answers("more-to-press-for", new() { ["title"] = "Orders", ["more"] = "press" },
+            [Line("lemons", "Lemons"), Button("content", "Open lemons")], adds: [Line("limes", "Limes"), Button("limes-open", "Open limes")]));
+        Case("page", "loading-more", Answers("loading-more", new() { ["title"] = "Orders", ["more"] = "loading", ["moreLabel"] = "Older orders", ["loadingMoreLabel"] = "Looking for older orders" },
+            [Line("lemons", "Lemons"), Button("content", "Open lemons")]));
+        Case("page", "shows-one", Answers("shows-one", new() { ["title"] = "Orders", ["layout"] = "edge", ["show"] = "limes" },
+            [Line("lemons", "Lemons"), Line("limes", "Limes"), Button("content", "Find limes")], shows: "limes"));
+        Case("page", "footer-stays", Make("footer-stays", "Flavour of the week", false, false, null, "inset", null, [
             Node("lemon", "Text", new JsonObject { ["text"] = "Lemon" }),
             Node("lime", "Text", new JsonObject { ["text"] = "Lime" }),
             Node("mint", "Text", new JsonObject { ["text"] = "Mint" }),
+            Node("content", "Screen.Button", new JsonObject { ["label"] = "Choose mint" }),
             Node("footer", "Screen.Button", new JsonObject { ["label"] = "Order" })], footer: ["footer"]));
-        Extra("page", "no-bar-with-footer", Make("no-bar-with-footer", "Reminders", false, false, null, "inset", null, [
+        Case("page", "no-bar-with-footer", Make("no-bar-with-footer", "Reminders", false, false, null, "inset", null, [
             Node("heading", "Heading", new JsonObject { ["text"] = "One last thing", ["level"] = 1 }),
             Node("content", "Screen.Button", new JsonObject { ["label"] = "Set it up" }),
             Node("footer", "Screen.Button", new JsonObject { ["label"] = "Not now", ["tone"] = "secondary", ["variant"] = "outline" }),
             Node("note", "Text", new JsonObject { ["text"] = "You can do it later in Settings" })], footer: ["footer", "note"], hideTitle: true));
+        Case("page", "footer-after-more", Answers("footer-after-more", new() { ["title"] = "Orders", ["more"] = "press", ["footer"] = new JsonArray("footer") },
+            [Line("lemons", "Lemons"), Button("content", "Open lemons"), Button("footer", "New order")]));
+        Extra("page", "shows-while-typing", Answers("shows-while-typing", new() { ["title"] = "Orders" },
+            [Node("find", "Screen.TextField", new JsonObject { ["label"] = "Find an order" }), Line("limes", "Limes")], shows: "limes"));
         Extra("page", "scrolling", Make("scrolling", "Long page", false, false, null, "inset", null,
             [..Enumerable.Range(1, 20).Select(i => Node($"long-{i}", "Text", new JsonObject { ["text"] = $"Long page row {i}" }))]));
     }

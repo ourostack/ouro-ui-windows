@@ -45,7 +45,7 @@ if (missing.length) {
 /** Every dump, by the setting it was taken under. Each holds the list page and the gallery's two pages. */
 const settings = ["light", "dark", "contrast", "noanim", "text225"] as const;
 type Setting = (typeof settings)[number];
-const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-centered-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-centered-${s}.json`)), await json(join(dir, `uia-more-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
 
 const report = (e: any): Record<string, string> => {
   const m = /ouro:([\w-]+);(.*)$/.exec(String(e?.itemStatus ?? ""));
@@ -107,6 +107,7 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
     // Its title is a level 1 heading or, with hideTitle, only the pane's name.
     const titled = page.some((h) => h.controlType === "ControlType.Text" && h.headingLevel === 1 && h.name === e.name && inside(h.rect, e.rect));
     if (e.controlType !== "ControlType.Pane" || !e.name || titled === (r.hideTitle === "true")) return false;
+    if (r.more === "true" && !named(page, e, r.moreLabel)?.focusable) return false;
     const refresh = buttonsIn(page, e).find((button) => button.name === r.refreshLabel);
     return r.refreshable === "true"
       ? Boolean(refresh) && refresh!.isKeyboardFocusable && Number(r.refreshTarget) >= 44
@@ -214,7 +215,9 @@ const tabList = (page: any[], r: Record<string, string>) => page.find((x) => x.a
 const pairs = (r: Record<string, string>): [string, string, string, number][] => {
   switch (r.kind) {
     case "page":
-      return [["title", r.title ?? "", r.surface ?? "", 4.5], ["refresh icon", r.button ?? "", r.buttonBehind ?? "", 4.5]];
+      return [["title", r.title ?? "", r.surface ?? "", 4.5], ["refresh icon", r.button ?? "", r.buttonBehind ?? "", 4.5],
+        ...(r.more === "true" ? [["spinner", r.moreSpinner ?? "", r.moreBehind ?? "", 3] as [string, string, string, number]] : []),
+        ["mark", r.mark ?? "", r.markInner ?? "", 3]];
     case "update-surface":
       return [
         ["title", r.title ?? "", r.surface ?? "", 4.5],

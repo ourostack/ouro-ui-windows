@@ -24,7 +24,6 @@ internal static class ScreenFades
     // the replay until it is taken out of here.
     private static readonly Dictionary<string, string> Waits = new()
     {
-        ["A page that shows something in it: focus goes there and skips the title"] = "show, #226",
         ["From the last question to the tabs"] = "tabs, #207",
         ["A second page during a fade fades in over both"] = "tabs, #207",
         ["A third page after going back: the one fading out stays as it is, and doesn't come up again"] = "tabs, #207",
@@ -462,7 +461,7 @@ internal static class ScreenFades
         }
     }
 
-    private static async Task<bool> Animate(bool on)
+    internal static async Task<bool> Animate(bool on)
     {
         if (OuroUI.AnimationsEnabled == on) return true;
         await Task.Run(() => SetAnimations(on));

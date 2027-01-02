@@ -137,6 +137,11 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { Footed(firstRun: page == "screen-first-run") } };
             return;
         }
+        if (page == "screen-more")
+        {
+            Content = new Grid { Background = behind, Children = { MoreGallery.Page(App.Arg("--more") ?? "press") } };
+            return;
+        }
         if (page == "screen-centered")
         {
             Content = new Grid { Background = behind, Children = { CenteredGallery.Page(arabic: App.Arg("--direction") == "rtl") } };
