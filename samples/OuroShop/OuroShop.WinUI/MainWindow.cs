@@ -127,6 +127,11 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { Screen(plain: page == "screen-plain") } };
             return;
         }
+        if (page == "screen-fades")
+        {
+            Content = new Grid { Background = behind, Children = { ScreenFades.Sample() } };
+            return;
+        }
         var root = page switch
         {
             "gallery" => Column(16, gallery, status),

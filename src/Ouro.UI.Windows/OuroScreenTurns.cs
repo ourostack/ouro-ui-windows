@@ -53,6 +53,14 @@ internal sealed class OuroScreenTurns
         return completion.Task;
     }
 
+    /// <summary>Refuses what a person did to a page that another has taken the place of, whatever that one holds.</summary>
+    public void Refuse(OuroScreenEvent e)
+    {
+        Refused++;
+        Refusal = new OuroTreeProblem("/id", $"{OuroJson.Write(JsonValue.Create(e.Id))} is no longer on the screen.");
+        Changed?.Invoke();
+    }
+
     private async Task Turns()
     {
         if (answering) return;

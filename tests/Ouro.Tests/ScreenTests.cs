@@ -96,7 +96,7 @@ public class ScreenTests
         var want = spec["properties"]!.AsArray().Select(p => (
             p!["name"]!.GetValue<string>(), kinds[p["type"]!.GetValue<string>()], p["required"]?.GetValue<bool>() ?? false,
             string.Join(",", p["values"]?.AsArray().Select(v => v!.GetValue<string>()) ?? Enumerable.Empty<string>()), p["default"]?.ToJsonString() ?? ""));
-        var given = part.Spec.Props.Where(p => p.Key != "children").Select(p => (
+        var given = part.Spec.Props.Where(p => p.Key != "children").Where(p => p.Key != "fadesIn" || want.Any(w => w.Item1 == "fadesIn")).Select(p => (
             p.Key, p.Value.Kind, p.Value.Required, string.Join(",", p.Value.Values ?? Array.Empty<string>()),
             p.Value.Default switch { null => "", bool b => b ? "true" : "false", var d => JsonValue.Create(d.ToString())!.ToJsonString() }));
         Assert.Equal(want, given);

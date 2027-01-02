@@ -18,6 +18,7 @@ public sealed partial class OuroPage : UserControl
     private readonly Border bar = new();
     private readonly Grid barContents = new();
     private readonly TextBlock title = new() { FontSize = 20, LineHeight = 26, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsTextScaleFactorEnabled = true, HighContrastAdjustment = ElementHighContrastAdjustment.None };
+    private readonly OuroPageTitle heading;
     private readonly ScrollViewer scroll = new()
     {
         IsTabStop = false,
@@ -57,7 +58,7 @@ public sealed partial class OuroPage : UserControl
     private string fill = "";
     private string refreshLabel = "Refresh";
     private string refreshingLabel = "Refreshing";
-    private bool refreshable, refreshing, localRefreshing;
+    private bool refreshable, refreshing, localRefreshing, gone;
     private TaskCompletionSource? refreshCleared;
 
     public OuroPage()
@@ -70,12 +71,12 @@ public sealed partial class OuroPage : UserControl
         bar.MinHeight = 44;
         // 4 above and below leaves room for the button's focus ring.
         barContents.Padding = new Thickness(16, 4, 16, 4);
-        title.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
-        Grid.SetColumnSpan(title, 2);
+        heading = new OuroPageTitle(title) { VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
+        Grid.SetColumnSpan(heading, 2);
         barContents.ColumnDefinitions.Add(new ColumnDefinition());
         barContents.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        barContents.Children.Add(title);
+        barContents.Children.Add(heading);
         Grid.SetColumn(refresh, 1);
         refresh.Content = refreshIcon;
         AutomationProperties.SetAccessibilityView(refreshIcon, AccessibilityView.Raw);
@@ -134,9 +135,46 @@ public sealed partial class OuroPage : UserControl
 
     internal bool IsBusy => localRefreshing || refreshing;
 
+    /// <summary>
+    /// Another page has taken this one's place and is fading in over it, or this one is fading out: nobody can refresh it, and a
+    /// scroll that a finger or its flick began stops where it is.
+    /// </summary>
+    internal bool Gone
+    {
+        get => gone;
+        set
+        {
+            if (gone == value) return;
+            gone = value;
+            if (gone) children.CancelDirectManipulations();
+            Refresh();
+        }
+    }
+
+    /// <summary>Gives the title the focus, so a screen reader says where the person is now; at once, or when the page is on the screen.</summary>
+    internal void FocusTitle(Func<bool> still)
+    {
+        void Take()
+        {
+            if (still()) heading.Take();
+        }
+        if (heading.IsLoaded)
+        {
+            Take();
+            return;
+        }
+        RoutedEventHandler? once = null;
+        once = (_, _) =>
+        {
+            heading.Loaded -= once;
+            Take();
+        };
+        heading.Loaded += once;
+    }
+
     internal void SetNodeId(string id)
     {
-        AutomationProperties.SetAutomationId(title, $"screen.{id}.title");
+        AutomationProperties.SetAutomationId(heading, $"screen.{id}.title");
         AutomationProperties.SetAutomationId(refresh, $"screen.{id}.refresh");
         AutomationProperties.SetAutomationId(announcement, $"screen.{id}.refresh-status");
         AutomationProperties.SetAutomationId(scroll, $"screen.{id}.viewport");
@@ -197,7 +235,7 @@ public sealed partial class OuroPage : UserControl
 
     private async Task RequestRefreshAsync(OuroPressOrigin origin)
     {
-        if (!refreshable || IsBusy) return;
+        if (!refreshable || gone || IsBusy) return;
         localRefreshing = true;
         Refresh();
         try
@@ -242,14 +280,14 @@ public sealed partial class OuroPage : UserControl
         bar.BorderBrush = OuroUI.Brush(theme.Line);
         title.Foreground = OuroUI.Brush(words);
         // The same room on both sides, so the title is in the middle of the bar and never under the button.
-        title.Margin = Refreshable ? new Thickness(OuroButton.MinTarget + 8, 0, OuroButton.MinTarget + 8, 0) : new Thickness(0);
+        heading.Margin = Refreshable ? new Thickness(OuroButton.MinTarget + 8, 0, OuroButton.MinTarget + 8, 0) : new Thickness(0);
         refresh.Label = RefreshLabel;
         refresh.Visibility = Refreshable ? Visibility.Visible : Visibility.Collapsed;
         refresh.OnFill = own;
         refresh.IsBusy = IsBusy;
         refresh.FocusVisualPrimaryBrush = OuroUI.Brush(own?.Words ?? theme.Focus);
         refreshIcon.Opacity = IsBusy ? 0 : 1;
-        foreach (var key in refreshKeys) key.IsEnabled = Refreshable;
+        foreach (var key in refreshKeys) key.IsEnabled = Refreshable && !gone;
         var button = OuroUI.Paint(refresh, refresh.Tone, refresh.Variant);
         if (Refreshable)
         {
@@ -264,6 +302,7 @@ public sealed partial class OuroPage : UserControl
             if (!ReferenceEquals(viewport.Child, scroll)) viewport.Child = scroll;
         }
         AutomationProperties.SetName(this, Title);
+        AutomationProperties.SetName(heading, Title);
         Announce(IsBusy ? RefreshingLabel : "");
         OuroUI.Report(this, IsBusy ? RefreshingLabel : "", "page",
             ("title", OuroPaint.Hex(words)), ("surface", OuroPaint.Hex(barFill)),
@@ -305,4 +344,37 @@ public sealed partial class OuroPageAutomationPeer(OuroPage owner) : FrameworkEl
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
 
     protected override string GetClassNameCore() => nameof(OuroPage);
+}
+
+/// <summary>
+/// The title in the bar. It can take the focus, which a page that fades in gives it once, and is never a stop on the way
+/// through the page with Tab.
+/// </summary>
+internal sealed partial class OuroPageTitle : UserControl
+{
+    public OuroPageTitle(TextBlock words)
+    {
+        IsTabStop = false;
+        UseSystemFocusVisuals = false;
+        Content = words;
+        LostFocus += (_, _) => IsTabStop = false;
+    }
+
+    public void Take()
+    {
+        IsTabStop = true;
+        if (!Focus(FocusState.Programmatic)) IsTabStop = false;
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new OuroPageTitleAutomationPeer(this);
+}
+
+/// <summary>The title to UI Automation: the page's words, as one Text with its heading level.</summary>
+internal sealed partial class OuroPageTitleAutomationPeer(OuroPageTitle owner) : FrameworkElementAutomationPeer(owner)
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
+
+    protected override string GetClassNameCore() => nameof(TextBlock);
+
+    protected override IList<AutomationPeer> GetChildrenCore() => [];
 }
