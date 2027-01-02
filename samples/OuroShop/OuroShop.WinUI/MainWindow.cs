@@ -127,6 +127,11 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { Screen(plain: page == "screen-plain") } };
             return;
         }
+        if (page is "screen-typing" or "screen-typing-silent")
+        {
+            Content = new Grid { Background = behind, Children = { ScreenTyping.Sample(answers: page == "screen-typing") } };
+            return;
+        }
         if (page is "screen-footer" or "screen-first-run")
         {
             Content = new Grid { Background = behind, Children = { Footed(firstRun: page == "screen-first-run") } };

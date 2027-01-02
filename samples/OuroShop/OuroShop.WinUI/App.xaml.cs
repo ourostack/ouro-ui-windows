@@ -1,6 +1,6 @@
 // Ouro Shop's start: one action runtime for the app, a window, and an App Action launch when there is one.
-// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen|screen-plain|screen-fades|screen-footer|screen-first-run, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
-// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), --fades FILE --cases FILE (replay core's fades cases, write what each step drew, and leave), --footer-check FILE --cases FILE (replay core's page footer cases on real pages, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
+// Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen|screen-plain|screen-fades|screen-footer|screen-first-run|screen-typing|screen-typing-silent, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
+// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), --fades FILE --cases FILE (replay core's fades cases, write what each step drew, and leave), --footer-check FILE --cases FILE (replay core's page footer cases on real pages, and leave), --typing FILE (check typing on an app's own screen, write what happened, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Ouro.Actions;
@@ -70,6 +70,12 @@ public partial class App : Application
         if (Arg("--fades") is { } fades)
         {
             window = ScreenFades.Start(fades, Arg("--cases") ?? throw new ArgumentException("--fades FILE needs --cases FILE, core's screens cases"));
+            window.Activate();
+            return;
+        }
+        if (Arg("--typing") is { } typing)
+        {
+            window = ScreenTyping.Start(typing);
             window.Activate();
             return;
         }

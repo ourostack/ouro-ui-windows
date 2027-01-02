@@ -175,7 +175,7 @@ jobs:
       # Each part's failures are worth reading, whatever another part did.
       fail-fast: false
       matrix:
-        part: [app, touch, pages, keys-1, keys-2, themes]
+        part: [app, touch, pages, keys-1, keys-2, themes, typing]
     defaults:
       run:
         shell: powershell
@@ -362,6 +362,24 @@ jobs:
         run: |
           & tools/fades.ps1 -Command $env:APP -Out "$env:EV\fades.json"
           exit $LASTEXITCODE
+      - name: Type on an app's own screen with a real keyboard and a Japanese input method, while the app is slow to answer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        run: |
+          & tools/japanese.ps1
+          & tools/typing.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\typing.json" -Japanese
+          exit $LASTEXITCODE
+      - name: Picture an app's own screen with text fields, in both themes, with the largest text and under a contrast theme
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        run: |
+          $picture = { param([string]$s, [string]$extra = "") & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-typing $extra" -ProcessName OuroShop.WinUI -ReadyId screen.send -Out "$env:EV\uia-typing-$s.json" -Screenshot "$env:EV\typing-$s.png" }
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+          & $picture light "--theme light"
+          & $picture dark "--theme dark"
+          & tools/a11y.ps1 -Animations on -TextScale 225 -Contrast off
+          & $picture text225
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
+          & $picture contrast
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |
