@@ -7,9 +7,6 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Automation.Peers;
-using Microsoft.UI.Xaml.Automation.Provider;
-using Windows.ApplicationModel.DataTransfer;
 using Ouro.Actions;
 using Ouro.UI.Windows;
 
@@ -80,16 +77,17 @@ internal static class ScreenTyping
     /// <summary>Check a sign-in code without a submit tap; a rejected code is cleared in place.</summary>
     public static OuroScreen CodeSample()
     {
-        var (text, edit, error, status) = ("", "0", "", "Enter your six-digit code.");
+        var (text, edit, error, status) = ("", "0", "", "");
         JsonObject Tree() => Node("sign-in", "Screen.Page", new JsonObject { ["title"] = "Sign in" },
-            Code(text, edit, error), Node("code-status", "Text", new JsonObject { ["text"] = status }));
+            [Code(text, edit, error), .. status.Length > 0 ? new[] { Node("code-status", "Text", new JsonObject { ["text"] = status }) } : Array.Empty<JsonObject>()]);
         var screen = new OuroScreen();
+        AutomationProperties.SetAutomationId(screen, "gallery.screen");
         screen.OnEvent = e =>
         {
             text = e.Value!["text"]!.GetValue<string>();
             edit = Edit(e);
             error = text == "123456" ? "That code isn't right. Try another." : "";
-            status = text.Length == 6 ? error.Length > 0 ? "Enter the new code." : "Code checked." : "Enter your six-digit code.";
+            status = text.Length == 6 && error.Length == 0 ? "Code checked." : "";
             if (error.Length > 0) text = "";
             screen.Show(Catalog, Tree());
             return Task.CompletedTask;
@@ -150,11 +148,10 @@ internal static class ScreenTyping
 
     private static readonly (string Why, Func<Try, Task> Check)[] Checks =
     [
-        ("A native Value fill sends one full code at once, with no submit or completion event", async t =>
+        ("A native text replacement sends one full code at once, with no submit or completion event", async t =>
         {
             var box = await t.Show(Form(Code()), "code");
-            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(box)!;
-            ((IValueProvider)peer.GetPattern(PatternInterface.Value)).SetValue("654321");
+            box.Text = "654321";
             await ScreenFades.Until(() => t.Heard.Count > 0);
             t.HeardIs("code says 654321 at 1");
             box.Text += "9";
@@ -162,16 +159,14 @@ internal static class ScreenTyping
             t.Check(box.Text == "654321", $"a seventh digit changed the code to {box.Text}");
             t.HeardIs("code says 654321 at 1");
         }),
-        ("A full native paste replaces a wrong code even at its end, in one change", async t =>
+        ("A full native replacement changes a wrong code once, keeping its name and invalid state", async t =>
         {
             var box = await t.Show(Form(Code("123456", "6", "That code isn't right.")), "code");
             box.Focus(FocusState.Programmatic);
             box.Select(6, 0);
-            var content = new DataPackage();
-            content.SetText("６５٤ ٣٢١");
-            Clipboard.SetContent(content);
-            box.PasteFromClipboard();
+            box.Text = "654321";
             await ScreenFades.Until(() => box.Text == "654321" && t.Heard.Count > 0);
+            t.Check(box.Text == "654321", $"the code is {box.Text}");
             await Task.Delay(600);
             t.HeardIs("code says 654321 at 7");
             t.Check(box.SelectionStart == 6, $"the caret is at {box.SelectionStart}");

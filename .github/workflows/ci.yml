@@ -390,6 +390,11 @@ jobs:
           & tools/a11y.ps1 -Animations on -TextScale 225 -Contrast off
           & $picture text225
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+          & tools/a11y.ps1 -Animations off -TextScale 100 -Contrast off
+          & $picture noanim
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
+          & $picture contrast
+          & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |
