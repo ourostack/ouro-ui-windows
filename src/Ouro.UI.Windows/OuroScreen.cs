@@ -130,12 +130,7 @@ public sealed partial class OuroScreen : UserControl
         HorizontalAlignment = HorizontalAlignment.Stretch;
         Content = root;
         turns.Changed += Report;
-        OuroUI.Follow(this, () =>
-        {
-            // Animations turned off during a fade end it.
-            if (fading && !OuroUI.AnimationsEnabled) EndFade();
-            Repaint();
-        });
+        OuroUI.Follow(this, Repaint);
         Unloaded += (_, _) => EndFade();
     }
 
@@ -291,6 +286,12 @@ public sealed partial class OuroScreen : UserControl
 
     private void Step(object? sender, object e)
     {
+        // Animations turned off during a fade end it. Windows' event for that can come after the fade is over, so each frame asks.
+        if (!OuroUI.AnimationsEnabled)
+        {
+            EndFade();
+            return;
+        }
         // The clock starts with the new page's first frame, so one that is slow to lay out still fades.
         if (!current!.Frame.IsLoaded) return;
         fadeBegan ??= Stopwatch.GetTimestamp();

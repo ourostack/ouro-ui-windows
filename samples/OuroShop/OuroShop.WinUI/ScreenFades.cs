@@ -205,44 +205,35 @@ internal static class ScreenFades
         return new { why = "The fade itself", ms = clock.ElapsedMilliseconds, newPage = during.Select(f => Math.Round(f[1], 3)) };
     }
 
-    // Windows' setting turned off partway ends the fade there: it is over sooner than 300 ms after it was asked for, which no fade that runs
-    // its time can be. The setting takes its time to arrive, so each try asks for the page a little before the last one's did.
+    // Windows' setting turned off partway ends the fade there: the new page is never drawn nearly full, and it is over sooner than 300 ms after
+    // it was asked for, which no fade that runs its time can be. A hosted machine can stall through a whole fade, so it has a few tries.
     private static async Task<object> EndsWithTheSetting(Grid place, List<string> failed)
     {
         var tries = new List<object>();
         var caught = false;
-        var arrives = 0L;
-        for (var i = 0; i < 8 && !caught; i++)
+        for (var i = 0; i < 5 && !caught; i++)
         {
             await Animate(true);
             var screen = await Fresh(place);
             screen.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start")));
-            await Until(() => screen.IsLoaded);
+            await Until(() => Buttons(screen).Any());
             var last = 0.0;
             void Frame(object? sender, object e)
             {
                 if (Drawn(screen) is { Length: 2 } two) last = ((FrameworkElement)VisualTreeHelper.GetParent(two[1])).Opacity;
             }
             CompositionTarget.Rendering += Frame;
-            var sent = Stopwatch.StartNew();
-            var setting = Task.Run(() => SetAnimations(false));
-            var arrived = Arrives();
-            async Task<long> Arrives()
-            {
-                await Until(() => !OuroUI.AnimationsEnabled);
-                return sent.ElapsedMilliseconds;
-            }
-            await Task.Delay((int)Math.Max(0, arrives - 120));
             var took = Stopwatch.StartNew();
             screen.Show(Catalog, Page("ask", "One last question", true, Button("yes", "Yes")));
-            var began = Drawn(screen).Length == 2;
+            await Until(() => last > 0);
+            var turnedOffAt = last;
+            var setting = Task.Run(() => SetAnimations(false));
             await Until(() => Drawn(screen).Length == 1);
             took.Stop();
             CompositionTarget.Rendering -= Frame;
-            caught = began && took.ElapsedMilliseconds < 300;
-            arrives = await arrived;
             await setting;
-            tries.Add(new { began, arrives, endedAfter = took.ElapsedMilliseconds, lastOpacity = Math.Round(last, 3) });
+            caught = turnedOffAt > 0 && last < 0.95 && took.ElapsedMilliseconds < 300;
+            tries.Add(new { turnedOffAt = Math.Round(turnedOffAt, 3), lastOpacity = Math.Round(last, 3), endedAfter = took.ElapsedMilliseconds });
         }
         await Animate(true);
         if (!caught) failed.Add("Animations turned off during a fade: no fade ended early.");
@@ -285,7 +276,7 @@ internal static class ScreenFades
         var got = new List<string>();
         screen.OnEvent = e => { got.Add($"{screen.Tree!["id"]} {e.Id}"); return Task.CompletedTask; };
         screen.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start"), Button("other", "Other")));
-        await Until(() => screen.IsLoaded);
+        await Until(() => Buttons(screen).Count() == 2);
         var old = Buttons(screen).First();
         old.Focus(FocusState.Programmatic);
         screen.Show(Catalog, Page("ask", "One last question", true, Button("go", "Yes"), Button("no", "No")));
