@@ -105,7 +105,11 @@ public sealed partial class OuroPage : UserControl
         children.SizeChanged += (_, _) => { HoldPull(); Overflow(); };
         scroll.ViewChanged += (_, _) => ShowLine();
         whole.ViewChanged += (_, e) => { if (!e.IsIntermediate) HoldPull(); };
-        SizeChanged += (_, _) => PlaceSoon();
+        SizeChanged += (_, _) =>
+        {
+            if (keyboard is { Visible: true } up) Cover(up.OccludedRect);
+            PlaceSoon();
+        };
         bar.SizeChanged += (_, _) => PlaceSoon();
         foot.SizeChanged += (_, _) => PlaceSoon();
         Loaded += (_, _) =>

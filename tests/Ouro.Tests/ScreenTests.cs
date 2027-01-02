@@ -26,7 +26,7 @@ public class ScreenTests
     private static readonly JsonObject PageCases = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), PageCasesFile)), documentOptions: new System.Text.Json.JsonDocumentOptions { MaxDepth = 2048 })!.AsObject();
 
     private static readonly OuroScreenCatalog Catalog = OuroScreenRules.Catalog(Cases["parts"]!.AsObject());
-    private static readonly OuroScreenCatalog PageCatalog = OuroScreenRules.Catalog(PageCases["parts"]!.AsObject());
+    private static readonly OuroScreenCatalog PageCatalog = OuroScreenRules.Catalog(WithoutPartsToCome(PageCases["parts"]!.AsObject()));
 
     private static JsonObject Screen(string name) => Cases["screens"]![name]!.AsObject();
 
@@ -45,9 +45,24 @@ public class ScreenTests
     // What a newer core draws and this kit doesn't yet: its screen parts, and these props of a page. A case that holds one waits for its port.
     private static readonly string[] PagePropsToCome = ["more", "moreLabel", "loadingMoreLabel", "show", "fadesIn"];
 
+    // And what an app's own part can't say here yet: which props name a child, or are a colour. The cases' props of those kinds.
+    private static string[] PartKeysToCome => ["slots", "showsOnly", "colors"];
+
+    private static JsonObject WithoutPartsToCome(JsonObject parts)
+    {
+        var known = parts.DeepClone().AsObject();
+        foreach (var (_, part) in known)
+            foreach (var key in PartKeysToCome) part!.AsObject().Remove(key);
+        return known;
+    }
+
+    private static bool UsesPartToCome(string component, JsonObject node) =>
+        PageCases["parts"]![component] is { } part && node["props"] is JsonObject props
+        && PartKeysToCome.Any(key => part[key] is JsonArray named && named.Any(n => props.ContainsKey(n!.GetValue<string>())));
+
     private static bool DrawnHere(JsonNode? node) =>
         node is not JsonObject o || (o["component"] is not JsonValue c || c.GetValue<string>() is var name && (!name.StartsWith("Screen.", StringComparison.Ordinal) || OuroScreenRules.Components.ContainsKey(name))
-            && !(name == "Screen.Page" && o["props"] is JsonObject props && PagePropsToCome.Any(props.ContainsKey)))
+            && !UsesPartToCome(name, o) && !(name == "Screen.Page" && o["props"] is JsonObject props && PagePropsToCome.Any(props.ContainsKey)))
         && (o["children"] is not JsonArray children || children.All(DrawnHere));
 
     private static JsonObject PageTree(string props, string children) =>
