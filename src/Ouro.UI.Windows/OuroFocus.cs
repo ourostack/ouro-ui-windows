@@ -120,6 +120,16 @@ internal sealed class OuroFocus
     internal static Control? First(UIElement element) =>
         element is Control { IsTabStop: true, IsEnabled: true, Visibility: Visibility.Visible } control ? control : FocusManager.FindFirstFocusableElement(element) as Control;
 
+    /// <summary>The first thing in the element that Tab can come back to, so not a heading that is a stop only while it has the focus.</summary>
+    internal static Control? FirstToStay(UIElement element)
+    {
+        var found = First(element);
+        if (found is not OuroHeading) return found;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            if (VisualTreeHelper.GetChild(element, i) is UIElement part and not OuroHeading && FirstToStay(part) is { } next) return next;
+        return null;
+    }
+
     /// <summary>Whether focus is on the element or inside it.</summary>
     internal static bool Within(UIElement element) => element.XamlRoot is { } root && Holds(element, FocusManager.GetFocusedElement(root) as DependencyObject);
 

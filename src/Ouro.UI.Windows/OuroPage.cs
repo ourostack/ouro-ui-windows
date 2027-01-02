@@ -586,12 +586,12 @@ public sealed partial class OuroPage : UserControl
         AutomationProperties.SetAccessibilityView(idle, AccessibilityView.Raw);
         var over = active.ScrollableHeight > 1;
         var focused = active.FocusState != FocusState.Unfocused;
-        var stop = over && (focused || OuroFocus.First(children) is null);
+        var stop = over && (focused || OuroFocus.FirstToStay(children) is null);
         active.IsTabStop = stop;
         AutomationProperties.SetName(active, stop ? Title : "");
         AutomationProperties.SetAccessibilityView(active, over ? AccessibilityView.Content : AccessibilityView.Raw);
         if (focused && !stop)
-            (OuroFocus.First(children) ?? OuroFocus.First(this))?.Focus(FocusState.Programmatic);
+            (OuroFocus.FirstToStay(children) ?? OuroFocus.FirstToStay(this))?.Focus(FocusState.Programmatic);
     }
 }
 

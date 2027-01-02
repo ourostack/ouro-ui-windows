@@ -317,6 +317,7 @@ internal static class ScreenFades
     // A page with no bar takes the focus itself, or its heading does. Tab goes on to its first button from there, and never comes back to either.
     private static async Task<object> NoBar(Grid place, List<string> failed)
     {
+        static JsonObject Bare() => new() { ["title"] = "One last question", ["hideTitle"] = true, ["fadesIn"] = true, ["footer"] = new JsonArray("later") };
         var seen = new List<object>();
         foreach (var (takes, held) in new[] { ("screen.ask", Array.Empty<JsonNode>()), ("screen.own", [Node("own", "Heading", new JsonObject { ["text"] = "One last thing", ["level"] = 1 })]) })
         {
@@ -324,14 +325,25 @@ internal static class ScreenFades
             screen.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start")));
             await Until(() => Buttons(screen).Any());
             Buttons(screen).First().Focus(FocusState.Programmatic);
-            var props = new JsonObject { ["title"] = "One last question", ["hideTitle"] = true, ["fadesIn"] = true, ["footer"] = new JsonArray("later") };
-            screen.Show(Catalog, Node("ask", "Screen.Page", props, [.. held, Button("yes", "Yes"), Button("later", "Not now")]));
+            screen.Show(Catalog, Node("ask", "Screen.Page", Bare(), [.. held, Button("yes", "Yes"), Button("later", "Not now")]));
             await Until(() => Focused(place) == takes && Buttons(screen).Count() == 3);
             var first = Focused(place);
             var stops = await TabThrough(screen, place);
             if (first != takes || stops[0] != "screen.yes" || stops.Contains(takes)) failed.Add($"A page with no bar: focus went to {first}, and Tab from there to {string.Join(", ", stops)}.");
             seen.Add(new { takes, first, stops });
         }
+        // A long page whose only button is in its footer: the heading is no reason to leave out the stop that scrolls by key.
+        var tall = await Fresh(place);
+        tall.Show(Catalog, Page("join", "Welcome aboard", false, Button("go", "Start")));
+        await Until(() => Buttons(tall).Any());
+        tall.Show(Catalog, Node("ask", "Screen.Page", Bare(), [Node("own", "Heading", new JsonObject { ["text"] = "One last thing", ["level"] = 1 }), .. Enumerable.Range(1, 60).Select(i => Words($"row-{i}", $"Row {i}")), Button("later", "Not now")]));
+        await Until(() => Focused(place) == "screen.own" && Drawn(tall).Length == 1);
+        await Frames(3);
+        var on = Focused(place);
+        var scrolls = await TabThrough(tall, place);
+        if (on != "screen.own" || !scrolls.Contains("screen.ask.viewport") || !scrolls.Contains("screen.later") || scrolls.Contains("screen.own"))
+            failed.Add($"A long page with no bar: focus went to {on}, and Tab from there to {string.Join(", ", scrolls)}.");
+        seen.Add(new { takes = "screen.own", first = on, stops = scrolls });
         return new { why = "A page with no bar is no Tab stop", seen };
     }
 
