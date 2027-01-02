@@ -103,7 +103,7 @@ internal static class ScreenTyping
         var catalog = OuroScreenRules.Catalog(JsonNode.Parse("""
             {"App.LoadingGroup":{"description":"The first recipes are on their way.","namedBy":"label",
             "props":{"label":{"description":"The list's name.","type":{"kind":"string"},"required":true}},"events":{}}}
-            """));
+            """)!.AsObject());
         var screen = new OuroScreen();
         screen.Parts["App.LoadingGroup"] = part => new OuroItemGroup { Label = part.Node["props"]!["label"]!.GetValue<string>(), IsLoading = true };
         var problems = screen.Show(catalog, Node("recipes", "Screen.Page", new JsonObject { ["title"] = "Recipes" },
@@ -175,7 +175,9 @@ internal static class ScreenTyping
             var heading = ScreenFades.All<TextBlock>(group).First(b => b.Text == "Recipes");
             var before = heading.TransformToVisual(group).TransformPoint(new global::Windows.Foundation.Point());
             var height = heading.ActualHeight;
-            group.Items = new FrameworkElement[] { new OuroItem { Title = "Lemon orzo", IsPressable = true } };
+            var item = new OuroItem { Title = "Lemon orzo" };
+            item.Click += (_, _) => { };
+            group.Items = new FrameworkElement[] { item };
             await Task.Delay(100);
             var after = heading.TransformToVisual(group).TransformPoint(new global::Windows.Foundation.Point());
             t.Check(Math.Abs(before.X - after.X) <= 1 && Math.Abs(before.Y - after.Y) <= 1 && Math.Abs(height - heading.ActualHeight) <= 1, "the list's label moved when the first row arrived");
