@@ -356,8 +356,8 @@ internal static class ScreenFades
             FocusManager.TryMoveFocus(way, new FindNextElementOptions { SearchRoot = place });
             var at = FocusManager.GetFocusedElement(place.XamlRoot) as DependencyObject;
             stops.Add($"{Focused(place)}{(at is not null && IsIn(at, Drawn(screen)[0]) && Drawn(screen).Length == 2 ? " on the old page" : "")}");
-            // The title stops being a stop in an event that comes after the focus has left it.
-            await Task.Delay(1);
+            // The title stops being a stop in an event that comes after the focus has left it, and not always within a millisecond.
+            await Until(() => !All<Control>(screen).Any(c => c.IsTabStop && Id(c).EndsWith(".title", StringComparison.Ordinal) && !ReferenceEquals(c, FocusManager.GetFocusedElement(place.XamlRoot))));
         }
         return stops;
     }
