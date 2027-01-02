@@ -45,7 +45,12 @@ if (missing.length) {
 /** Every dump, by the setting it was taken under. Each holds the list page and the gallery's two pages. */
 const settings = ["light", "dark", "contrast", "noanim", "text225"] as const;
 type Setting = (typeof settings)[number];
-const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-centered-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-code-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-centered-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+
+await Promise.all(settings.map(async (s) => {
+  const loading = await json(join(dir, `uia-loading-${s}.json`));
+  if (loading) dumps[s].push(loading);
+}));
 
 const report = (e: any): Record<string, string> => {
   const m = /ouro:([\w-]+);(.*)$/.exec(String(e?.itemStatus ?? ""));
@@ -154,7 +159,10 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
     e.controlType === "ControlType.Window" && Boolean(e.name) && Boolean(headed(page, e)) && Boolean(named(page, e, r.cancel)) && Boolean(named(page, e, r.confirm)) &&
     (r.action === "none" || (confirmOf(r.action!) !== undefined && page.some((t) => t.controlType === "ControlType.Text" && t.name === confirmOf(r.action!) && inside(t.rect, e.rect)))),
   "item-group": ({ e, r, page }) =>
-    r.showsEmpty === "true"
+    r.loading === "true"
+      ? e.controlType === "ControlType.Group" && Boolean(e.name) && !e.isKeyboardFocusable &&
+        page.filter((x) => x.controlType === "ControlType.Text" && x.name === r.loadingLabel && inside(x.rect, e.rect)).length === 1
+      : r.showsEmpty === "true"
       ? e.controlType === "ControlType.Text" && Boolean(e.name) && !e.isKeyboardFocusable
       : e.controlType === "ControlType.List" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) &&
         page.filter((x) => x.controlType === "ControlType.ListItem" && inside(x.rect, e.rect)).length === Number(r.items),
@@ -437,6 +445,10 @@ const checks: Record<string, (kind: string) => Result> = {
   "motion.reduced": (kind) => {
     const on = drawnBy("light", kind), off = drawnBy("noanim", kind);
     if (!on.length || !off.length) return none(`${kind}s with animations on and off`);
+    if (kind === "item-group") return all([
+      ...on.map((x) => ({ ok: x.r.loading === "true" ? x.r.animating === "true" && Number(x.r.loadingFrames) > 0 && Number(x.r.loadingEarly) === 1 && Number(x.r.loadingMin) < 1 : x.r.animating === "false", why: `${key(x)} on: ${x.r.loadingFrames} frames, early ${x.r.loadingEarly}, minimum ${x.r.loadingMin}` })),
+      ...off.map((x) => ({ ok: x.r.animating === "false" && Number(x.r.loadingMin) === 1, why: `${key(x)} off: animating ${x.r.animating}, minimum ${x.r.loadingMin}` })),
+    ], "item groups: loading outlines stay still for a second, then breathe, and stay still with animations off");
     // A select's pressed state is a fill and never a scale, so its scale is 1 with animations on too.
     const scales = !NO_SCALE.includes(kind);
     return all([...on.map((x) => ({ ok: scales ? Number(x.r.pressScale) < 1 : Number(x.r.pressScale) === 1, why: `${key(x)} on: ${x.r.pressScale}` })), ...off.map((x) => ({ ok: Number(x.r.pressScale) === 1, why: `${key(x)} off: ${x.r.pressScale}` }))], `${kind}s: press scale 0.97 with animations on, 1 with them off`);

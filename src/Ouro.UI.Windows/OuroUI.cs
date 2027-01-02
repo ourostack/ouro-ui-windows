@@ -127,6 +127,10 @@ public static class OuroUI
     public static OuroPaintResult Paint(FrameworkElement e, OuroTone tone, OuroVariant variant) =>
         HighContrast ? SystemPaint(variant) : OuroPaint.Resolve(Source(e, tone), variant);
 
+    internal static uint LoadingPaint(FrameworkElement e) => HighContrast
+        ? SystemPaint(OuroVariant.Outline).Label
+        : OuroPaint.Loading(Behind(e), Argb(Colors(e).Muted), Argb(Colors(e).Foreground));
+
     /// <summary>0xAARRGGBB of a colour.</summary>
     public static uint Argb(Color c) => (uint)c.A << 24 | (uint)c.R << 16 | (uint)c.G << 8 | c.B;
 
