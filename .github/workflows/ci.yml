@@ -168,6 +168,7 @@ jobs:
     # is drawn and pressed as it says, and measure the feel. One desktop has one keyboard and one window in front, so the work
     # is shared out over several machines, by how long each step took on 2027-01-01, to end in single-digit minutes (#235). `windows` below
     # puts their evidence together, judges it, and is the check a merge needs. A step names the part that runs it (tools/ci-parts.test.mts).
+    # `typing` sets Japanese up, and Windows' text then has other line heights, so nothing that measures text runs there.
     name: windows-part (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 20
@@ -386,7 +387,7 @@ jobs:
           & tools/more.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\more.json" -Shots $env:EV
           exit $LASTEXITCODE
       - name: Read a page that is getting more as people and agents see it, under each setting
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'touch' }}
         run: |
           $picture = { param([string]$s, [string]$extra = "") & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page screen-more --more loading --orders 3 $extra" -ProcessName OuroShop.WinUI -ReadyId gallery.screen -Out "$env:EV\uia-more-$s.json" }
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
@@ -511,7 +512,7 @@ jobs:
           out\walk\OuroShop.Walk.exe replay $env:APP "$env:EV\replay.json" vendor\core\components
           exit $LASTEXITCODE
       - name: Core's list journey, read as assistive technology reads it and compared with web's and with the reading accepted before
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
         run: |
           out\walk\OuroShop.Walk.exe journey $env:APP "$env:EV\list.windows.json" vendor\core\journeys\list.journey.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

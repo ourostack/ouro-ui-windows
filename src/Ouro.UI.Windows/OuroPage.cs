@@ -553,9 +553,10 @@ public sealed partial class OuroPage : UserControl
         foreach (var (id, was) in places)
         {
             if (find(id) is not { } element || Top(element) is not { } now) continue;
-            double? to = Math.Abs(now - was) > 0.5 ? Math.Clamp(Active.VerticalOffset + now - was, 0, Active.ScrollableHeight) : null;
+            var at = Active.VerticalOffset;
+            double? to = Math.Abs(now - was) > 0.5 ? Math.Clamp(at + now - was, 0, Active.ScrollableHeight) : null;
             if (to is not null) Active.ChangeView(null, to, null, true);
-            GoOnFrom(to);
+            GoOnFrom(at, to);
             return;
         }
     }

@@ -287,12 +287,13 @@ public sealed partial class OuroPage
         else Arrive(part);
     }
 
-    // Where the page scrolls to for the part: its middle in the middle, or its top at the top when it is taller than that. Null when it is there already.
-    private double? PlaceFor(FrameworkElement part)
+    // Where the page scrolls to for the part: its middle in the middle, or its top at the top when it is taller than that. Null when it is there already,
+    // or in view before the page has started; one that comes into view on the way still goes to the middle.
+    private double? PlaceFor(FrameworkElement part, bool onItsWay = false)
     {
         if (stays && OuroFocus.Holds(foot, part)) return null;
         double top = part.TransformToVisual(Active).TransformPoint(new Point(0, 0)).Y, height = part.ActualHeight, room = Active.ViewportHeight;
-        if (top >= -0.5 && top + height <= room + 0.5) return null;
+        if (!onItsWay && top >= -0.5 && top + height <= room + 0.5) return null;
         var to = Math.Clamp(Active.VerticalOffset + top - Math.Max(0, (room - height) / 2), 0, Active.ScrollableHeight);
         return Math.Abs(to - Active.VerticalOffset) < 1 ? null : to;
     }
@@ -320,14 +321,16 @@ public sealed partial class OuroPage
             // The page's own move shows a frame or so later.
             if (Math.Abs(at - put) >= 1 && ++waited <= MostWaits) return;
             layout.UpdateLayout();
-            GoOn();
+            if (Elsewhere(at)) Interrupt();
+            else GoOn();
             return;
         }
         if (Math.Abs(Active.ScrollableHeight - tall) >= 1)
         {
             // The page is another height now, so the part may be somewhere else.
             layout.UpdateLayout();
-            GoOn();
+            if (Elsewhere(at)) Interrupt();
+            else GoOn();
             return;
         }
         if (Math.Abs(at - put) >= 1)
@@ -348,16 +351,20 @@ public sealed partial class OuroPage
 
         void GoOn()
         {
-            if (PlaceFor(part) is { } next) Go(next);
+            if (PlaceFor(part, onItsWay: true) is { } next) Go(next);
             else Arrive(part);
         }
     }
 
     // The page itself moves on the way, to keep what is in view in its place for a new tree, so it goes on from there once it has.
-    private void GoOnFrom(double? offset)
+    private void GoOnFrom(double at, double? offset)
     {
-        if (goingTo is not null) (put, waited, kept) = (offset ?? put, 0, true);
+        // When somebody else moved it, the next step sees that. The app isn't told in the middle of its own new tree.
+        if (goingTo is not null && !Elsewhere(at)) (before, put, waited, kept) = (at, offset ?? put, 0, true);
     }
+
+    // Somebody else took it there. A page that got shorter than where it was is at its new end instead.
+    private bool Elsewhere(double at) => Math.Abs(at - put) >= 1 && Math.Abs(at - before) >= 1 && at < Active.ScrollableHeight - 1;
 
     private void StopGoing()
     {

@@ -341,7 +341,8 @@ internal sealed class MoreCheck
         await Settle(300);
         show = "order-45";
         Draw();
-        await Task.Delay(120);
+        // Late on its way, when the order can be seen and isn't in the middle yet.
+        await ScreenFades.Until(() => Y(Row("order-45")) < Scroll.ViewportHeight * 0.9);
         first = [.. Enumerable.Range(1, 10).Select(i => MoreGallery.Node($"new-{i}", "Text", new() { ["text"] = $"A new line {i}" }))];
         Draw();
         await Until(() => Shown == 1);
@@ -409,13 +410,19 @@ internal sealed class MoreCheck
         // Anything else that moves the page on the way is the person.
         async Task Elsewhere(string who, Action scroll, Func<double> to)
         {
-            Fresh(60);
-            answer = Drop;
-            await Settle(300);
-            show = "order-50";
-            Draw();
-            await ScreenFades.Until(() => Scroll.VerticalOffset > 200);
-            var from = Scroll.VerticalOffset;
+            var from = 0.0;
+            // A machine that stalls can draw it there in one go, and then there was no way to catch it on.
+            for (var go = 0; go < 5; go++)
+            {
+                Fresh(60);
+                answer = Drop;
+                await Settle(300);
+                show = "order-50";
+                Draw();
+                await ScreenFades.Until(() => Scroll.VerticalOffset > 200);
+                from = Scroll.VerticalOffset;
+                if (from < Scroll.ScrollableHeight / 2) break;
+            }
             scroll();
             await Until(() => Shown == 1);
             await Settle(800);
@@ -423,6 +430,26 @@ internal sealed class MoreCheck
                 $"from {from:0.#}, now at {Scroll.VerticalOffset:0.#} of {Scroll.ScrollableHeight:0}, shown {Shown}, marked \"{Marked}\"; {string.Join(" ", trace)}");
         }
         await Elsewhere("the person", () => Scroll.ChangeView(null, 100, null, true), () => 100);
+        await Elsewhere("the person, just as the app changes it,", () =>
+        {
+            Scroll.ChangeView(null, 100, null, true);
+            Scroll.UpdateLayout();
+            rows = 61;
+            Draw();
+        }, () => 100);
+        await Elsewhere("the person, and the app changes as it lands,", () =>
+        {
+            EventHandler<ScrollViewerViewChangedEventArgs>? once = null;
+            once = (_, _) =>
+            {
+                if (!Near(Scroll.VerticalOffset, 100)) return;
+                Scroll.ViewChanged -= once;
+                rows = 61;
+                Draw();
+            };
+            Scroll.ViewChanged += once;
+            Scroll.ChangeView(null, 100, null, true);
+        }, () => 100);
         await Elsewhere("a screen reader", () => ((IScrollProvider)new ScrollViewerAutomationPeer(Scroll)).SetScrollPercent(-1, 90), () => Scroll.ScrollableHeight * 0.9);
     }
 
