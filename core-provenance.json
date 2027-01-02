@@ -210,6 +210,11 @@
       "from": "dist/hx/screens.cases.json",
       "sha256": "dbadc753f0c50b84dfe1c1fccb9bac11c4a3d0bacda7fb3227b317dcca3fb033"
     },
+    "vendor/core/screens-fades.cases.json": {
+      "from": "dist/hx/screens.cases.json",
+      "coreTag": "v1.18.42",
+      "sha256": "0e6ab97c1e8172b2a1b823ea7c651c2f860d9a624ca7f23809db4ee7b138d6ab"
+    },
     "vendor/core/ouro-a2ui.mts": {
       "from": "dist/a2ui/ouro-a2ui.mts",
       "sha256": "75c34365abfe8f5dde3a23673a337abbf451f62dd71ebab9cbd8172d5dfb0e92"

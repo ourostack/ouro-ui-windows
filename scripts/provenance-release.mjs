@@ -5,7 +5,7 @@
 /** The case files that code written here must pass, so they can wait. core-cases.test.mts runs the others on core's own code, which moves with them.
  * The Item's spec waits too: its cases are in the spec itself, and nothing here is generated from it. Take it out once OuroItem passes the newest ones
  * (https://github.com/ourostack/ouro-ui/issues/7781 is about every other spec). */
-export const WAITS = [...["accessible-names", "screens", "turn", "ideas", "action-reports"].map((name) => `vendor/core/${name}.cases.json`), "vendor/core/components/item.spec.json"];
+export const WAITS = [...["accessible-names", "screens", "screens-fades", "turn", "ideas", "action-reports"].map((name) => `vendor/core/${name}.cases.json`), "vendor/core/components/item.spec.json"];
 
 /** The release a recorded file comes from. */
 export const tagOf = (recorded, here) => recorded.files[here]?.coreTag ?? recorded.coreTag;

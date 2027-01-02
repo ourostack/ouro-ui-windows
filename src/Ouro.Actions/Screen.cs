@@ -109,6 +109,7 @@ public static class OuroScreenRules
                 ["refreshing"] = Flag("What's new is on its way, whoever asked. The page can still be used, and can't be refreshed again."),
                 ["refreshLabel"] = new("The name of the button or action that refreshes, when Refresh isn't right.", OuroPropKind.String),
                 ["refreshingLabel"] = new("What assistive technology says while it refreshes, when Refreshing isn't right.", OuroPropKind.String),
+                ["fadesIn"] = Flag("It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root."),
                 ["children"] = new("What it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1.", OuroPropKind.Children, true),
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["refresh"] = new("A person asked for what's new.", new Dictionary<string, OuroScreenField>()) },
@@ -323,6 +324,8 @@ public static class OuroScreenRules
             var part = catalog.Components.GetValueOrDefault(component);
             if (component == "Screen.Page" && at.Length > 0)
                 problems.Add(new($"{at}/component", "Screen.Page is a whole screen, so it holds the others. Fix: make it the root."));
+            if (component == "Screen.Page" && at.Length > 0 && props["fadesIn"] is JsonValue fades && fades.TryGetValue<bool>(out var fadesIn) && fadesIn)
+                problems.Add(new($"{at}/props/fadesIn", "fadesIn is for a screen's root, which takes the place of the page before. Fix: set it on the root, or leave it out."));
             if (isPage && component == "Heading" && Level(props["level"]) == 1)
                 problems.Add(new($"{at}/props/level", "The page's title is its one level 1 heading. Fix: use level 2 or 3."));
             if (part?.NamedBy is { } namedBy)
