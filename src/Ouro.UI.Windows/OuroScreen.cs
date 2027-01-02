@@ -346,7 +346,12 @@ public sealed partial class OuroScreen : UserControl
 
     private static void LetGo(DependencyObject from)
     {
-        if (from is UIElement e) e.ReleasePointerCaptures();
+        if (from is UIElement e)
+        {
+            e.ReleasePointerCaptures();
+            // A scroll that a finger or its flick began stops where it is: the page's own, and any inside it.
+            e.CancelDirectManipulations();
+        }
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++) LetGo(VisualTreeHelper.GetChild(from, i));
     }
 

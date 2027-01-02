@@ -136,8 +136,7 @@ public sealed partial class OuroPage : UserControl
     internal bool IsBusy => localRefreshing || refreshing;
 
     /// <summary>
-    /// Another page has taken this one's place and is fading in over it, or this one is fading out: nobody can refresh it, and a
-    /// scroll that a finger or its flick began stops where it is.
+    /// Another page has taken this one's place and is fading in over it, or this one is fading out: nobody can refresh it.
     /// </summary>
     internal bool Gone
     {
@@ -146,7 +145,6 @@ public sealed partial class OuroPage : UserControl
         {
             if (gone == value) return;
             gone = value;
-            if (gone) children.CancelDirectManipulations();
             Refresh();
         }
     }
@@ -362,6 +360,7 @@ internal sealed partial class OuroPageTitle : UserControl
             // Another window in front leaves it the focused part of this one.
             if (XamlRoot is { } at && FocusManager.GetFocusedElement(at) is { } now && !ReferenceEquals(now, this)) IsTabStop = false;
         };
+        Unloaded += (_, _) => IsTabStop = false;
     }
 
     public void Take()
