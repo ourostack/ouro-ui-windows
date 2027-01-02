@@ -23,11 +23,12 @@ public sealed record OuroScreenField(string Description, string Type, string? Na
 /// <summary>What a person can do to a part, and every field it sends each time (core's <c>ScreenEvent</c>).</summary>
 public sealed record OuroScreenEventSpec(string Description, IReadOnlyDictionary<string, OuroScreenField> Value);
 
-/// <summary>
-/// A part a screen may hold (core's <c>ScreenPart</c>): its props, what a person can do to it, the prop a screen reader
-/// speaks, whether it covers everything outside it (as a sheet does), and whether what a person does to it, or to anything
-/// in it, counts only while it is just as they saw it (as a confirm question is).
-/// </summary>
+/// <summary>A part a screen may hold (core's <c>ScreenPart</c>).</summary>
+/// <param name="Spec">What it's for, and its props.</param>
+/// <param name="Events">What a person can do to it.</param>
+/// <param name="NamedBy">The prop a screen reader speaks.</param>
+/// <param name="Covers">It covers everything outside it, as a sheet does.</param>
+/// <param name="Exact">What a person does to it, or to anything in it, counts only while it is just as they saw it, as a confirm question is.</param>
 /// <param name="Slots">Its strings props that name its own children, each in one place, such as a page's footer.</param>
 public sealed record OuroScreenPart(OuroComponentSpec Spec, IReadOnlyDictionary<string, OuroScreenEventSpec> Events, string? NamedBy = null, bool Covers = false, bool Exact = false, IReadOnlyList<string>? Slots = null);
 

@@ -1,6 +1,6 @@
 // Ouro Shop's start: one action runtime for the app, a window, and an App Action launch when there is one.
 // Arguments (for CI and for trying it): --theme light|dark, --page list|gallery|fields|nav|lists|overlays|confirms|forms|chat|tables|composed|a2ui|cases|sheet|ring|screen, --ouro-theme pearl|abyss|brass|chart|cookbook|coral, --self-report (the controls report what they drew to UI
-// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
+// Automation), --time-scroll FILE (scroll a long conversation, write what each frame took, and leave), --footer-check FILE --cases FILE (replay core's page footer cases on real pages, and leave), and an ouro-shop:// URI when run unpackaged (packaged, Windows passes the URI as protocol activation).
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Ouro.Actions;
@@ -58,6 +58,12 @@ public partial class App : Application
         if (Arg("--time-scroll") is { } times)
         {
             window = ScrollTiming.Start(times);
+            window.Activate();
+            return;
+        }
+        if (Arg("--footer-check") is { } footers)
+        {
+            window = FooterCheck.Start(footers, Arg("--cases") ?? throw new ArgumentException("--footer-check needs --cases <file>"));
             window.Activate();
             return;
         }

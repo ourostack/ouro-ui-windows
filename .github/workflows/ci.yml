@@ -434,6 +434,11 @@ jobs:
         run: |
           & tools/themes.ps1 -Themes pearl, abyss, brass, chart, cookbook
           exit $LASTEXITCODE
+      - name: A page's footer, in each of core's rooms and by touch, wheel and key
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'themes' }}
+        run: |
+          & tools/footer.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\footer.json" -Shots $env:EV
+          exit $LASTEXITCODE
       - name: Core's behaviour cases, replayed with real keys, clicks and UI Automation
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-1' }}
         run: |
