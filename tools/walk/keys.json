@@ -23,6 +23,15 @@
       "do": ["focus Button|{n}", "keys Space", "hears change off", "state Button|{n} = toggle Off", "keys Space", "hears change on", "at Button|{n}"] },
 
     { "component": "text-field", "says": ["One tab stop for the input"], "walk": true, "events": ["press"] },
+    { "component": "otp-field", "says": ["Tab reaches the field once."], "walk": true, "events": ["press"] },
+    { "component": "otp-field", "says": ["Digits, Backspace and paste change the code."], "events": ["change"],
+      "cases": { "sent-to-a-phone": { "n": "Six-digit code" }, "required": { "n": "Sign-in code, required" } },
+      "do": ["focus Edit|{n}", "type 123456", "hears change 123456", "keys Backspace", "hears change 12345", "state Edit|{n} = value \"12345\"", "paste 654321", "hears change 654321", "state Edit|{n} = value \"654321\"", "at Edit|{n}"] },
+    { "component": "otp-field", "says": ["Where each digit has a box of its own, the arrow keys move between them."],
+      "unobserved": "Windows draws one native Edit rather than separate digit boxes; its native arrow keys move the caret." },
+    { "component": "otp-field", "says": [], "events": ["change"],
+      "cases": { "wrong-code": {} },
+      "do": ["focus Edit|Six-digit code", "keys End", "paste 654321", "hears change 654321", "state Edit|Six-digit code = value \"654321\"", "keys Backspace", "hears change 65432", "at Edit|Six-digit code"] },
     { "component": "text-field", "says": ["One tab stop for the input"], "events": ["change", "submit"],
       "cases": { "email-with-description": { "n": "Email, required", "t": "mia" }, "with-error": { "n": "Recipe title", "t": "Soup" } },
       "do": ["focus Edit|{n}", "type {t}", "hears change {t}", "state Edit|{n} = value \"{t}\"", "keys Enter", "hears submit {t}", "at Edit|{n}"] },
@@ -326,6 +335,8 @@
       "do": ["focus #gallery.update-surface.no-focus-steal-trigger", "keys Enter", "hears changed", "shown Text|Update 1.4 is available.", "tells Update 1.4 is available.", "at #gallery.update-surface.no-focus-steal-trigger", "keys Enter", "hears changed", "shown Text|Updated to 1.4 on this launch.", "tells nothing", "at #gallery.update-surface.no-focus-steal-trigger"] },
 
     { "component": "dialog", "says": ["Focus moves in when it opens and stays inside"], "walk": true },
+    { "component": "dialog", "says": ["except that Tab also reaches a toast that is showing"],
+      "unobserved": "This Windows kit has no toast control to show beside a dialog." },
     { "component": "dialog", "says": ["Escape closes it", "focus returns to what opened it"], "events": ["close"], "closes": ["Escape", "button", "outside"],
       "cases": { "edit-recipe": { "first": "#slot.content" }, "hidden-title": { "first": "Button|Close" } },
       "do": ["focus #open.{case}", "keys Enter", "at {first}", "keys Escape", "hears close Escape", "gone #case.{case}", "at #open.{case}", "keys Enter", "at {first}", "keys Shift+Tab", "at Button|Close", "keys Enter", "hears close Button", "at #open.{case}", "keys Space", "at {first}", "click outside", "hears close OutsidePress", "at #open.{case}"] },
@@ -334,6 +345,8 @@
       "do": ["focus #open.dialog.removes-second", "keys Enter", "at Button|Remove", "keys Enter", "gone #open.dialog.removes-second", "at #open.dialog.removes-third", "keys Enter", "at Button|Remove", "keys Enter", "gone #open.dialog.removes-third", "at #open.dialog.removes-first"] },
 
     { "component": "sheet", "says": ["A modal sheet keeps focus inside"], "walk": true },
+    { "component": "sheet", "says": ["except that Tab also reaches a toast that is showing"],
+      "unobserved": "This Windows kit has no toast control to show beside a sheet." },
     { "component": "sheet", "says": ["and Escape closes it", "When it closes, focus goes back to what opened it"], "events": ["close"], "closes": ["Escape", "button", "outside"],
       "cases": { "save-to-cookbook": { "first": "#slot.content" }, "scrolling-cookbooks": { "first": "#slot.content" } },
       "do": ["focus #open.{case}", "keys Enter", "at {first}", "keys Escape", "hears close Escape", "gone #case.{case}", "at #open.{case}", "keys Enter", "at {first}", "keys Shift+Tab", "at Button|Close", "keys Enter", "hears close Button", "at #open.{case}", "keys Space", "at {first}", "click outside", "hears close OutsidePress", "at #open.{case}"] },
@@ -352,6 +365,9 @@
       "do": ["focus #open.{case}", "keys Enter", "at Button|Cancel", "keys Escape", "hears close Escape", "at #open.{case}", "keys Enter", "at Button|Cancel", "keys Enter", "hears close Button", "at #open.{case}", "keys Enter", "at Button|Cancel", "click outside", "quiet", "shown #case.{case}", "focus Button|Cancel", "keys Tab", "at Button|{c}", "keys Enter", "hears confirm", "gone #case.{case}", "at #open.{case}"] },
     { "component": "confirm-dialog", "says": ["or to what took its place when the confirmed action took that away"], "events": ["confirm"], "closes": ["replaced"],
       "cases": { "removes": {} },
-      "do": ["focus #open.confirm-dialog.removes-second", "keys Enter", "at Button|Cancel", "keys Tab Enter", "gone #open.confirm-dialog.removes-second", "at #open.confirm-dialog.removes-third", "keys Enter", "at Button|Cancel", "keys Tab Enter", "gone #open.confirm-dialog.removes-third", "at #open.confirm-dialog.removes-first"] }
+      "do": ["focus #open.confirm-dialog.removes-second", "keys Enter", "at Button|Cancel", "keys Tab Enter", "gone #open.confirm-dialog.removes-second", "at #open.confirm-dialog.removes-third", "keys Enter", "at Button|Cancel", "keys Tab Enter", "gone #open.confirm-dialog.removes-third", "at #open.confirm-dialog.removes-first"] },
+    { "component": "confirm-dialog", "says": [], "events": ["close"],
+      "cases": { "deleting": {} },
+      "do": ["focus #open.{case}", "keys Enter", "at Button|Cancel", "keys Tab", "at Button|Delete", "keys Enter", "quiet", "shown #case.{case}", "keys Escape", "hears close Escape", "at #open.{case}"] }
   ]
 }

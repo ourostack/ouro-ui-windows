@@ -77,6 +77,16 @@ public static class OuroPaint
     /// <summary>How much of the tone a soft fill takes, over the surface.</summary>
     public const double SoftTint = 0.16;
 
+    internal static uint Loading(uint behind, uint muted, uint foreground)
+    {
+        for (var step = 0; step < 100; step++)
+        {
+            var fill = Mix(muted, foreground, step / 100.0);
+            if (Contrast(fill, behind) >= 2) return fill;
+        }
+        return foreground;
+    }
+
     /// <summary>How much a hover, then a press, moves a fill toward the words' colour: "a step stronger".</summary>
     public const double HoverStep = 0.08, PressedStep = 0.16;
 

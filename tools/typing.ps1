@@ -39,7 +39,7 @@ function Start-Typing([string]$Page = "screen-typing") {
   Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 500
   Start-Process -FilePath $Command -ArgumentList "--self-report --page $Page --theme light" | Out-Null
-  [void](Wait-OuroElement $ProcessName "screen.send")
+  [void](Wait-OuroElement $ProcessName $(if ($Page -eq "screen-code") { "screen.code" } else { "screen.send" }))
   $script:Window = (Get-Process -Name $ProcessName | Select-Object -First 1).MainWindowHandle
   [void][OuroKeys]::SetForegroundWindow($script:Window)
   Start-Sleep -Seconds 2
@@ -156,6 +156,21 @@ if ($Japanese) {
   $result.wordBeforePress = $result.midWord -like "*one is being composed" -and $result.pressHeard -match "note says $hiragana$cat at \d+; send press"
   $result.wordKept = (Words "screen.note") -eq "$hiragana$cat"
 }
+
+# The real UI Automation client, outside the app, fills through the native Value pattern.
+Start-Typing "screen-code"
+$code = Box "screen.code"
+$code.SetFocus()
+$value = $code.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+$value.SetValue("123456")
+Start-Sleep -Milliseconds 600
+$result.nativeWrongCodeCleared = $value.Current.Value -eq "" -and $code.Current.HelpText -like "*That code isn't right*"
+$result.nativeFillOneChange = (Find "gallery.screen").Current.ItemStatus -match ";counted=1;"
+$value.SetValue("654321")
+Start-Sleep -Milliseconds 600
+$result.nativeReplacement = $value.Current.Value -eq "654321" -and (Find "screen.code-status").Current.Name -eq "Code checked."
+$result.nativeReplacementOneChange = (Find "gallery.screen").Current.ItemStatus -match ";counted=2;"
+$result.nativeCodeFocusStays = (Focused) -eq "screen.code"
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content -Encoding utf8 $Out

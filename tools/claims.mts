@@ -32,7 +32,7 @@ const confirmOf = (id: string): string | undefined => {
 const vendor = new URL("../vendor/core/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const claims = (await json(join(vendor, "components.claims.json")))?.claims as { id: string; tier: string; appliesTo: string[] }[];
 /** The components this kit ships. Core specs more; each one joins here when its control does, with a check for each claim. */
-const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface", "page", "two-pages", "centered"];
+const KIT = ["button", "badge", "card", "item", "checkbox", "text-field", "otp-field", "separator", "description-list", "tabs", "tab-bar", "sidebar", "item-group", "swipe-actions", "reorderable", "conversation-list", "dialog", "sheet", "confirm-dialog", "switch", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "update-surface", "page", "two-pages", "centered"];
 /** The panels that open over a page, and the bars of buttons: each holds buttons of its own (close, cancel, confirm, a reaction), which are its controls. */
 const PANELS = ["dialog", "sheet", "confirm-dialog", "reaction-bar", "message-list", "composer"];
 const specs = (await Promise.all((await readdir(join(vendor, "components"))).filter((f) => f.endsWith(".spec.json")).map((f) => json(join(vendor, "components", f))))).filter((s: any) => KIT.includes(s?.name));
@@ -45,7 +45,12 @@ if (missing.length) {
 /** Every dump, by the setting it was taken under. Each holds the list page and the gallery's two pages. */
 const settings = ["light", "dark", "contrast", "noanim", "text225"] as const;
 type Setting = (typeof settings)[number];
-const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-centered-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+const dumps = Object.fromEntries(await Promise.all(settings.map(async (s) => [s, [await json(join(dir, `uia-${s}.json`)), await json(join(dir, `uia-gallery-${s}.json`)), await json(join(dir, `uia-fields-${s}.json`)), await json(join(dir, `uia-nav-${s}.json`)), await json(join(dir, `uia-lists-${s}.json`)), await json(join(dir, `uia-overlays-${s}.json`)), await json(join(dir, `uia-confirms-${s}.json`)), await json(join(dir, `uia-forms-${s}.json`)), await json(join(dir, `uia-chat-${s}.json`)), await json(join(dir, `uia-tables-${s}.json`)), await json(join(dir, `uia-screen-${s}.json`)), await json(join(dir, `uia-code-${s}.json`)), await json(join(dir, `uia-two-pages-${s}.json`)), await json(join(dir, `uia-centered-${s}.json`)), await json(join(dir, `uia-updates-${s}.json`)), ...await Promise.all([2, 3, 4, 5, 6].map((n) => json(join(dir, `uia-updates-${n}-${s}.json`))))].filter(Boolean)] as const))) as Record<Setting, any[]>;
+
+await Promise.all(settings.map(async (s) => {
+  const loading = await json(join(dir, `uia-loading-${s}.json`));
+  if (loading) dumps[s].push(loading);
+}));
 
 const report = (e: any): Record<string, string> => {
   const m = /ouro:([\w-]+);(.*)$/.exec(String(e?.itemStatus ?? ""));
@@ -146,6 +151,7 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
   select: ({ e, r }) =>
     e.controlType === "ControlType.ComboBox" && e.isKeyboardFocusable && Boolean(e.name) && (r.described === "true") === Boolean(e.helpText) && (r.required !== "true" || e.name.endsWith(", required")),
   "text-field": ({ e, r }) => e.controlType === "ControlType.Edit" && e.isKeyboardFocusable && Boolean(e.name) && (r.described === "true") === Boolean(e.helpText) && (r.required !== "true" || e.name.endsWith(", required")),
+  "otp-field": ({ e, r }) => e.controlType === "ControlType.Edit" && e.isKeyboardFocusable === (r.disabled !== "true") && Boolean(e.name) && typeof e.value === "string" && (r.described === "true") === Boolean(e.helpText) && (r.required !== "true" || e.name.endsWith(", required")),
   separator: ({ e, r }) => (r.labelled === "true" ? e.controlType === "ControlType.Text" && Boolean(e.name) : e.controlType === "ControlType.Separator") && !e.isKeyboardFocusable,
   dialog: ({ e, r, page }) => e.controlType === "ControlType.Window" && Boolean(e.name) && (r.hideTitle === "true" || Boolean(headed(page, e))) && Boolean(named(page, e, r.close)),
   sheet: ({ e, r, page }) => e.controlType === "ControlType.Pane" && Boolean(e.name) && (r.hideTitle === "true" || Boolean(headed(page, e))) && Boolean(named(page, e, r.close)),
@@ -153,7 +159,10 @@ const spoken: Record<string, (x: { e: any; r: Record<string, string>; page: any[
     e.controlType === "ControlType.Window" && Boolean(e.name) && Boolean(headed(page, e)) && Boolean(named(page, e, r.cancel)) && Boolean(named(page, e, r.confirm)) &&
     (r.action === "none" || (confirmOf(r.action!) !== undefined && page.some((t) => t.controlType === "ControlType.Text" && t.name === confirmOf(r.action!) && inside(t.rect, e.rect)))),
   "item-group": ({ e, r, page }) =>
-    r.showsEmpty === "true"
+    r.loading === "true"
+      ? e.controlType === "ControlType.Group" && Boolean(e.name) && !e.isKeyboardFocusable &&
+        page.filter((x) => x.controlType === "ControlType.Text" && x.name === r.loadingLabel && inside(x.rect, e.rect)).length === 1
+      : r.showsEmpty === "true"
       ? e.controlType === "ControlType.Text" && Boolean(e.name) && !e.isKeyboardFocusable
       : e.controlType === "ControlType.List" && Boolean(e.name) && !e.isKeyboardFocusable && Boolean(e.rect) &&
         page.filter((x) => x.controlType === "ControlType.ListItem" && inside(x.rect, e.rect)).length === Number(r.items),
@@ -229,6 +238,7 @@ const pairs = (r: Record<string, string>): [string, string, string, number][] =>
     case "badge":
       return [["label", r.label!, r.behind!, 4.5]];
     case "text-field":
+    case "otp-field":
       return [["label", r.label!, r.behind!, 4.5], ["text", r.text!, r.field!, 4.5], ["description", r.description!, r.behind!, 4.5], ["placeholder", r.placeholder!, r.field!, 4.5], ["error", r.error!, r.behind!, 4.5], ["edge", r.edge!, r.behind!, 3]];
     case "checkbox":
       return [["label", r.label!, r.behind!, 4.5], ["description", r.description!, r.behind!, 4.5], ["edge", r.edge!, r.behind!, 3], ...(r.state === "off" ? [] : [["tick", r.tick!, r.checked!, 3] as [string, string, string, number]])];
@@ -347,7 +357,7 @@ const done = (kind: string, of: (s: Scenario) => boolean) =>
 const NAMED = ["Button", "CheckBox", "ComboBox", "Edit", "HeaderItem", "Hyperlink", "Image", "ListItem", "MenuItem", "TabItem"];
 /** The words a component shows on its own control, from its case's props. */
 const WORDS: Record<string, (p: any) => string | undefined> = {
-  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, "page-header": (p) => p.title, page: (p) => (p.hideTitle ? undefined : p.title), item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
+  button: (p) => p.label, badge: (p) => p.text, card: (p) => p.title, "page-header": (p) => p.title, page: (p) => (p.hideTitle ? undefined : p.title), item: (p) => p.title, checkbox: (p) => p.label, switch: (p) => p.label, "text-field": (p) => p.label, "otp-field": (p) => p.label, select: (p) => p.label, separator: (p) => p.label,
   field: (p) => p.label, dialog: (p) => (p.hideTitle ? undefined : p.title), sheet: (p) => p.title, "confirm-dialog": (p) => p.title,
 };
 const asTree = (node: Node, stops: Stop[]): TreeNode => {
@@ -435,6 +445,10 @@ const checks: Record<string, (kind: string) => Result> = {
   "motion.reduced": (kind) => {
     const on = drawnBy("light", kind), off = drawnBy("noanim", kind);
     if (!on.length || !off.length) return none(`${kind}s with animations on and off`);
+    if (kind === "item-group") return all([
+      ...on.map((x) => ({ ok: x.r.loading === "true" ? x.r.animating === "true" && Number(x.r.loadingFrames) > 0 && Number(x.r.loadingEarly) === 1 && Number(x.r.loadingMin) < 1 : x.r.animating === "false", why: `${key(x)} on: ${x.r.loadingFrames} frames, early ${x.r.loadingEarly}, minimum ${x.r.loadingMin}` })),
+      ...off.map((x) => ({ ok: x.r.animating === "false" && Number(x.r.loadingMin) === 1, why: `${key(x)} off: animating ${x.r.animating}, minimum ${x.r.loadingMin}` })),
+    ], "item groups: loading outlines stay still for a second, then breathe, and stay still with animations off");
     // A select's pressed state is a fill and never a scale, so its scale is 1 with animations on too.
     const scales = !NO_SCALE.includes(kind);
     return all([...on.map((x) => ({ ok: scales ? Number(x.r.pressScale) < 1 : Number(x.r.pressScale) === 1, why: `${key(x)} on: ${x.r.pressScale}` })), ...off.map((x) => ({ ok: Number(x.r.pressScale) === 1, why: `${key(x)} off: ${x.r.pressScale}` }))], `${kind}s: press scale 0.97 with animations on, 1 with them off`);
@@ -449,7 +463,8 @@ const checks: Record<string, (kind: string) => Result> = {
       // The page header's case is as wide as a page, with its action at the far end at 100%, so stacking here comes from the text size.
       const first = small.get(key(x))!;
       const stacks = STACKS.includes(kind) ? x.r.stacked === "true" && (kind !== "page-header" || first.r.stacked === "false" && first.e.rect.width / first.dpi >= 640) : true;
-      return { ok: Number(x.r.textScale) >= 2.2 && x.r.trimmed === "false" && after > 1.5 * before && stacks, why: `${key(x)}: text ${before}→${after} px, trimmed ${x.r.trimmed}, stacked ${x.r.stacked ?? "n/a"}` };
+      // WinUI can cap a title's line height at exactly 1.5 times its usual height.
+      return { ok: Number(x.r.textScale) >= 2.2 && x.r.trimmed === "false" && after >= 1.5 * before && stacks, why: `${key(x)}: text ${before}→${after} px, trimmed ${x.r.trimmed}, stacked ${x.r.stacked ?? "n/a"}` };
     }), `${kind}s at text size 225%: words not cut off, grown${STACKS.includes(kind) ? ", side parts stacked" : ""}`);
   },
   // A list announces a new message politely (UIA Importance=Other, not an interruption), and none of the history it opened with.
@@ -480,7 +495,7 @@ const rows = specs.flatMap((spec: any) =>
   }),
 );
 /** One line per spec case, in the shape of the xUnit lines the cross-kit grid already reads: a case passes when every check that applies to it holds and at least one ran. */
-const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "sheet", "update-surface", "page", "two-pages", "centered"];
+const CASED = ["tabs", "tab-bar", "sidebar", "text-field", "otp-field", "checkbox", "switch", "item-group", "swipe-actions", "reorderable", "conversation-list", "select", "field", "message", "reaction-bar", "message-list", "composer", "table", "page-header", "sheet", "update-surface", "page", "two-pages", "centered"];
 const caseLines = specs.filter((spec: any) => CASED.includes(spec.name)).flatMap((spec: any) =>
   (spec.cases as PanelCase[]).map((c) => {
     scope = `gallery.${spec.name}.${c.id}`;

@@ -380,6 +380,24 @@ jobs:
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
           & $picture contrast
           & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+      - name: Picture the code and first rows loading on phone-width screens, with every accessibility setting
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
+        run: |
+          foreach ($kind in "code", "loading") {
+            $page = if ($kind -eq "code") { "screen-code" } else { "group-loading" }
+            $ready = if ($kind -eq "code") { "screen.code" } else { "screen.loading-group" }
+            $picture = { param([string]$s, [string]$extra = "") & tools/dump.ps1 -Command $env:APP -Arguments "--self-report --page $page $extra" -ProcessName OuroShop.WinUI -ReadyId $ready -Out "$env:EV\uia-$kind-$s.json" -Screenshot "$env:EV\$kind-$s.png" }
+            & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+            & $picture light "--theme light"
+            & $picture dark "--theme dark"
+            & tools/a11y.ps1 -Animations on -TextScale 225 -Contrast off
+            & $picture text225
+            & tools/a11y.ps1 -Animations off -TextScale 100 -Contrast off
+            & $picture noanim
+            & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast on
+            & $picture contrast
+            & tools/a11y.ps1 -Animations on -TextScale 100 -Contrast off
+          }
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |
@@ -462,7 +480,7 @@ jobs:
           out\walk\OuroShop.Walk.exe keys $env:APP "$env:EV\keys-2.json" tools\walk\keys.json from reorderable
           exit $LASTEXITCODE
       - name: Every spec case, in one theme and under a contrast theme
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'keys-2' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'typing' }}
         run: |
           & tools/themes.ps1 -Themes coral
           $code = $LASTEXITCODE

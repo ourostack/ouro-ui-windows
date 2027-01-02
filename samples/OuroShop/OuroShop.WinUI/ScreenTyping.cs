@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Ouro.Actions;
 using Ouro.UI.Windows;
 
@@ -27,6 +28,8 @@ internal static class ScreenTyping
     }
 
     private static JsonObject Button(string id, string label) => Node(id, "Screen.Button", new JsonObject { ["label"] = label });
+    private static JsonObject Code(string text = "", string edit = "0", string error = "") => Node("code", "Screen.OtpField",
+        new JsonObject { ["label"] = "Six-digit code", ["text"] = text, ["edit"] = edit, ["error"] = error, ["description"] = "From your message.", ["required"] = true });
 
     private static string Edit(OuroScreenEvent e) => e.Value!["edit"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture);
 
@@ -70,6 +73,43 @@ internal static class ScreenTyping
         };
         if (screen.Show(Catalog, Tree()) is { Count: > 0 } problems) heard.Text = $"The screen doesn't validate: {string.Join("; ", problems)}";
         return new StackPanel { Spacing = 16, Padding = new Thickness(16), Children = { screen, heard, composed } };
+    }
+
+    /// <summary>Check a sign-in code without a submit tap; a rejected code is cleared in place.</summary>
+    public static OuroScreen CodeSample()
+    {
+        var (text, edit, error, status) = ("", "0", "", "");
+        JsonObject Tree() => Node("sign-in", "Screen.Page", new JsonObject { ["title"] = "Sign in" },
+            [Code(text, edit, error), .. (status.Length > 0 ? new[] { Node("code-status", "Text", new JsonObject { ["text"] = status }) } : Array.Empty<JsonObject>())]);
+        var screen = new OuroScreen();
+        AutomationProperties.SetAutomationId(screen, "gallery.screen");
+        screen.OnEvent = e =>
+        {
+            text = e.Value!["text"]!.GetValue<string>();
+            edit = Edit(e);
+            error = text == "123456" ? "That code isn't right. Try another." : "";
+            status = text.Length == 6 && error.Length == 0 ? "Code checked." : "";
+            if (error.Length > 0) text = "";
+            screen.Show(Catalog, Tree());
+            return Task.CompletedTask;
+        };
+        var problems = screen.Show(Catalog, Tree());
+        if (problems.Count > 0) throw new InvalidOperationException(string.Join("; ", problems));
+        return screen;
+    }
+
+    public static OuroScreen LoadingSample()
+    {
+        var catalog = OuroScreenRules.Catalog(JsonNode.Parse("""
+            {"App.LoadingGroup":{"description":"The first recipes are on their way.","namedBy":"label",
+            "props":{"label":{"description":"The list's name.","type":{"kind":"string"},"required":true}},"events":{}}}
+            """)!.AsObject());
+        var screen = new OuroScreen();
+        screen.Parts["App.LoadingGroup"] = part => new OuroItemGroup { Label = part.Node["props"]!["label"]!.GetValue<string>(), IsLoading = true };
+        var problems = screen.Show(catalog, Node("recipes", "Screen.Page", new JsonObject { ["title"] = "Recipes" },
+            Node("loading-group", "App.LoadingGroup", new JsonObject { ["label"] = "Your recipes" })));
+        if (problems.Count > 0) throw new InvalidOperationException(string.Join("; ", problems));
+        return screen;
     }
 
     /// <summary>Checks typing in a window of its own.</summary>
@@ -123,6 +163,103 @@ internal static class ScreenTyping
 
     private static readonly (string Why, Func<Try, Task> Check)[] Checks =
     [
+        ("The first rows replace loading outlines without moving the label, and rows win over loading", async t =>
+        {
+            var group = new OuroItemGroup { Label = "Recipes", Empty = "No recipes yet", IsLoading = true };
+            t.Place.Children.Clear();
+            t.Place.Children.Add(group);
+            await ScreenFades.Until(() => group.IsLoaded && group.ActualHeight > 0);
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(group);
+            t.Check(peer.GetAutomationControlType() == AutomationControlType.Group, "a loading list wasn't a group");
+            t.Check(peer.GetChildren().Count(p => p.GetName() == "Loading") == 1, "a loading list didn't expose Loading exactly once");
+            var heading = ScreenFades.All<TextBlock>(group).First(b => b.Text == "Recipes");
+            var before = heading.TransformToVisual(group).TransformPoint(new global::Windows.Foundation.Point());
+            var height = heading.ActualHeight;
+            var item = new OuroItem { Title = "Lemon orzo" };
+            item.Click += (_, _) => { };
+            group.Items = new FrameworkElement[] { item };
+            await Task.Delay(100);
+            var after = heading.TransformToVisual(group).TransformPoint(new global::Windows.Foundation.Point());
+            t.Check(Math.Abs(before.X - after.X) <= 1 && Math.Abs(before.Y - after.Y) <= 1 && Math.Abs(height - heading.ActualHeight) <= 1, "the list's label moved when the first row arrived");
+            t.Check(peer.GetAutomationControlType() == AutomationControlType.List, "rows didn't replace loading");
+            t.Check(peer.GetChildren().Count(p => p.GetAutomationControlType() == AutomationControlType.ListItem && p.GetName() == "Lemon orzo") == 1, "the first row wasn't exposed");
+            t.Check(!peer.GetChildren().Any(p => p.GetName() == "Loading"), "Loading stayed after rows arrived");
+            t.Check(AutomationProperties.GetItemStatus(group).Contains("animating=false", StringComparison.Ordinal), "loading kept animating after rows arrived");
+            group.Items = [];
+            group.LoadingLabel = "Finding recipes";
+            await Task.Delay(100);
+            t.Check(peer.GetChildren().Count(p => p.GetName() == "Finding recipes") == 1, "the supplied loading label wasn't spoken once");
+            group.IsLoading = false;
+            t.Check(peer.GetAutomationControlType() == AutomationControlType.Text, "the empty message didn't replace loading");
+        }),
+        ("Native code editing normalizes decimal digits without a second change", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            box.Text = "\uFF11\u0662\u0969";
+            await ScreenFades.Until(() => box.Text == "123" && t.Heard.Count > 0);
+            t.Check(box.Text == "123", $"the decimal digits stayed {box.Text}");
+            t.HeardIs("code says 123 at 1");
+            await Task.Delay(600);
+            t.HeardIs("code says 123 at 1");
+        }),
+        ("A native text replacement sends one full code at once, with no submit or completion event", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            box.Text = "654321";
+            await ScreenFades.Until(() => t.Heard.Count > 0);
+            t.HeardIs("code says 654321 at 1");
+            box.Text += "9";
+            await Task.Delay(600);
+            t.Check(box.Text == "654321", $"a seventh digit changed the code to {box.Text}");
+            t.HeardIs("code says 654321 at 1");
+        }),
+        ("A full native replacement changes a wrong code once, keeping its name and invalid state", async t =>
+        {
+            var box = await t.Show(Form(Code("123456", "6", "That code isn't right.")), "code");
+            box.Focus(FocusState.Programmatic);
+            box.Select(6, 0);
+            box.Text = "654321";
+            await ScreenFades.Until(() => box.Text == "654321" && t.Heard.Count > 0);
+            t.Check(box.Text == "654321", $"the code is {box.Text}");
+            await Task.Delay(600);
+            t.HeardIs("code says 654321 at 7");
+            t.Check(AutomationProperties.GetName(box) == "Six-digit code, required", $"the code is named {AutomationProperties.GetName(box)}");
+            t.Check(!AutomationProperties.GetIsDataValidForForm(box), "the wrong code wasn't marked invalid");
+        }),
+        ("The app clears a wrong code only with its latest edit, without an echo or losing focus", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            box.Focus(FocusState.Programmatic);
+            box.Text = "123456";
+            await ScreenFades.Until(() => t.Heard.Count > 0);
+            await t.Show(Form(Code("", "0", "That code isn't right.")), "code");
+            t.Check(box.Text == "123456", $"an old answer cleared it: {box.Text}");
+            await t.Show(Form(Code("", "1", "That code isn't right.")), "code");
+            t.Check(box.Text == "", $"a matching answer didn't clear it: {box.Text}");
+            t.Check(ScreenFades.Focused(t.Place) == "screen.code", $"focus moved to {ScreenFades.Focused(t.Place)}");
+            await Task.Delay(600);
+            t.HeardIs("code says 123456 at 1");
+            box.Text = "654321";
+            await ScreenFades.Until(() => t.Heard.Count > 1);
+            t.HeardIs("code says 123456 at 1", "code says 654321 at 2");
+        }),
+        ("Part of a code pauses, goes before a press, and goes when it leaves", async t =>
+        {
+            var box = await t.Show(Form(Code()), "code");
+            box.Text = "12";
+            await Task.Delay(100);
+            t.HeardIs();
+            await ScreenFades.Until(() => t.Heard.Count > 0);
+            await t.Show(Form(Code("12", "1")), "code");
+            box.Text = "123";
+            ScreenFades.Press(ScreenFades.Buttons(t.Screen).First());
+            await ScreenFades.Until(() => t.Heard.Count > 2);
+            t.HeardIs("code says 12 at 1", "code says 123 at 2", "send press");
+            box.Text = "1234";
+            t.Screen.Show(Catalog, Form(Field("other", "Other")));
+            await ScreenFades.Until(() => t.Heard.Count > 3);
+            t.HeardIs("code says 12 at 1", "code says 123 at 2", "send press", "code says 1234 at 3");
+        }),
         ("A pause sends one change, with all that was typed", async t =>
         {
             var box = await t.Show(Form(Field("to", "To", "ma", "4")));

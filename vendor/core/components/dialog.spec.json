@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "dialog",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "summary": "A centered panel over the page that asks for the person's attention for a task, and becomes a bottom sheet on a phone.",
   "role": "group",
   "properties": [
@@ -113,7 +113,7 @@
   ],
   "accessibility": {
     "name": "Its title.",
-    "keyboard": "Focus moves in when it opens and stays inside; Escape closes it; focus returns to what opened it.",
+    "keyboard": "Focus moves in when it opens and stays inside, except that Tab also reaches a toast that is showing; Escape closes it; focus returns to what opened it.",
     "web": "A role=\"dialog\" with aria-modal, named by its title and described by its description.",
     "apple": "A presented sheet or panel named by its title, with the close button reachable.",
     "windows": "A ContentDialog: UI Automation ControlType.Window named by the title, with a Close button.",
