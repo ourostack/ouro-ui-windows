@@ -171,6 +171,17 @@ internal sealed class FooterCheck
         await Settle();
         Say("A change each way leaves the page scrolled as far as it was", Near(scrolled, 300) && Near(there, at) && Stays && Near(Inner.VerticalOffset, 300) && Near(Y(last), at) && Near(Whole.VerticalOffset, 0), $"{scrolled:0.#} then {Inner.VerticalOffset:0.#}; the last thing at {at:0.#}, {there:0.#}, {Y(last):0.#}");
 
+        Fresh(390);
+        Room(700, 0, 44, 1400, 60);
+        above.Height = 700 - 44 - 60 - 90;
+        await Settle();
+        field.Focus(FocusState.Programmatic);
+        await Settle();
+        var low = Y(field);
+        Room(700, 0, 44, 1400, 150);
+        await Settle();
+        Say("A footer that gets taller and still stays doesn't cover the field being typed in", Stays && low + Field > Y(Foot) && Y(field) + Field <= Y(Foot) + 1 && Y(field) >= 43, $"field from {low:0.#} to {Y(field):0.#}, footer at {Y(Foot):0.#}, stays {Stays}");
+
         Show(footed: false);
         await Settle();
         var gone = Foot.ActualHeight == 0 && Stays && Near(Inner.ActualHeight, 700 - 44);
@@ -229,7 +240,24 @@ internal sealed class FooterCheck
         var (held, at, whole, total) = (Inner.VerticalOffset, Y(last), Whole.VerticalOffset, Whole.ScrollableHeight);
         Whole.ChangeView(null, 0, null, true);
         await Settle();
-        Say("WinUI takes a pull only at the top of a page whose footer scrolls, and nothing moves for that", still && Near(held, 2) && Near(whole, 200) && Near(at, Y(last) - 200) && Near(total, Whole.ScrollableHeight) && Inner.VerticalOffset == 0, $"inside {held:0.#}, the last thing at {at:0.#} then {Y(last):0.#}, scrolls {total:0.#} then {Whole.ScrollableHeight:0.#}");
+        var back = Y(last);
+        Say("WinUI takes a pull only at the top of a page whose footer scrolls, and nothing moves for that", still && Near(held, 2) && Near(whole, 200) && Near(at, back - 200) && Near(total, Whole.ScrollableHeight) && Inner.VerticalOffset == 0, $"inside {held:0.#}, the last thing at {at:0.#} then {back:0.#}, scrolls {total:0.#} then {Whole.ScrollableHeight:0.#}");
+
+        Whole.ChangeView(null, 200, null, true);
+        await Settle();
+        tall.Height -= 500;
+        await Settle();
+        Say("A page that gets much shorter while it is scrolled down ends where what it holds ends", Near(Whole.ScrollableHeight, total - 500) && Near(Inner.VerticalOffset, 2) && Near(Y(Foot) - Y(last) - last.ActualHeight, 16), $"scrolls {total:0.#} then {Whole.ScrollableHeight:0.#}, inside {Inner.VerticalOffset:0.#}, the last thing ends {Y(Foot) - Y(last) - last.ActualHeight:0.#} above the footer");
+
+        Fresh(390, refreshable: true);
+        Room(700, 0, 44, 1400, 400);
+        await Settle();
+        // As it is when a finger catches a page that still moves: scrolled, and not yet at rest.
+        Whole.ChangeView(null, 200, null, true);
+        Whole.UpdateLayout();
+        var early = Inner.VerticalOffset;
+        typeof(OuroPage).GetMethod("HoldPull", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
+        Say("The pull is held by the time a finger that catches the page has landed", Near(Whole.VerticalOffset, 200) && Near(Inner.VerticalOffset, 2), $"scrolled {Whole.VerticalOffset:0.#}, inside {early:0.#} then {Inner.VerticalOffset:0.#}");
     }
 
     private async Task Widths()

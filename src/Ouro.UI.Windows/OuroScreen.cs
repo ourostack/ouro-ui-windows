@@ -97,6 +97,8 @@ public sealed partial class OuroScreen : UserControl
         public Action? Paint { get; init; }
         // It holds no other node, so it is a row or a part of one, which a page can keep in place.
         public bool Leaf { get; set; }
+        // Gives it back the alignment it had before a page's footer set its own.
+        public Action? Unfoot { get; set; }
     }
 
     public OuroScreen()
@@ -215,6 +217,7 @@ public sealed partial class OuroScreen : UserControl
         var props = node["props"]!.AsObject();
         var old = was.GetValueOrDefault(id) is { } w && w.Component == component ? w : null;
         var children = node["children"]!.AsArray().OfType<JsonObject>().ToArray();
+        old?.Unfoot?.Invoke();
         Drawn d;
         switch (component)
         {
@@ -238,8 +241,6 @@ public sealed partial class OuroScreen : UserControl
                 d = old ?? Button(id);
                 drawn[id] = d;
                 var button = (OuroButton)d.Element;
-                // A page's footer makes it as wide as the footer, after this.
-                button.HorizontalAlignment = HorizontalAlignment.Left;
                 button.Label = Text(props, "label");
                 button.Tone = Text(props, "tone") switch { "secondary" => OuroTone.Secondary, "destructive" => OuroTone.Destructive, "success" => OuroTone.Success, "warning" => OuroTone.Warning, _ => OuroTone.Primary };
                 button.Variant = Text(props, "variant") switch { "soft" => OuroVariant.Soft, "outline" => OuroVariant.Outline, "plain" => OuroVariant.Plain, _ => OuroVariant.Solid };
@@ -267,9 +268,7 @@ public sealed partial class OuroScreen : UserControl
                 var footed = (props["footer"] as JsonArray ?? new JsonArray()).Select(n => n!.GetValue<string>()).ToList();
                 Sync(page.ChildrenPanel, children.Where(c => !footed.Contains(c["id"]!.GetValue<string>())).Select(c => Draw(c, was)).ToList());
                 var footer = footed.Select(f => Draw(kidsById[f], was)).ToList();
-                foreach (var part in footer)
-                    if (part is TextBlock line) line.TextAlignment = TextAlignment.Center;
-                    else part.HorizontalAlignment = HorizontalAlignment.Stretch;
+                foreach (var f in footed) Foot(drawn[f]);
                 Sync(page.FooterPanel, footer);
                 page.FooterChanged();
                 page.Keep(places, kept => drawn.GetValueOrDefault(kept)?.Element);
@@ -298,8 +297,6 @@ public sealed partial class OuroScreen : UserControl
                 }
                 var words = OuroJson.Write(props);
                 d = old?.Shape == words ? old : Shown(component, node);
-                // A page's footer centres its lines, after this.
-                if (d.Element is TextBlock shown) shown.ClearValue(TextBlock.TextAlignmentProperty);
                 drawn[id] = d;
                 break;
         }
@@ -310,6 +307,21 @@ public sealed partial class OuroScreen : UserControl
         if (component == "Screen.Button") AutomationProperties.SetName(d.Element, label ?? Text(props, "label"));
         else if (label is not null) AutomationProperties.SetName(d.Element, label);
         return d.Element;
+    }
+
+    // A page's footer centres a line of words, and makes anything else as wide as itself.
+    private static void Foot(Drawn part)
+    {
+        var (line, element) = (part.Element as TextBlock, part.Element);
+        var (words, across) = (line?.TextAlignment ?? default, element.HorizontalAlignment);
+        if (line is not null) line.TextAlignment = TextAlignment.Center;
+        else element.HorizontalAlignment = HorizontalAlignment.Stretch;
+        part.Unfoot = () =>
+        {
+            if (line is not null) line.TextAlignment = words;
+            else element.HorizontalAlignment = across;
+            part.Unfoot = null;
+        };
     }
 
     private Drawn Container(string component, bool row, string shape)

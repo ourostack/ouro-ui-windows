@@ -103,6 +103,8 @@ public sealed partial class OuroPage : UserControl
         children.Background = OuroUI.Brush(0);
         scroll.SizeChanged += (_, _) => { FillView(); Overflow(); };
         children.SizeChanged += (_, _) => { HoldPull(); Overflow(); };
+        // A finger that catches the page while it still moves. This hears it before WinUI's pull does, which asks as the finger lands.
+        children.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => HoldPull()), true);
         scroll.ViewChanged += (_, _) => ShowLine();
         whole.ViewChanged += (_, e) => { if (!e.IsIntermediate) HoldPull(); };
         SizeChanged += (_, _) =>
@@ -251,13 +253,13 @@ public sealed partial class OuroPage : UserControl
     private void Place()
     {
         if (!IsLoaded) return;
+        layout.UpdateLayout();
         var footed = foot.Visibility == Visibility.Visible;
         var next = !footed || OuroScreenRules.PageFooterPlace(new(ActualHeight, covered, hideTitle ? 0 : bar.ActualHeight, children.ActualHeight + 2 * margin, foot.ActualHeight)).Stays;
-        var region = Math.Max(0, ActualHeight - covered);
-        var focused = region == seenHeight && next == stays ? null : FocusInView();
+        var focused = Active.ActualHeight == seenHeight && next == stays ? null : FocusInView();
         if (next != stays) Turn(next);
-        seenHeight = region;
         layout.UpdateLayout();
+        seenHeight = Active.ActualHeight;
         FillView();
         Overflow();
         ShowLine();
@@ -295,7 +297,7 @@ public sealed partial class OuroPage : UserControl
         }
     }
 
-    // What has focus, when it is on this page and was in view before the page's height or its footer changed.
+    // What has focus, when it is on this page and was in view before the page's height, its bar or its footer changed.
     private FrameworkElement? FocusInView()
     {
         if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not FrameworkElement focused || ReferenceEquals(focused, scroll) || ReferenceEquals(focused, whole)) return null;
@@ -320,18 +322,30 @@ public sealed partial class OuroPage : UserControl
             if (pullHeld) ReleasePull();
             return;
         }
+        if (!pullHeld)
+        {
+            pullHeld = true;
+            // As tall as what it holds, or it would stretch to the height it gives the scroller, and each would follow the other down.
+            children.VerticalAlignment = VerticalAlignment.Top;
+            children.UpdateLayout();
+        }
+        else if (scroll.VerticalOffset >= 1)
+        {
+            scroll.Height = children.ActualHeight + 2 * margin;
+            return;
+        }
         scroll.Height = children.ActualHeight + 2 * margin;
-        if (pullHeld) return;
-        pullHeld = true;
         children.Margin = new Thickness(margin, margin + 2, margin, margin);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
         scroll.UpdateLayout();
         scroll.ChangeView(null, 2, null, true);
+        scroll.UpdateLayout();
     }
 
     private void ReleasePull()
     {
         pullHeld = false;
+        children.VerticalAlignment = VerticalAlignment.Stretch;
         children.Margin = new Thickness(margin);
         scroll.Height = double.NaN;
         scroll.VerticalScrollBarVisibility = stays ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
@@ -359,8 +373,8 @@ public sealed partial class OuroPage : UserControl
 
     private void OnKeyboard(InputPane sender, InputPaneVisibilityEventArgs e)
     {
-        // The page keeps what has focus in view itself, so Windows doesn't move the window for it.
-        e.EnsuredFocusedElementInView = true;
+        // The page keeps what has focus in it in view itself, so Windows doesn't move the window for it. Anywhere else, such as in a dialog over the page, Windows does.
+        if (DispatcherQueue.HasThreadAccess && OuroFocus.Within(this)) e.EnsuredFocusedElementInView = true;
         var over = e.OccludedRect;
         DispatcherQueue.TryEnqueue(() => { if (keyboard is not null) Cover(over); });
     }
