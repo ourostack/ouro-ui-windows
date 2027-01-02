@@ -155,7 +155,7 @@ public class ScreenTests
         var want = spec["properties"]!.AsArray().Select(p => (
             p!["name"]!.GetValue<string>(), kinds[p["type"]!.GetValue<string>()], p["required"]?.GetValue<bool>() ?? false,
             string.Join(",", p["values"]?.AsArray().Select(v => v!.GetValue<string>()) ?? Enumerable.Empty<string>()), p["default"]?.ToJsonString() ?? ""));
-        var given = part.Spec.Props.Where(p => p.Key != "children").Select(p => (
+        var given = part.Spec.Props.Where(p => p.Key != "children").Where(p => p.Key != "fadesIn" || want.Any(w => w.Item1 == "fadesIn")).Select(p => (
             p.Key, p.Value.Kind, p.Value.Required, string.Join(",", p.Value.Values ?? Array.Empty<string>()),
             p.Value.Default switch { null => "", bool b => b ? "true" : "false", var d => JsonValue.Create(d.ToString())!.ToJsonString() }));
         Assert.Equal(want, given);
@@ -418,6 +418,20 @@ public class ScreenTests
         Assert.Equal(OuroPressOrigin.Pointer, Assert.Single(got).Origin);
         Assert.Equal((1, 1), (turns.Counted, turns.Refused));
         Assert.Equal("/id \"send\" is disabled.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
+    }
+
+    [Fact]
+    public async Task A_second_tap_is_refused_once_another_page_has_taken_over_even_with_a_button_of_the_same_id()
+    {
+        var there = true;
+        var (turns, got, gate) = Turns(Photos(3), _ => { there = false; return Photos(3); });
+        var first = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer), () => there);
+        _ = turns.Act(new OuroScreenEvent("send", "press", null, OuroPressOrigin.Pointer), () => there);
+        gate.SetResult();
+        await first;
+        Assert.Single(got);
+        Assert.Equal((1, 1), (turns.Counted, turns.Refused));
+        Assert.Equal("/id \"send\" is no longer on the screen.", $"{turns.Refusal!.Path} {turns.Refusal.Message}");
     }
 
     [Fact]

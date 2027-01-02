@@ -343,8 +343,19 @@ jobs:
       - name: Press an app's own screen by touch, by key and through UI Automation, and refuse a press that no longer counts
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'touch' }}
         run: |
-          & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & tools/screen.ps1 -Command $env:APP -ProcessName OuroShop.WinUI -Out "$env:EV\screen.json" -Screenshot "$env:EV\screen.png" -Film "$env:EV\fade-film"
+          $code = $LASTEXITCODE
+          $fps = (Get-Content "$env:EV\screen.json" | ConvertFrom-Json).filmFps
+          if ($fps -and (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            ffmpeg -hide_banner -loglevel error -y -framerate $fps -i "$env:EV\fade-film\frame%03d.png" -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 "$env:EV\fade.gif"
+            Remove-Item -Recurse -Force "$env:EV\fade-film"
+          }
+          exit $code
+      - name: Replay core's fades cases on an app's own screen, with Windows' animations on and off
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'themes' }}
+        run: |
+          & tools/fades.ps1 -Command $env:APP -Out "$env:EV\fades.json"
+          exit $LASTEXITCODE
       - name: Read each page as people and agents see it, under each setting
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'pages' }}
         run: |

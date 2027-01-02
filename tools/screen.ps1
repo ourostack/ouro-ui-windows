@@ -1,8 +1,9 @@
 # Presses the app's own screen on the gallery's screen page (OuroScreen drawing Screen.Buttons and Screen.Page) by touch, key and UI Automation.
 # Checks that each press reaches the app once, with how it arrived; stale Send and Delete presses are refused; focus stays with a pressed button;
 # the Page title, refresh button, live announcement, pull, keys, busy refusal and scroll anchor work; and an agent's card holding Screen.Button is refused.
-# The page's app takes a second to answer each press.
-param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot)
+# The page's app takes a second to answer each press. Then one page fades in over another (--page screen-fades): a press that began on the old one does
+# nothing, UI Automation finds only the new one, and with -Film the frames of a fade are saved there.
+param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$ProcessName, [Parameter(Mandatory)][string]$Out, [string]$Screenshot, [string]$Film)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\uia.ps1"
 Add-Type -AssemblyName System.Windows.Forms
@@ -42,6 +43,13 @@ public static class OuroScreenTouch {
     if (!ready) { if (!InitializeTouchInjection(1, 3)) throw new Win32Exception(Marshal.GetLastWin32Error()); ready = true; }
     Send(x, y, 0x10006);
     Thread.Sleep(60);
+    Send(x, y, 0x40000);
+  }
+  // A finger that stays where it is for a while. Windows lifts one that isn't heard of.
+  public static void Hold(int x, int y, int ms) {
+    if (!ready) { if (!InitializeTouchInjection(1, 3)) throw new Win32Exception(Marshal.GetLastWin32Error()); ready = true; }
+    Send(x, y, 0x10006);
+    for (var t = 0; t < ms; t += 40) { Thread.Sleep(40); Send(x, y, 0x20006); }
     Send(x, y, 0x40000);
   }
   public static void Swipe(int x, int y, int toY) {
@@ -208,6 +216,80 @@ $result.anchorMoved = "$($before.Y) to $($after.Y)"
 $result.anchorPlaces = $places
 $result.refreshAnchor = -not $before.IsEmpty -and -not $after.IsEmpty -and [Math]::Abs($after.Y - $before.Y) -le 2
 $result.refreshAddsAbove = $newest.Current.Name -eq "New photo added just now" -and $newest.Current.IsOffscreen
+
+# One page fades in over another: focus is on its title, once, and the old page has gone.
+function Start-Fades { Start-Screen "screen-fades" "screen.go" }
+Start-Fades
+$old = 0; $during = 0
+# A slow machine can miss one whole fade, so this goes back and looks again until it has seen one.
+for ($try = 0; $try -lt 5 -and $during -eq 0; $try++) {
+  if ($try -gt 0) { Tap (Spot "screen.back"); Start-Sleep -Milliseconds 1500 }
+  Tap (Spot "screen.go")
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($clock.ElapsedMilliseconds -lt 1500) {
+    if ((Find "screen.ask")) {
+      $found = Find "screen.join"
+      # The screen says it still draws both, so the old one was there to be found.
+      if ((Report).pages -eq "join,ask") { $during++; if ($found) { $old++ } }
+    }
+  }
+}
+$result.fadeReads = "$during times during a fade, the old page found in $old, after $try tries"
+$result.fadeHidesTheOldPage = $during -gt 0 -and $old -eq 0
+$result.fadeFocusesTheTitle = $script:Uia::FocusedElement.Current.AutomationId -eq "screen.ask.title"
+$title = Find "screen.ask.title"
+$heading = [int]$title.GetCurrentPropertyValue($script:HeadingLevel)
+if ($heading -ge 80050) { $heading -= 80050 }
+$result.fadeTitleIsAHeading = $title.Current.Name -eq "One last question" -and $heading -eq 1 -and $title.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text
+$result.fadePressCounts = (Find "screen.said").Current.Name -eq "Pressed: join go"
+[System.Windows.Forms.SendKeys]::SendWait("{TAB}")
+Start-Sleep -Milliseconds 300
+$result.fadeTabGoesOn = $script:Uia::FocusedElement.Current.AutomationId -eq "screen.go"
+
+# The app changes the page while a finger is down on a button; the new page has one with the same id in the same place. Lifting it does nothing.
+Start-Fades
+$go = Spot "screen.go"
+Tap (Spot "screen.later")
+Start-Sleep -Milliseconds 500
+[OuroScreenTouch]::Hold($go[0], $go[1], 1600)
+Settle
+$r = Report
+$result.fadeHeld = "$((Find "screen.said").Current.Name), on $($r.current)"
+$result.fadeHeldPressDoesNothing = $r.current -eq "ask" -and (Find "screen.said").Current.Name -eq "Pressed: join later"
+
+# The same, but the first page is back before the finger lifts: the press ended when the page did.
+Start-Fades
+$go = Spot "screen.go"
+Tap (Spot "screen.peek")
+Start-Sleep -Milliseconds 500
+[OuroScreenTouch]::Hold($go[0], $go[1], 2000)
+Settle
+$r = Report
+$result.fadeHeldBack = "$((Find "screen.said").Current.Name), on $($r.current)"
+$result.fadeHeldPressStaysOver = $r.current -eq "join" -and (Find "screen.said").Current.Name -eq "Pressed: join peek"
+
+if ($Film) {
+  Add-Type -AssemblyName System.Drawing
+  New-Item -ItemType Directory -Force -Path $Film | Out-Null
+  Start-Fades
+  $page = (Find "screen.join").Current.BoundingRectangle
+  $size = New-Object System.Drawing.Size ([int]$page.Width), ([int][Math]::Min($page.Height, 420))
+  $go = Spot "screen.go"
+  $frames = New-Object System.Collections.Generic.List[System.Drawing.Bitmap]
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $tapped = $false
+  while ($clock.ElapsedMilliseconds -lt 1600) {
+    if (-not $tapped -and $clock.ElapsedMilliseconds -gt 400) { Tap $go; $tapped = $true }
+    $shot = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+    $g = [System.Drawing.Graphics]::FromImage($shot)
+    $g.CopyFromScreen([int]$page.X, [int]$page.Y, 0, 0, $size)
+    $g.Dispose()
+    $frames.Add($shot)
+    Start-Sleep -Milliseconds 8
+  }
+  $result.filmFps = [Math]::Round($frames.Count / $clock.Elapsed.TotalSeconds, 1)
+  for ($i = 0; $i -lt $frames.Count; $i++) { $frames[$i].Save((Join-Path $Film ("frame{0:d3}.png" -f $i)), [System.Drawing.Imaging.ImageFormat]::Png); $frames[$i].Dispose() }
+}
 
 $result | ConvertTo-Json | Set-Content -Encoding utf8 $Out
 Get-Content $Out

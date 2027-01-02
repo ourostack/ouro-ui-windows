@@ -132,6 +132,11 @@ public sealed class MainWindow : Window
             Content = new Grid { Background = behind, Children = { Footed(firstRun: page == "screen-first-run") } };
             return;
         }
+        if (page == "screen-fades")
+        {
+            Content = new Grid { Background = behind, Children = { ScreenFades.Sample() } };
+            return;
+        }
         var root = page switch
         {
             "gallery" => Column(16, gallery, status),

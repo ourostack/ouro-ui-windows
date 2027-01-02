@@ -127,6 +127,7 @@ public static class OuroScreenRules
                 ["refreshLabel"] = new("The name of the button or action that refreshes, when Refresh isn't right.", OuroPropKind.String),
                 ["refreshingLabel"] = new("What assistive technology says while it refreshes, when Refreshing isn't right.", OuroPropKind.String),
                 ["footer"] = new("The ids of the children that stay at the bottom while the rest scrolls, from the top down, such as the page's main button and a short line. Each is a Screen.Button or a Text. They sit at the bottom when everything fits too, so nothing above moves them. When they would leave too little room for the rest, as very large text or the keyboard can, they come after it and scroll with it.", OuroPropKind.Strings),
+                ["fadesIn"] = Flag("It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root."),
                 ["children"] = new("Its footer, and what it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1, unless hideTitle is on.", OuroPropKind.Children, true),
             }),
             new Dictionary<string, OuroScreenEventSpec> { ["refresh"] = new("A person asked for what's new.", new Dictionary<string, OuroScreenField>()) },
@@ -359,6 +360,8 @@ public static class OuroScreenRules
                             problems.Add(new($"{at}/props/footer", $"footer holds buttons and short lines, and {Quote(id2)} is a {held}. Fix: make it a Screen.Button or a Text, or leave it out here."));
             }
             if (bare is not null && part?.Covers == true) covered = true;
+            if (component == "Screen.Page" && at.Length > 0 && props["fadesIn"] is JsonValue fades && fades.TryGetValue<bool>(out var fadesIn) && fadesIn)
+                problems.Add(new($"{at}/props/fadesIn", "fadesIn is for a screen's root, which takes the place of the page before. Fix: set it on the root, or leave it out."));
             if (isPage && component == "Heading" && Level(props["level"]) == 1)
             {
                 var fault = bare is null ? "The page's title is its one level 1 heading. Fix: use level 2 or 3."
